@@ -19,7 +19,7 @@
   --shadow-ipt-focus: 0 0 0 3px rgba(12, 122, 138, 0.5);
   --gradient-login: linear-gradient(to bottom right, #0e90a3, #2d6da6, #944c7d);
   --gradient-login-photo: linear-gradient(to bottom, #0e90a3, #2d6da6, #944c7d);
-  --font-sans: Montserrat, system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
   --font-wordmark: Catamaran, sans-serif;
   --font-mono: fira-mono, monospace;
 }

@@ -19,4 +19,4 @@ npm ci --ignore-scripts
 npm run build      # static files in out/
 ```
 
-Licence: MIT (LICENSE). Fonts: Montserrat and Catamaran from Fontsource, SIL Open Font License 1.1.
+Licence: MIT (LICENSE). Fonts: Inter and Catamaran from Fontsource, the 2023 app's two faces, SIL Open Font License 1.1.
