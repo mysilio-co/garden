@@ -1,0 +1,25 @@
+/* The Mysilio Garden design system's tokens that this app uses, with the values of the 2023 app's
+   tailwind.config.js and styles (legacy/). */
+:root {
+  --snow: #ffffff;
+  --my-yellow: #f2b822;
+  --my-dark-green: #0c7a8a;
+  --white: #ffffff;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-800: #1f2937;
+  --space-2: 8px;
+  --space-2\.5: 10px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-12: 48px;
+  --space-18: 72px;
+  --rounded-lg: 8px;
+  --shadow-ipt-focus: 0 0 0 3px rgba(12, 122, 138, 0.5);
+  --gradient-login: linear-gradient(to bottom right, #0e90a3, #2d6da6, #944c7d);
+  --gradient-login-photo: linear-gradient(to bottom, #0e90a3, #2d6da6, #944c7d);
+  --font-sans: Montserrat, system-ui, sans-serif;
+  --font-wordmark: Catamaran, sans-serif;
+  --font-mono: fira-mono, monospace;
+}

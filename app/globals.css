@@ -1,0 +1,44 @@
+/* Base and the Login component, from the Mysilio Garden design system's bundle.css (Login, from the
+   Figma export's Login/Mysilio). Every value reads a token from tokens.css. */
+*, ::before, ::after { box-sizing: border-box; border: 0 solid var(--gray-200); }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--font-sans); font-size: 18px; line-height: 28px; font-weight: 400; color: var(--gray-800); background: var(--snow); }
+h1, p { margin: 0; }
+h1 { font-size: inherit; font-weight: inherit; }
+button, input { font-family: inherit; font-size: 100%; font-weight: inherit; line-height: inherit; color: inherit; margin: 0; padding: 0; }
+button { cursor: pointer; background: none; }
+button:disabled { cursor: progress; opacity: 0.8; }
+:focus-visible { outline: 3px solid var(--my-yellow); outline-offset: 2px; }
+
+.ipt { border-radius: var(--rounded-lg); border-width: 0; box-shadow: 0 0 0 1px var(--gray-300); padding: var(--space-2\.5) var(--space-4); font-size: 14px; line-height: 20px; color: var(--gray-800); }
+.ipt::placeholder { color: var(--gray-400); }
+.ipt:focus { outline: 2px solid transparent; outline-offset: 2px; box-shadow: 0 0 0 1px var(--gray-300), var(--shadow-ipt-focus); }
+
+.login { display: grid; grid-template-columns: 664fr 696fr; min-height: 100%; }
+.login-panel { position: relative; overflow: hidden; background: var(--gradient-login); color: var(--white); padding: 152px var(--space-18) var(--space-12); }
+.login-watermark { position: absolute; z-index: 0; left: -40px; top: -20px; width: 460px; opacity: 0.1; pointer-events: none; }
+.login-panel > :not(.login-watermark) { position: relative; z-index: 1; }
+.login-welcome { font-size: 24px; line-height: 32px; font-weight: 700; }
+.login-wordmark { font-family: var(--font-wordmark); font-weight: 900; font-size: 112px; line-height: 0.95; letter-spacing: -0.01em; margin-bottom: var(--space-8, 32px); }
+.login-label { display: block; font-size: 14px; line-height: 20px; margin-bottom: var(--space-2); }
+.login-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.login-row .ipt { width: 272px; max-width: 100%; background: var(--white); color: var(--gray-800); box-shadow: none; }
+.login-next { display: inline-flex; align-items: center; gap: var(--space-2); height: 40px; padding: 0 var(--space-6); border-radius: var(--rounded-lg); background: var(--white); color: var(--my-dark-green); font-size: 14px; font-weight: 500; }
+.login-next svg { width: 16px; height: 16px; }
+.login-legal { margin-top: var(--space-6); max-width: 30rem; font-size: 12px; line-height: 16px; }
+/* The Figma's forest photograph waits on its source and licence; until then the right
+   half carries the photo's tint alone. */
+.login-art { background: var(--gradient-login-photo); }
+
+/* Messages and the signed-in state, in the same panel */
+.login-message { margin-top: var(--space-4); max-width: 30rem; font-size: 14px; line-height: 20px; font-weight: 700; }
+.signed-in-handle { font-size: 40px; line-height: 48px; font-weight: 700; overflow-wrap: anywhere; margin-bottom: var(--space-2); }
+.signed-in-did { font-family: var(--font-mono); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; margin-bottom: var(--space-8, 32px); }
+
+@media (max-width: 767px) {
+  .login { grid-template-columns: 1fr; }
+  .login-art { display: none; }
+  .login-panel { padding: 96px var(--space-4) var(--space-12); }
+  .login-wordmark { font-size: 84px; }
+  .signed-in-handle { font-size: 28px; line-height: 36px; }
+}

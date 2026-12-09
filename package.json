@@ -1,0 +1,29 @@
+{
+  "name": "mysilio-garden",
+  "version": "2.0.0-atproto.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "prebuild": "node scripts/client-metadata.mjs",
+    "build": "next build",
+    "dev": "next dev --hostname 127.0.0.1",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atproto/oauth-client-browser": "0.5.18",
+    "@fontsource/catamaran": "5.3.0",
+    "@fontsource/montserrat": "5.3.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.1",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}
