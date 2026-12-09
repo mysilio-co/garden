@@ -19,4 +19,10 @@ npm ci --ignore-scripts
 npm run build      # static files in out/
 ```
 
+Deploying: Vercel's settings for this app are kept in `vercel.json` and `package.json`, never changed in Vercel's
+dashboard. `vercel.json` sets the framework preset to Other (`null`), the install and build commands, and `out/` as
+the output directory; `package.json`'s `engines` sets Node 24. The file can't set the root directory, environment
+variables or Deployment Protection. The root directory must stay the repository's top level, and protection must let
+a PDS fetch `/oauth/client-metadata.json` without a Vercel login.
+
 Licence: MIT (LICENSE). Fonts: Inter and Catamaran from Fontsource, the 2023 app's two faces, SIL Open Font License 1.1.
