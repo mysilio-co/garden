@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OAuthCallbackError } from '@atproto/oauth-client-browser'
+import Garden from './Garden'
 import {
   HANDLE_RESOLVER,
   forgetHandle,
@@ -74,26 +75,16 @@ export default function Home() {
     }
   }
 
+  if (state.kind === 'signed-in') {
+    return <Garden session={state.session} handle={state.handle} onSignOut={() => signOut(state.session)} />
+  }
+
   return (
     <main className="login">
       <section className="login-panel" aria-labelledby="welcome" aria-live="polite">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="login-watermark" src="/mysilio-mark-white.svg" alt="" />
-        {state.kind === 'signed-in' ? (
-          <>
-            <h1 id="welcome" className="login-welcome">Signed in to Garden as</h1>
-            <p className="signed-in-handle">{state.handle ? `@${state.handle}` : state.session.did}</p>
-            <p className="signed-in-did">{state.session.did}</p>
-            <button className="login-next" type="button" onClick={() => signOut(state.session)}>
-              Sign out
-            </button>
-            <p className="login-legal">
-              Garden asked your server only who you are. It can&apos;t write to your account, and it hasn&apos;t read
-              anything from it. Signing out ends the session on your server too.
-            </p>
-          </>
-        ) : (
-          <>
+        <>
             <h1 id="welcome">
               <div className="login-welcome">Welcome to</div>
               <div className="login-wordmark">mysilio</div>
@@ -126,8 +117,7 @@ export default function Home() {
                 Your own server asks for your password, never Garden. Your handle is looked up through {resolverHost}.
               </p>
             </form>
-          </>
-        )}
+        </>
       </section>
       <div className="login-art" aria-hidden="true" />
     </main>

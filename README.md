@@ -9,6 +9,12 @@ only signing in.
 - `scripts/client-metadata.mjs` runs before each build and writes `public/oauth/client-metadata.json` for the
   deployment's address (`SITE_ORIGIN`, or Vercel's `VERCEL_BRANCH_URL`). A PDS fetches that file, so it must be
   reachable without a Vercel login. A build with neither variable is a local build and uses the loopback client.
+- `app/Garden.tsx`, `app/NoteEditor.tsx`: once signed in, the garden. Notes are kept in the browser (IndexedDB) for
+  now, keyed by the signed-in DID; nothing is written to the account. The editor is Tiptap, mapped to Leaflet's blocks
+  and text facets both ways (`lib/leaflet.ts`); a block it doesn't know is shown as plain text and saved exactly as
+  read. `[[` links a note by its AT address, as Leaflet's `atMention` facet, and each note lists what links to it.
+- `npm test` runs `scripts/roundtrip.mjs`: Leaflet content through the editor and back, for every mapped block and
+  facet, with a control that must catch a change. Pass more `pub.leaflet.content` JSON files to check them too.
 - `app/tokens.css` holds the Mysilio Garden design system's tokens this app uses, with the 2023 app's values.
 
 Build settings: `HANDLE_RESOLVER` (default `https://bsky.social`, which sees the handle and the visitor's address; a
