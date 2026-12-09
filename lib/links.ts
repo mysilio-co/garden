@@ -43,3 +43,26 @@ export function renameLinkText(content: Content, atURI: string, oldTitle: string
   const next = walk(doc)
   return changed ? docToContent(next, content) : null
 }
+
+/** The text of the first block in `n` that links to `uri`, cut to about a line, for "Linked from". */
+export function linkContext(n: Note, uri: string): string | null {
+  let found: string | null = null
+  const walk = (v: Json): void => {
+    if (found !== null) return
+    if (Array.isArray(v)) { v.forEach(walk); return }
+    if (v && typeof v === 'object') {
+      const facets = v.facets
+      if (typeof v.plaintext === 'string' && Array.isArray(facets) &&
+        facets.some((f) => f && typeof f === 'object' && !Array.isArray(f) && Array.isArray(f.features) &&
+          f.features.some((x) => x && typeof x === 'object' && !Array.isArray(x) && x.atURI === uri))) {
+        found = v.plaintext
+        return
+      }
+      Object.values(v).forEach(walk)
+    }
+  }
+  walk(n.content as unknown as Json)
+  if (found === null) return null
+  const s = (found as string).replace(/\s+/g, ' ').trim()
+  return s.length > 160 ? s.slice(0, 157) + '...' : s
+}

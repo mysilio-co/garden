@@ -161,6 +161,17 @@ export function plainOf(v: Json): string {
   return ''
 }
 
+// Leaflet's own writers differ on whether an empty `facets` or `children` list is written at all. Garden
+// writes them (as leaflet.pub does today) unless the record it read left them out.
+function absent(o: Obj, keys: string[]): Json[] {
+  return keys.filter((k) => !(k in o))
+}
+function takeAbsent(o: Obj): string[] {
+  const a = Array.isArray(o.__absent) ? (o.__absent as string[]) : []
+  delete o.__absent
+  return a
+}
+
 function raw(wrapper: Obj): JSONContent {
   return { type: 'leafletRaw', attrs: { json: JSON.stringify(wrapper) } }
 }
@@ -172,7 +183,7 @@ function listToNode(list: Obj, ordered: boolean): JSONContent | null {
     const c = it.content as Obj | undefined
     if (!c || c.$type !== B + 'text' || 'checked' in it) return null
     const kids: JSONContent[] = [
-      { type: 'paragraph', attrs: { leaflet: JSON.stringify(omit(c, ['plaintext', 'facets'])) },
+      { type: 'paragraph', attrs: { leaflet: JSON.stringify({ ...omit(c, ['plaintext', 'facets']), __absent: absent(c, ['facets']) }) },
         content: textToInline(String(c.plaintext ?? ''), c.facets as unknown as Facet[]) },
     ]
     const nestedKey = ordered ? 'unorderedListChildren' : 'orderedListChildren'
@@ -186,7 +197,7 @@ function listToNode(list: Obj, ordered: boolean): JSONContent | null {
       sub.attrs = { ...sub.attrs, leaflet: JSON.stringify(omit(it[nestedKey] as Obj, ['children', 'startIndex'])) }
       kids.push(sub)
     }
-    nodes.push({ type: 'listItem', attrs: { leaflet: JSON.stringify(omit(it, ['content', 'children', nestedKey])) }, content: kids })
+    nodes.push({ type: 'listItem', attrs: { leaflet: JSON.stringify({ ...omit(it, ['content', 'children', nestedKey]), __absent: absent(it, ['children']) }) }, content: kids })
   }
   const node: JSONContent = { type: ordered ? 'orderedList' : 'bulletList', content: nodes }
   if (ordered) node.attrs = { start: typeof list.startIndex === 'number' ? list.startIndex : 1 }
@@ -197,7 +208,7 @@ export function blockToNode(wrapper: Obj): JSONContent {
   const block = wrapper.block as Obj | undefined
   if (!block || typeof block !== 'object') return raw(wrapper)
   const keep = (mapped: string[]) =>
-    JSON.stringify({ wrapper: omit(wrapper, ['block']), block: omit(block, mapped) })
+    JSON.stringify({ wrapper: omit(wrapper, ['block']), block: { ...omit(block, mapped), __absent: absent(block, ['facets']), ...('startIndex' in block ? { __start: true } : {}) } })
   const facets = block.facets as unknown as Facet[] | undefined
   switch (block.$type) {
     case B + 'text':
@@ -244,7 +255,12 @@ function kept(attrs: Record<string, unknown> | undefined): { wrapper: Obj; block
 
 function wrap(node: JSONContent, type: string, fields: Obj): Obj {
   const k = kept(node.attrs)
-  return { ...k.wrapper, block: { $type: type, ...k.block, ...fields } }
+  const extra = { ...k.block }
+  const gone = takeAbsent(extra)
+  delete extra.__start
+  const block: Obj = { $type: type, ...extra, ...fields }
+  for (const key of gone) if (Array.isArray(block[key]) && (block[key] as Json[]).length === 0) delete block[key]
+  return { ...k.wrapper, block }
 }
 
 function listItemsOf(node: JSONContent): Obj[] {
@@ -261,8 +277,10 @@ function listItemsOf(node: JSONContent): Obj[] {
     let textExtra: Obj = {}
     try { textExtra = paras[0]?.attrs?.leaflet ? JSON.parse(String(paras[0].attrs.leaflet)) : {} } catch {}
     const { plaintext, facets } = inlineToText(inline)
+    const textGone = takeAbsent(textExtra)
+    const itemGone = takeAbsent(extra)
     const content: Obj = { $type: B + 'text', ...textExtra, plaintext }
-    if (facets.length) content.facets = facets as unknown as Json
+    if (facets.length || !textGone.includes('facets')) content.facets = facets as unknown as Json
     const item: Obj = { ...extra, content }
     const sub = (li.content ?? []).find((c) => c.type === 'bulletList' || c.type === 'orderedList')
     if (sub) {
@@ -276,7 +294,7 @@ function listItemsOf(node: JSONContent): Obj[] {
         if (subOrdered && sub.attrs?.start && sub.attrs.start !== 1) nested.startIndex = Number(sub.attrs.start)
         item[subOrdered ? 'orderedListChildren' : 'unorderedListChildren'] = nested
       }
-    }
+    } else if (!itemGone.includes('children')) item.children = []
     return item
   })
 }
@@ -286,13 +304,13 @@ export function nodeToBlocks(node: JSONContent): Obj[] {
     case 'paragraph': {
       const { plaintext, facets } = inlineToText(node.content)
       const f: Obj = { plaintext }
-      if (facets.length) f.facets = facets as unknown as Json
+      f.facets = facets as unknown as Json
       return [wrap(node, B + 'text', f)]
     }
     case 'heading': {
       const { plaintext, facets } = inlineToText(node.content)
       const f: Obj = { level: Number(node.attrs?.level ?? 1), plaintext }
-      if (facets.length) f.facets = facets as unknown as Json
+      f.facets = facets as unknown as Json
       return [wrap(node, B + 'header', f)]
     }
     case 'blockquote':
@@ -300,7 +318,7 @@ export function nodeToBlocks(node: JSONContent): Obj[] {
       return (node.content ?? []).flatMap((p, n) => {
         const { plaintext, facets } = inlineToText(p.content)
         const f: Obj = { plaintext }
-        if (facets.length) f.facets = facets as unknown as Json
+        f.facets = facets as unknown as Json
         return [wrap(n === 0 ? node : { ...node, attrs: {} }, B + 'blockquote', f)]
       })
     case 'codeBlock': {
@@ -314,7 +332,7 @@ export function nodeToBlocks(node: JSONContent): Obj[] {
     case 'orderedList': {
       const f: Obj = { children: listItemsOf(node) as unknown as Json }
       const start = Number(node.attrs?.start ?? 1)
-      if (node.type === 'orderedList' && start !== 1) f.startIndex = start
+      if (node.type === 'orderedList' && (start !== 1 || kept(node.attrs).block.__start)) f.startIndex = start
       return [wrap(node, B + (node.type === 'orderedList' ? 'orderedList' : 'unorderedList'), f)]
     }
     case 'leafletRaw':
@@ -340,7 +358,7 @@ export function docToContent(doc: JSONContent, previous: Content): Content {
   const blocks = (doc.content ?? []).flatMap(nodeToBlocks)
   // An empty editor holds one empty paragraph; store that as no blocks.
   const trimmed = blocks.length === 1 && (blocks[0].block as Obj)?.$type === B + 'text' &&
-    (blocks[0].block as Obj).plaintext === '' && !(blocks[0].block as Obj).facets ? [] : blocks
+    (blocks[0].block as Obj).plaintext === '' ? [] : blocks
   const first = previous.pages?.[0] ?? { $type: LINEAR }
   return { ...previous, pages: [{ ...(first as Obj), blocks: trimmed as unknown as Json }, ...(previous.pages ?? []).slice(1)] }
 }

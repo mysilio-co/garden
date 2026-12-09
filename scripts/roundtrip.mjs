@@ -7,12 +7,14 @@ import fs from 'node:fs'
 import { contentToDoc, docToContent } from '../lib/leaflet.ts'
 
 const enc = new TextEncoder()
+// Key order means nothing in an AT Protocol record (DAG-CBOR sorts keys), so compare canonically.
+const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0))) : x))
 const KNOWN = new Set(['text', 'header', 'blockquote', 'code', 'horizontalRule', 'unorderedList', 'orderedList'].map((t) => 'pub.leaflet.blocks.' + t))
 
 function perByte(plaintext = '', facets = []) {
   const n = enc.encode(plaintext).length
   const out = Array.from({ length: n }, () => new Set())
-  for (const f of facets) for (let b = f.index.byteStart; b < Math.min(f.index.byteEnd, n); b++) for (const x of f.features) out[b].add(JSON.stringify(x))
+  for (const f of facets) for (let b = f.index.byteStart; b < Math.min(f.index.byteEnd, n); b++) for (const x of f.features) out[b].add(canon(x))
   return out.map((s) => [...s].sort().join('|'))
 }
 
@@ -25,7 +27,7 @@ function norm(v) {
       else o[k] = norm(v[k])
     }
     if ('plaintext' in v && !('facets' in v)) o.facets = perByte(v.plaintext, [])
-    return o
+    return Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)))
   }
   return v
 }
@@ -41,11 +43,11 @@ function check(name, content) {
   if (a.length !== b.length && !(a.length === 0 && b.length === 0)) fails.push(`block count ${a.length} -> ${b.length}`)
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const known = KNOWN.has(a[i]?.block?.$type) && doc.content[i].type !== 'leafletRaw'
-    const same = known ? JSON.stringify(norm(a[i])) === JSON.stringify(norm(b[i])) : JSON.stringify(a[i]) === JSON.stringify(b[i])
+    const same = known ? canon(norm(a[i])) === canon(norm(b[i])) : canon(a[i]) === canon(b[i])
     if (!same) fails.push(`block ${i} (${a[i]?.block?.$type}, ${known ? 'mapped' : 'kept raw'})\n  in:  ${JSON.stringify(a[i])}\n  out: ${JSON.stringify(b[i])}`)
   }
-  const rest = JSON.stringify(content.pages.slice(1)) === JSON.stringify(back.pages.slice(1)) &&
-    JSON.stringify({ ...content, pages: 0 }) === JSON.stringify({ ...back, pages: 0 })
+  const rest = canon(content.pages.slice(1)) === canon(back.pages.slice(1)) &&
+    canon({ ...content, pages: 0 }) === canon({ ...back, pages: 0 })
   if (!rest) fails.push('fields outside the first page changed')
   const types = {}
   for (const blk of a) types[blk?.block?.$type] = (types[blk?.block?.$type] ?? 0) + 1
@@ -95,6 +97,7 @@ function contentsOf(file) {
   if (v.pages) return [[file, v]]
   if (v.content?.pages) return [[file, v.content]]
   if (v.value?.content?.pages) return [[file, v.value.content]]
+  if (v.value?.pages) return [[file, v.value]] // pub.leaflet.document keeps its pages at the top
   return []
 }
 

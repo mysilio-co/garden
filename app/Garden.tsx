@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
 import { contentText, type Content } from '@/lib/leaflet'
-import { backlinkIndex, outgoing, renameLinkText, uriOf } from '@/lib/links'
+import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { parseNoteUri } from '@/lib/tid'
+import { fileName, noteToMarkdown } from '@/lib/markdown'
+import { zip } from '@/lib/zip'
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
@@ -112,6 +114,24 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
     return uriOf(create(it.title))
   }
 
+  function exportAll() {
+    const all = notesRef.current
+    const taken = new Set<string>()
+    const names = new Map(all.map((n) => [uriOf(n), fileName(n.title, taken, n.rkey)]))
+    const titleOf = (uri: string) => names.get(uri)?.replace(/\.md$/, '') ?? null
+    const enc = new TextEncoder()
+    const files = all.map((n) => ({
+      name: (n.compostedAt ? 'compost/' : '') + names.get(uriOf(n))!,
+      data: enc.encode(noteToMarkdown(n, titleOf)),
+    }))
+    const blob = new Blob([zip(files) as BlobPart], { type: 'application/zip' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `garden-${new Date().toISOString().slice(0, 10)}.zip`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+
   function openUri(uri: string) {
     const p = parseNoteUri(uri)
     if (p && p.did === did) go({ kind: 'note', rkey: p.rkey })
@@ -169,7 +189,8 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
           <button type="button" className={view.kind === 'compost' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'compost' })}>
             Compost ({compost.length})
           </button>
-          <p className="side-note">Notes are kept in this browser only, for now. Nothing is written to your account.</p>
+          <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
+          <p className="side-note">Notes are kept in this browser only, for now. Nothing is written to your account. Export keeps a copy you can open in Obsidian.</p>
         </nav>
         <main className="garden-main">
           {notes === null ? <p>Opening your garden…</p> : null}
@@ -189,6 +210,7 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
               <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
                 onBlur={(e) => { if (e.target.value !== current.title) rename(current, e.target.value) }}
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+              <p className="note-dates">Planted {day(current.createdAt)} · Last tended {day(current.updatedAt)}</p>
               <Tags note={current} onChange={(tags) => save({ ...current, tags })} />
               <NoteEditor
                 noteKey={current.key}
@@ -199,6 +221,7 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
                 onOpenLink={openUri}
               />
               <Links
+                uri={uriOf(current)}
                 incoming={back.get(uriOf(current)) ?? []}
                 outgoingNotes={outgoing(current).map((u) => byUri.get(u)).filter((n): n is Note => !!n && n.key !== current.key)}
                 open={(n) => go({ kind: 'note', rkey: n.rkey })}
@@ -227,13 +250,25 @@ function Tags({ note, onChange }: { note: Note; onChange: (tags: string[]) => vo
   )
 }
 
-function Links({ incoming, outgoingNotes, open }: { incoming: Note[]; outgoingNotes: Note[]; open: (n: Note) => void }) {
+function day(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function Links({ uri, incoming, outgoingNotes, open }: { uri: string; incoming: Note[]; outgoingNotes: Note[]; open: (n: Note) => void }) {
   return (
     <section className="note-links" aria-label="Links">
       <div>
         <h2>Linked from</h2>
         {incoming.length ? (
-          <ul>{incoming.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
+          <ul>{incoming.map((n) => {
+            const ctx = linkContext(n, uri)
+            return (
+              <li key={n.key}>
+                <button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button>
+                {ctx ? <span className="link-context">{ctx}</span> : null}
+              </li>
+            )
+          })}</ul>
         ) : <p className="muted">No note links here yet.</p>}
       </div>
       <div>
@@ -262,6 +297,15 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
         <ul>{touched.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
       ) : <p className="muted">Nothing yet. <button type="button" className="btn-link" onClick={create}>Start a note</button></p>}
       <p className="home-end">That&apos;s all for today.</p>
+      {notes.length ? (
+        <details className="home-all">
+          <summary>Every note, by title ({notes.length})</summary>
+          <ul>{[...notes].sort((a, b) => (a.title || '\uffff').localeCompare(b.title || '\uffff')).map((n) => (
+            <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button>
+              {n.tags.length ? <span className="muted"> {n.tags.map((t) => '#' + t).join(' ')}</span> : null}</li>
+          ))}</ul>
+        </details>
+      ) : null}
     </section>
   )
 }

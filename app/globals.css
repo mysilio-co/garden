@@ -76,6 +76,10 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .note-banner { background: var(--gray-100); padding: var(--space-2) var(--space-4); border-radius: var(--rounded-lg); margin-bottom: var(--space-4); }
 .note-title { width: 100%; font-size: 36px; line-height: 44px; font-weight: 700; color: var(--gray-800); border: 0; padding: 0; margin-bottom: var(--space-2); background: transparent; }
 .note-title:focus { outline: none; box-shadow: 0 2px 0 var(--my-green); }
+.note-dates { font-size: 12px; line-height: 16px; color: var(--gray-600); margin-bottom: var(--space-2); }
+.link-context { display: block; color: var(--gray-600); font-size: 13px; line-height: 18px; margin: 2px 0 var(--space-2); }
+.home-all { margin-top: var(--space-6); }
+.home-all summary { cursor: pointer; font-weight: 700; }
 .note-tags { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; color: var(--gray-600); margin-bottom: var(--space-4); }
 .tags-input { flex: 1; max-width: 360px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--gray-50); position: sticky; top: 0; z-index: 2; }
