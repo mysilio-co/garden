@@ -17,8 +17,10 @@
   --space-18: 72px;
   --rounded-lg: 8px;
   --shadow-ipt-focus: 0 0 0 3px rgba(12, 122, 138, 0.5);
-  --gradient-login: linear-gradient(to bottom right, #0e90a3, #2d6da6, #944c7d);
-  --gradient-login-photo: linear-gradient(to bottom, #0e90a3, #2d6da6, #944c7d);
+  /* Measured from the Figma export's Login/Mysilio frame (1360 x 768): the panel's angle and stops, and the forest
+     photo's mean colour in 64-row bands, smoothed to six stops, which stands in for the photo until its source and licence are known. */
+  --gradient-login: linear-gradient(163deg, #0e90a3 8%, #2d6da6 58%, #944c7d 105%);
+  --gradient-login-photo: linear-gradient(to bottom, #002c37 4%, #075c7d 21%, #2877a6 38%, #3f7bb2 54%, #5b74aa 71%, #806093 96%);
   --font-sans: Inter, system-ui, sans-serif;
   --font-wordmark: Catamaran, sans-serif;
   --font-mono: fira-mono, monospace;
