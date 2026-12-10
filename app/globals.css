@@ -149,19 +149,27 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .dialog-new-pub > label { display: grid; gap: 4px; }
 .dialog-new-pub .ipt { width: 100%; }
 
+/* Below 768 px: tighter spacing. From 600 to 767 px (the open iPhone Duo held upright, about 626 px) the note
+   list stays beside the note in a narrower column; below 600 px the two stack. */
 @media (max-width: 767px) {
-  .garden-body { grid-template-columns: 1fr; }
   .garden-bar { padding: var(--space-2) var(--space-4); }
-  .side-sections { flex-direction: row; }
-  .side-section { flex: 1; text-align: center; padding: 8px 4px; font-size: 14px; }
   .dialog { padding: var(--space-4); }
   .dialog-new-pub { margin-left: 0; }
-  .garden-side { border-right: 0; border-bottom: 1px solid var(--gray-200); }
-  .side-list { flex: none; max-height: 45vh; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--white); }
   .garden-main { padding: var(--space-4); }
   .note-title { font-size: 28px; line-height: 36px; }
   .note-links { grid-template-columns: 1fr; }
   .tool-hint { display: none; }
+}
+@media (min-width: 600px) and (max-width: 767px) {
+  .garden-body { grid-template-columns: 220px 1fr; }
+  .garden-side { padding: var(--space-4) var(--space-2) var(--space-4) var(--space-4); }
+}
+@media (max-width: 599px) {
+  .garden-body { grid-template-columns: 1fr; }
+  .side-sections { flex-direction: row; }
+  .side-section { flex: 1; text-align: center; padding: 8px 4px; font-size: 14px; }
+  .garden-side { border-right: 0; border-bottom: 1px solid var(--gray-200); }
+  .side-list { flex: none; max-height: 45vh; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--white); }
 }
 
 #view-heading:focus { outline: none; }

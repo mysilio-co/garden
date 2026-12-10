@@ -353,6 +353,21 @@ test('the three sections fit and work at the five sizes', async () => {
   }
 })
 
+// The mobile UI (2026-12-10): on the open iPhone Duo held upright (about 626 px wide) the note list stays
+// beside the note; below 600 px the two stack.
+test('from 600 px the note list sits beside the note; below 600 px they stack', async () => {
+  for (const [width, height, beside] of [[626, 890, true], [600, 800, true], [599, 800, false], [466, 678, false]]) {
+    const { page, context } = await open({ width, height })
+    await newNote(page, 'Moss')
+    const side = await page.locator('.garden-side').boundingBox()
+    const main = await page.locator('.garden-main').boundingBox()
+    if (beside) assert.ok(side.x + side.width <= main.x + 1 && Math.abs(side.y - main.y) < 2, `at ${width}: side ${JSON.stringify(side)}, main ${JSON.stringify(main)}`)
+    else assert.ok(main.y >= side.y + side.height - 1, `at ${width} the note sits below the list`)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    await context.close()
+  }
+})
+
 // Found checking for the iPhone Duo, fixed in f6d098e: at 320 px the handle wrapped mid-word and
 // Sign out broke onto two lines.
 test('at 320 px the header stays on one line', async () => {
