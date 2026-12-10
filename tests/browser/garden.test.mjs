@@ -442,3 +442,28 @@ test('the handle in the header carries its full text as a title', async () => {
   assert.equal(await page.locator('.garden-who').getAttribute('title'), '@alice.test')
   await context.close()
 })
+
+// A reader's link must keep working: a post's address is made from its title at its first publish and kept
+// when the note is renamed and published again.
+test("a post's address comes from its title at first publish and stays the same after a rename", async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Moss on the Oak')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Green on the north side.')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  await namePublication(page, 'Field notes', 'https://alice.test')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await page.getByText('Published in').waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
+  const docPuts = () => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('putRecord') && c.body.collection === 'site.standard.document').map((c) => c.body.record.path))
+  assert.deepEqual(await docPuts(), ['/moss-on-the-oak'])
+  await page.locator('#title').fill('Moss')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Publish again' }).click()
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await page.getByText('Published in').waitFor()
+  assert.deepEqual(await docPuts(), ['/moss-on-the-oak', '/moss-on-the-oak'])
+  await context.close()
+})
