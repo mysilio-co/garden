@@ -15,6 +15,7 @@ yalc.lock
 /out/
 /out-harness/
 /out-site/
+/.next-site/
 
 # production
 /build

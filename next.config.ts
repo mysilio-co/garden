@@ -6,7 +6,20 @@ import { siteOrigin } from './scripts/site-origin.mjs'
 // Without it that page isn't built, so it never ships.
 const harness = process.env.GARDEN_HARNESS === '1'
 
-const config: NextConfig = {
+// SITE_PUBLICATION=at://<did>/site.standard.publication/<rkey> builds a publication's own site instead of
+// Garden: server routes (app/[[...slug]]/route.site.ts) that read the publication live from its PDS. It runs
+// with `next start`, not as static files, so new articles show without a build.
+const site = !!process.env.SITE_PUBLICATION
+const siteConfig: NextConfig = {
+  pageExtensions: ['site.ts'],
+  distDir: '.next-site',
+  trailingSlash: true,
+  env: { SITE_BUILD_ID: String(Date.now()) },
+  // Its own TypeScript config: Garden's generated route types don't apply to the site's routes.
+  typescript: { tsconfigPath: 'tsconfig.site.json' },
+}
+
+const gardenConfig: NextConfig = {
   // Everything runs in the browser and talks to the PDS directly, so the app is static files.
   output: 'export',
   pageExtensions: harness ? ['harness.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],
@@ -23,4 +36,5 @@ const config: NextConfig = {
   },
 }
 
+const config = site ? siteConfig : gardenConfig
 export default config
