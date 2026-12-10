@@ -7,14 +7,14 @@ import {
   HANDLE_RESOLVER,
   PUBLISH_SCOPE,
   SIGN_IN_SCOPE,
-  forgetHandle,
   knownHandle,
   makeClient,
   rememberHandle,
   wrongOrigin,
   type OAuthSession,
 } from '@/lib/oauth'
-import { afterSignIn, clearServerWithoutSpaces, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
+import { signOutHere } from '@/lib/signout'
+import { afterSignIn, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
 
 type State =
   | { kind: 'starting' }
@@ -85,11 +85,8 @@ export default function Home() {
 
   async function signOut(session: OAuthSession) {
     try {
-      await session.signOut() // revokes the tokens at the PDS and deletes the local session
+      await signOutHere(session)
     } finally {
-      forgetHandle(session.did)
-      // A server that had no private gardens may offer them by the next sign-in: ask again then.
-      clearServerWithoutSpaces()
       setState({ kind: 'signed-out', message: 'Signed out.' })
     }
   }

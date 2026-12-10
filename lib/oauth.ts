@@ -53,17 +53,6 @@ export function makeClient(onSessionDeleted?: (did: string) => void): BrowserOAu
   return new BrowserOAuthClient({ ...common, clientMetadata: atprotoLoopbackClientMetadata(clientId) })
 }
 
-// The handle a person typed, kept beside their DID so a returning visit can show it without asking
-// any server. The PDS checked that the handle and the DID point at each other during sign-in.
-const HANDLE_KEY = 'garden:handle:'
-export function rememberHandle(did: string, handle: string) {
-  try { localStorage.setItem(HANDLE_KEY + did, handle) } catch {}
-}
-export function knownHandle(did: string): string | null {
-  try { return localStorage.getItem(HANDLE_KEY + did) } catch { return null }
-}
-export function forgetHandle(did: string) {
-  try { localStorage.removeItem(HANDLE_KEY + did) } catch {}
-}
+export { forgetHandle, knownHandle, rememberHandle } from './handles'
 
 export type { OAuthSession }
