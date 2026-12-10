@@ -5,6 +5,8 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
 import { contentToDoc, docToContent, type Content } from '@/lib/leaflet'
+import { CodeIcon, MinusIcon } from '@heroicons/react/outline'
+import { CodeBlock, FormatListBulleted, FormatListNumbered, FormatQuote, HeadingOne, HeadingThree, HeadingTwo, HighlightIcon, Letter } from './legacy/icons'
 import { FacetRaw, Highlight, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, type LinkItem, type LinkPickerState } from '@/lib/extensions'
 
 interface Props {
@@ -130,7 +132,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   const bar = useRef<HTMLDivElement>(null)
   // One Tab stop for the whole toolbar; arrow keys, Home and End move within it.
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const tools = Array.from(bar.current?.querySelectorAll<HTMLButtonElement>('button.tool') ?? [])
+    const tools = Array.from(bar.current?.querySelectorAll<HTMLButtonElement>('button[data-tool]') ?? [])
     const i = tools.indexOf(document.activeElement as HTMLButtonElement)
     if (i < 0) return
     let j = i
@@ -149,32 +151,41 @@ function Toolbar({ editor }: { editor: Editor }) {
     editor.on('transaction', f)
     return () => { editor.off('transaction', f) }
   }, [editor])
-  const b = (label: string, isActive: boolean, run: () => void, text: React.ReactNode) => {
+  // legacy's toolbar buttons (Plate's ToolbarButton, with legacy.css's slate-ToolbarButton-active in ocean); "tool" is a hook
+  // for the keyboard and the tests and carries no style
+  const b = (label: string, isActive: boolean, run: () => void, icon: React.ReactNode) => {
     const idx = n++
     return (
-      <button type="button" className="tool" aria-label={label} title={label} aria-pressed={isActive}
+      <button type="button" data-tool aria-label={label} title={label} aria-pressed={isActive}
+        className={`tool slate-ToolbarButton flex justify-center items-center select-none cursor-pointer align-middle h-8 w-8 rounded ${isActive ? 'slate-ToolbarButton-active bg-gray-100' : 'text-gray-700 hover:text-ocean'}`}
         tabIndex={idx === focusIdx ? 0 : -1} onFocus={() => setFocusIdx(idx)}
-        onMouseDown={(e) => e.preventDefault()} onClick={run}>{text}</button>
+        onMouseDown={(e) => e.preventDefault()} onClick={run}>{icon}</button>
     )
   }
   const c = () => editor.chain().focus()
+  const i = 'h-5 w-5'
   return (
-    <div className="toolbar" role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKeyDown}>
-      {b('Bold (Ctrl+B)', editor.isActive('bold'), () => c().toggleBold().run(), <strong>B</strong>)}
-      {b('Italic (Ctrl+I)', editor.isActive('italic'), () => c().toggleItalic().run(), <em>I</em>)}
-      {b('Underline (Ctrl+U)', editor.isActive('underline'), () => c().toggleUnderline().run(), <u>U</u>)}
-      {b('Strikethrough', editor.isActive('strike'), () => c().toggleStrike().run(), <s>S</s>)}
-      {b('Inline code', editor.isActive('code'), () => c().toggleCode().run(), <code>{'<>'}</code>)}
-      <span className="tool-sep" aria-hidden="true" />
-      {b('Heading 1', editor.isActive('heading', { level: 1 }), () => c().toggleHeading({ level: 1 }).run(), 'H1')}
-      {b('Heading 2', editor.isActive('heading', { level: 2 }), () => c().toggleHeading({ level: 2 }).run(), 'H2')}
-      {b('Heading 3', editor.isActive('heading', { level: 3 }), () => c().toggleHeading({ level: 3 }).run(), 'H3')}
-      {b('Quote', editor.isActive('blockquote'), () => c().toggleBlockquote().run(), '“')}
-      {b('Bulleted list', editor.isActive('bulletList'), () => c().toggleBulletList().run(), '•')}
-      {b('Numbered list', editor.isActive('orderedList'), () => c().toggleOrderedList().run(), '1.')}
-      {b('Code block', editor.isActive('codeBlock'), () => c().toggleCodeBlock().run(), '{ }')}
-      {b('Divider', false, () => c().setHorizontalRule().run(), '―')}
-      <span className="tool-hint">[[ links a note; Ctrl+click opens one</span>
+    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center border-b pt-4 pb-1 mb-1 border-grey-700 bg-white sticky top-0 z-10"
+      role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKeyDown}>
+      <div className="flex flex-wrap">
+        {b('Heading 1', editor.isActive('heading', { level: 1 }), () => c().toggleHeading({ level: 1 }).run(), <HeadingOne className={i} />)}
+        {b('Heading 2', editor.isActive('heading', { level: 2 }), () => c().toggleHeading({ level: 2 }).run(), <HeadingTwo className={i} />)}
+        {b('Heading 3', editor.isActive('heading', { level: 3 }), () => c().toggleHeading({ level: 3 }).run(), <HeadingThree className={i} />)}
+        {b('Quote', editor.isActive('blockquote'), () => c().toggleBlockquote().run(), <FormatQuote className={i} />)}
+        {b('Code block', editor.isActive('codeBlock'), () => c().toggleCodeBlock().run(), <CodeBlock className={i} />)}
+        {b('Bulleted list', editor.isActive('bulletList'), () => c().toggleBulletList().run(), <FormatListBulleted className={i} />)}
+        {b('Numbered list', editor.isActive('orderedList'), () => c().toggleOrderedList().run(), <FormatListNumbered className={i} />)}
+        {b('Divider', false, () => c().setHorizontalRule().run(), <MinusIcon className={i} aria-hidden="true" />)}
+      </div>
+      <div className="flex flex-wrap">
+        {b('Bold (Ctrl+B)', editor.isActive('bold'), () => c().toggleBold().run(), <Letter className="font-bold text-center">b</Letter>)}
+        {b('Italic (Ctrl+I)', editor.isActive('italic'), () => c().toggleItalic().run(), <Letter className="italic text-center">i</Letter>)}
+        {b('Underline (Ctrl+U)', editor.isActive('underline'), () => c().toggleUnderline().run(), <Letter className="underline text-center">u</Letter>)}
+        {b('Strikethrough', editor.isActive('strike'), () => c().toggleStrike().run(), <Letter className="line-through text-center">s</Letter>)}
+        {b('Inline code', editor.isActive('code'), () => c().toggleCode().run(), <CodeIcon className={i} aria-hidden="true" />)}
+        {b('Highlight', editor.isActive('highlight'), () => c().toggleMark('highlight').run(), <HighlightIcon className={i} />)}
+      </div>
+      <span className="hidden md:inline text-xs text-gray-500 ml-auto px-1">[[ links a note; Ctrl+click opens one</span>
     </div>
   )
 }

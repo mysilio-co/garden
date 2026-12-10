@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { checkPublication, rkeyOf, type NewPublication, type Publication } from '@/lib/publish'
 import type { Note } from '@/lib/store'
+import { btn, textLink } from './legacy/buttons'
 
 type Writer = { allowed: boolean | null; ask: () => void }
 
@@ -25,7 +26,7 @@ export function PublicationsView({ pubs, notesIn, open, create, writer }: {
         <ul className="pub-list">
           {pubs.map((p) => (
             <li key={p.uri}>
-              <button type="button" className="btn-link pub-name" onClick={() => open(rkeyOf(p.uri))}>{p.name || p.url}</button>
+              <button type="button" className={`${textLink} pub-name font-semibold`} onClick={() => open(rkeyOf(p.uri))}>{p.name || p.url}</button>
               <span className="muted"> {p.url} · {count(notesIn(p).length)}</span>
             </li>
           ))}
@@ -35,7 +36,7 @@ export function PublicationsView({ pubs, notesIn, open, create, writer }: {
         <PublicationForm title="New publication" submit="Create" writer={writer}
           onCancel={() => setAdding(false)} onSave={async (p) => { await create(p); setAdding(false) }} />
       ) : (
-        <p><button type="button" className="btn-publish" onClick={() => setAdding(true)}>New publication</button></p>
+        <p><button type="button" className={btn('primary')} onClick={() => setAdding(true)}>New publication</button></p>
       )}
     </section>
   )
@@ -58,12 +59,12 @@ export function PublicationView({ pub, notes, openNote, save, writer }: {
         <>
           <p><span className="muted">Web address:</span> {pub.url}</p>
           {pub.description ? <p>{pub.description}</p> : null}
-          <p><button type="button" className="btn-link" onClick={() => setEditing(true)}>Edit name, address or description</button></p>
+          <p><button type="button" className={btn()} onClick={() => setEditing(true)}>Edit name, address or description</button></p>
         </>
       )}
       <h2>Notes in it</h2>
       {notes.length ? (
-        <ul>{notes.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => openNote(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
+        <ul>{notes.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => openNote(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
       ) : <p className="muted">None from this garden yet. Publish a note and choose this publication.</p>}
       <h2>Its site</h2>
       <p className="muted">A site at {pub.url} can show the notes in {pub.name || 'this publication'}. Garden publishes them to your account; the site itself lives in its own repo.</p>
@@ -102,9 +103,9 @@ function PublicationForm({ title, submit, initial, onSave, onCancel, writer }: {
       <div className="pub-form">
         <h2>{title}</h2>
         <p>To write a publication, your server needs to let Garden write your publications (<code>site.standard.publication</code>) and the notes in them (<code>site.standard.document</code>). Nothing else. Your server will ask you, and nothing is written until you press {submit}.</p>
-        <div className="dialog-actions">
-          <button type="button" className="btn-publish" onClick={writer.ask}>Continue to your server</button>
-          <button type="button" className="btn-link" onClick={onCancel}>Cancel</button>
+        <div className="flex flex-row flex-wrap gap-1">
+          <button type="button" className={btn()} onClick={onCancel}>Cancel</button>
+          <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
         </div>
       </div>
     )
@@ -117,17 +118,33 @@ function PublicationForm({ title, submit, initial, onSave, onCancel, writer }: {
       try { await onSave(draft) } catch (err) { setState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
     }}>
       <h2>{title}</h2>
-      <label>Name <input className="ipt" value={draft.name} placeholder="Field notes" onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-      <label>Web address <input className="ipt" value={draft.url} placeholder="https://example.com/blog" inputMode="url" autoCapitalize="none" spellCheck={false} onChange={(e) => setDraft({ ...draft, url: e.target.value })} /></label>
-      <label>Description, if you like <input className="ipt" value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
-      {problem ? <p className="muted" role="status">{problem}</p> : null}
+      <PublicationFields draft={draft} onDraft={setDraft} urlPlaceholder="https://example.com/blog" />
+      {problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
       {state.error ? <p className="note-banner" role="alert">That didn&apos;t work: {state.error}</p> : null}
-      <div className="dialog-actions">
-        <button type="submit" className="btn-publish" disabled={!!problem || state.busy}>{state.busy ? 'Writing…' : submit}</button>
-        <button type="button" className="btn-link" onClick={onCancel}>Cancel</button>
+      <div className="flex flex-row flex-wrap gap-1">
+        <button type="button" className={btn()} onClick={onCancel}>Cancel</button>
+        <button type="submit" className={btn('primary', { disabled: !!problem || state.busy })} disabled={!!problem || state.busy}>{state.busy ? 'Writing…' : submit}</button>
       </div>
     </form>
   )
 }
 
 const count = (n: number) => (n === 1 ? '1 note' : `${n} notes`)
+
+// A publication's fields, laid out as the legacy app's NewItem modal laid out its Name, URL and Description:
+// label and input side by side from sm, stacked below.
+export function PublicationFields({ draft, onDraft, urlPlaceholder }: { draft: NewPublication; onDraft: (d: NewPublication) => void; urlPlaceholder: string }) {
+  const row = (id: string, label: string, input: React.ReactNode) => (
+    <div className="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start py-2">
+      <label htmlFor={id} className="block text-sm font-medium text-gray-900 sm:pt-2.5">{label}</label>
+      <div className="mt-1 sm:mt-0 sm:col-span-2 flex flex-col">{input}</div>
+    </div>
+  )
+  return (
+    <div className="pub-fields">
+      {row('pub-name', 'Name', <input id="pub-name" className="ipt" value={draft.name} placeholder="Field notes" onChange={(e) => onDraft({ ...draft, name: e.target.value })} />)}
+      {row('pub-url', 'Web address', <input id="pub-url" className="ipt" value={draft.url} placeholder={urlPlaceholder} inputMode="url" autoCapitalize="none" spellCheck={false} onChange={(e) => onDraft({ ...draft, url: e.target.value })} />)}
+      {row('pub-description', 'Description, if you like', <input id="pub-description" className="ipt" value={draft.description ?? ''} onChange={(e) => onDraft({ ...draft, description: e.target.value })} />)}
+    </div>
+  )
+}

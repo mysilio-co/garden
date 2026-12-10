@@ -5,7 +5,10 @@ import NoteEditor from './NoteEditor'
 import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import Search from './legacy/Search'
-import { AutomationsView, PublicationView, PublicationsView } from './Publications'
+import Modal from './legacy/Modal'
+import { btn, inlineLink, textLink } from './legacy/buttons'
+import { TickCircle } from './legacy/icons'
+import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
@@ -470,7 +473,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'compost' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'compost' })}>
               Compost ({compost.length})
             </button>
-            <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${false ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
+            <button type="button" className={`${btn('transparent', { size: 'sm' })} w-full text-left`} onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
           </div>
           <p className={sideNote}>{gardenOffered && sync.state !== 'browser-only'
             ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'
@@ -479,10 +482,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
             <div className={`${sideNote} held-line`}>
               <p className="text-xs">{held.length === 1 ? '1 note is' : `${held.length} notes are`} kept only in this browser, from before your garden. Moving puts a copy of {held.length === 1 ? 'it' : 'each'} in your private garden on your server, readable by you alone. Nothing moves until you press the button.</p>
-              <button type="button" className="underline text-white" onClick={moveHeld}>Move {held.length === 1 ? 'it' : 'them'} to your garden</button>
+              <button type="button" className={`${btn('transparent', { size: 'sm' })} mt-1`} onClick={moveHeld}>Move {held.length === 1 ? 'it' : 'them'} to your garden</button>
             </div>
           ) : null}
-          {clash ? <p className={`${sideNote} clash-line`} role="alert">{clash} <button type="button" className="underline text-white" onClick={() => setClash(null)}>OK</button></p> : null}
+          {clash ? <div className={`${sideNote} clash-line`} role="alert"><p className="text-xs">{clash}</p> <button type="button" className={`${btn('transparent', { size: 'sm' })} mt-1`} onClick={() => setClash(null)}>OK</button></div> : null}
         </nav>
       ) : null}
       {section === 'publications' ? (
@@ -538,7 +541,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {current ? (
             <article className="note" key={`${current.key}:${outside[current.key] ?? 0}`}>
               {current.compostedAt ? (
-                <p className="note-banner">This note is in the compost. <button type="button" className="btn-link" onClick={() => restore(current)}>Restore it</button></p>
+                <p className="note-banner">This note is in the compost. <button type="button" className={inlineLink} onClick={() => restore(current)}>Restore it</button></p>
               ) : null}
               <label className="visually-hidden" htmlFor="title">Title</label>
               <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
@@ -578,13 +581,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 open={(n) => go({ kind: 'note', rkey: n.rkey })}
               />
               {!current.compostedAt ? (
-                <p className="note-actions">
-                  <button type="button" className="btn-publish" onClick={() => startPublish(current)}>
+                <div className="note-actions flex flex-row flex-wrap items-center gap-1 mt-6">
+                  <button type="button" className={btn('primary')} onClick={() => startPublish(current)}>
                     {current.publishedAt ? 'Publish again' : 'Publish…'}
                   </button>
-                  {current.publishedAt ? <button type="button" className="btn-link" onClick={() => doUnpublish(current)}>Unpublish</button> : null}
-                  <button type="button" className="btn-link" onClick={() => toCompost(current)}>Move to compost</button>
-                </p>
+                  {current.publishedAt ? <button type="button" className={btn()} onClick={() => doUnpublish(current)}>Unpublish</button> : null}
+                  <button type="button" className={btn()} onClick={() => toCompost(current)}>Move to compost</button>
+                </div>
               ) : null}
             </article>
           ) : null}
@@ -611,91 +614,68 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
 }) {
   const problem = pub.step === 'confirm' && pub.choice === 'new' ? checkPublication(pub.draft) : null
   const removing = pub.step === 'unpublished' || (pub.step === 'working' && pub.action === 'unpublish')
-  // Focus starts on Cancel, so Enter alone never publishes, without scrolling the dialog down to it:
-  // on a short screen the dialog opens at its top.
-  const box = useRef<HTMLDivElement>(null)
-  const cancel = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (pub.step !== 'confirm') return
-    cancel.current?.focus({ preventScroll: true })
-    box.current?.scrollTo({ top: 0 })
-  }, [pub.step])
+  const publishOff = pub.step === 'confirm' && (!!problem || (pub.choice !== 'new' && !publicationUri(pub.choice)))
   const title = pub.note.title || 'Untitled'
+  const cancel = <button type="button" className={btn()} data-autofocus onClick={onClose}>Cancel</button>
+  const one = (label: string, run = onClose) => <button type="button" className={btn('primary')} data-autofocus onClick={run}>{label}</button>
+  const footer = pub.step === 'ask-scope' ? <>{cancel}{one('Continue to your server', onAskScope)}</>
+    : pub.step === 'confirm' ? <>{cancel}
+        <button type="button" className={btn('primary', { disabled: publishOff })} disabled={publishOff} onClick={onPublish}>
+          Publish<TickCircle className="ml-1 h-4 w-4" />
+        </button></>
+    : pub.step === 'done' || pub.step === 'unpublished' ? one('Done')
+    : pub.step === 'error' ? one('Close')
+    : null
+  // Focus starts on Cancel, so Enter alone never publishes; the panel opens at its top on a short screen.
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="dialog" ref={box} role="dialog" aria-modal="true" aria-labelledby="pub-title"
-        onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
-        <h2 id="pub-title">{removing ? 'Unpublish' : 'Publish'} &ldquo;{title}&rdquo;</h2>
-        {pub.step === 'ask-scope' ? (
-          <>
-            <p>To publish, your server needs to let Garden write two kinds of record to your account: your publication (<code>site.standard.publication</code>) and the notes you publish in it (<code>site.standard.document</code>). Nothing else.</p>
-            <p>Your server will ask you. When you come back, this dialog opens again and nothing is published until you press Publish.</p>
-            <div className="dialog-actions">
-              <button type="button" className="btn-publish" autoFocus onClick={onAskScope}>Continue to your server</button>
-              <button type="button" className="btn-link" onClick={onClose}>Cancel</button>
-            </div>
-          </>
-        ) : null}
-        {pub.step === 'confirm' ? (
-          <>
-            <p>This writes the note to <strong>@{handle}</strong> as a public record in a publication. Anyone can read it, and apps that read Standard.site records, such as leaflet.pub, can show it.</p>
-            <fieldset className="dialog-sites">
-              <legend>Publication</legend>
-              {pub.pubs.map((p) => (
-                <label key={p.uri}><input type="radio" name="publication" checked={pub.choice === p.uri} onChange={() => onChoice(p.uri)} /> {p.name || p.url} <span className="muted">{p.url}</span></label>
-              ))}
-              <label><input type="radio" name="publication" checked={pub.choice === 'new'} onChange={() => onChoice('new')} /> {pub.pubs.length ? 'A new publication' : 'Name your publication'}</label>
-              {pub.choice === 'new' ? (
-                <div className="dialog-new-pub">
-                  <label>Name <input className="ipt" value={pub.draft.name} placeholder="Field notes" onChange={(e) => onDraft({ ...pub.draft, name: e.target.value })} /></label>
-                  <label>Web address <input className="ipt" value={pub.draft.url} placeholder={`https://${handle}`} inputMode="url" autoCapitalize="none" spellCheck={false} onChange={(e) => onDraft({ ...pub.draft, url: e.target.value })} /></label>
-                  <label>Description, if you like <input className="ipt" value={pub.draft.description ?? ''} onChange={(e) => onDraft({ ...pub.draft, description: e.target.value })} /></label>
-                  <p className="muted">The web address is where the publication's site will be. Garden writes the publication to your account when you press Publish, not before.</p>
-                </div>
-              ) : null}
-            </fieldset>
-            {unpublishedLinks.length ? (
-              <fieldset className="dialog-sites dialog-warn">
-                <legend>It links to notes that aren&apos;t published: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}</legend>
-                <label><input type="radio" name="links" checked={!pub.keepLinks} onChange={() => onKeepLinks(false)} /> Publish those links as plain text: the words stay, with no address</label>
-                <label><input type="radio" name="links" checked={pub.keepLinks} onChange={() => onKeepLinks(true)} /> Keep them as links. The public record names each note&apos;s address, and the link works once that note is published</label>
-              </fieldset>
+    <Modal open onClose={onClose} titleId="pub-title" footer={footer}
+      title={<>{removing ? 'Unpublish' : 'Publish'} &ldquo;{title}&rdquo;</>}>
+      {pub.step === 'ask-scope' ? (
+        <>
+          <p>To publish, your server needs to let Garden write two kinds of record to your account: your publication (<code>site.standard.publication</code>) and the notes you publish in it (<code>site.standard.document</code>). Nothing else.</p>
+          <p>Your server will ask you. When you come back, this dialog opens again and nothing is published until you press Publish.</p>
+        </>
+      ) : null}
+      {pub.step === 'confirm' ? (
+        <>
+          <p>This writes the note to <strong>@{handle}</strong> as a public record in a publication. Anyone can read it, and apps that read Standard.site records, such as leaflet.pub, can show it.</p>
+          <fieldset className="space-y-2 text-sm">
+            <legend className="text-sm font-medium text-gray-900 mb-2">Publication</legend>
+            {pub.pubs.map((p) => (
+              <label key={p.uri} className="flex items-baseline gap-2"><input type="radio" name="publication" className="text-my-green focus:ring-my-green" checked={pub.choice === p.uri} onChange={() => onChoice(p.uri)} /> <span>{p.name || p.url} <span className="text-gray-500">{p.url}</span></span></label>
+            ))}
+            <label className="flex items-baseline gap-2"><input type="radio" name="publication" className="text-my-green focus:ring-my-green" checked={pub.choice === 'new'} onChange={() => onChoice('new')} /> {pub.pubs.length ? 'A new publication' : 'Name your publication'}</label>
+            {pub.choice === 'new' ? (
+              <div className="pl-6">
+                <PublicationFields draft={pub.draft} onDraft={onDraft} urlPlaceholder={`https://${handle}`} />
+                <p className="text-sm text-gray-500 mt-2">The web address is where the publication&apos;s site will be. Garden writes the publication to your account when you press Publish, not before.</p>
+              </div>
             ) : null}
-            {problem ? <p className="muted" role="status">{problem}</p> : null}
-            <div className="dialog-actions">
-              <button type="button" className="btn-publish" disabled={!!problem || (pub.choice !== 'new' && !publicationUri(pub.choice))} onClick={onPublish}>Publish</button>
-              <button type="button" className="btn-link" ref={cancel} onClick={onClose}>Cancel</button>
-            </div>
-          </>
-        ) : null}
-        {pub.step === 'working' ? <p>Writing to your account…</p> : null}
-        {pub.step === 'done' ? (
-          <>
-            <p>Published{pub.publication ? <> in <strong>{pub.publication}</strong></> : null}. The record is <code className="wrap">{pub.uri}</code>.</p>
-            <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Done</button></div>
-          </>
-        ) : null}
-        {pub.step === 'unpublished' ? (
-          <>
-            <p>Removed from your account. The note stays here in your garden.</p>
-            <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Done</button></div>
-          </>
-        ) : null}
-        {pub.step === 'error' ? (
-          <>
-            <p>That didn&apos;t work: {pub.message}</p>
-            <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Close</button></div>
-          </>
-        ) : null}
-      </div>
-    </div>
+          </fieldset>
+          {unpublishedLinks.length ? (
+            <fieldset className="space-y-2 text-sm bg-gray-100 rounded-lg px-4 py-3">
+              <legend className="float-left w-full font-medium text-gray-900 mb-2">It links to notes that aren&apos;t published: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}</legend>
+              <label className="flex items-baseline gap-2 clear-left"><input type="radio" name="links" className="text-my-green focus:ring-my-green" checked={!pub.keepLinks} onChange={() => onKeepLinks(false)} /> Publish those links as plain text: the words stay, with no address</label>
+              <label className="flex items-baseline gap-2"><input type="radio" name="links" className="text-my-green focus:ring-my-green" checked={pub.keepLinks} onChange={() => onKeepLinks(true)} /> Keep them as links. The public record names each note&apos;s address, and the link works once that note is published</label>
+            </fieldset>
+          ) : null}
+          {problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
+        </>
+      ) : null}
+      {pub.step === 'working' ? <p>Writing to your account…</p> : null}
+      {pub.step === 'done' ? (
+        <p>Published{pub.publication ? <> in <strong>{pub.publication}</strong></> : null}. The record is <code className="break-all">{pub.uri}</code>.</p>
+      ) : null}
+      {pub.step === 'unpublished' ? <p>Removed from your account. The note stays here in your garden.</p> : null}
+      {pub.step === 'error' ? <p>That didn&apos;t work: {pub.message}</p> : null}
+    </Modal>
   )
 }
 
 function Tags({ note, onChange }: { note: Note; onChange: (tags: string[]) => void }) {
   return (
     <div className="note-tags">
-      <label htmlFor="tags">Tags</label>
+      <label htmlFor="tags" className="text-sm font-medium text-gray-900">Tags</label>
       <input id="tags" className="ipt tags-input" placeholder="garden, reading" defaultValue={note.tags.join(', ')}
         onBlur={(e) => {
           const tags = [...new Set(e.target.value.split(/[,\s]+/).map((t) => t.replace(/^#/, '').trim()).filter(Boolean))]
@@ -719,7 +699,7 @@ function Links({ uri, incoming, outgoingNotes, open }: { uri: string; incoming: 
             const ctx = linkContext(n, uri)
             return (
               <li key={n.key}>
-                <button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button>
+                <button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button>
                 {ctx ? <span className="link-context">{ctx}</span> : null}
               </li>
             )
@@ -729,7 +709,7 @@ function Links({ uri, incoming, outgoingNotes, open }: { uri: string; incoming: 
       <div>
         <h2>Links to</h2>
         {outgoingNotes.length ? (
-          <ul>{outgoingNotes.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
+          <ul>{outgoingNotes.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
         ) : <p className="muted">This note links to no other note. Type [[ in the text to add one.</p>}
       </div>
     </section>
@@ -744,7 +724,7 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
         <p>Nothing planted yet. A note can be a thought, a quote, a question; it can stay rough.</p>
         <p>Type <code>[[</code> in a note to link another, by title. A title that doesn&apos;t exist yet becomes a note waiting to be written, and every note lists the notes that link to it.</p>
         <p>When a note is ready, Publish puts it on your own account, where apps like leaflet.pub can show it.</p>
-        <p><button type="button" className="btn-publish" onClick={create}>Plant the first note</button></p>
+        <p><button type="button" className={btn('primary')} onClick={create}>Plant the first note</button></p>
       </section>
     )
   }
@@ -756,18 +736,18 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
       <h1 id="view-heading" tabIndex={-1}>Today</h1>
       <h2>Notes waiting to be written</h2>
       {toWrite.length ? (
-        <ul>{toWrite.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
+        <ul>{toWrite.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
       ) : <p className="muted">None. A link to a new title makes one.</p>}
       <h2>Touched today</h2>
       {touched.length ? (
-        <ul>{touched.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
-      ) : <p className="muted">Nothing yet. <button type="button" className="btn-link" onClick={create}>Start a note</button></p>}
+        <ul>{touched.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
+      ) : <p className="muted">Nothing yet. <button type="button" className={inlineLink} onClick={create}>Start a note</button></p>}
       <p className="home-end">That&apos;s all for today.</p>
       {notes.length ? (
         <details className="home-all">
           <summary>Every note, by title ({notes.length})</summary>
           <ul>{[...notes].sort((a, b) => (a.title || '\uffff').localeCompare(b.title || '\uffff')).map((n) => (
-            <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button>
+            <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button>
               {n.tags.length ? <span className="muted"> {n.tags.map((t) => '#' + t).join(' ')}</span> : null}</li>
           ))}</ul>
         </details>
@@ -784,10 +764,10 @@ function Compost({ notes, restore, destroy }: { notes: Note[]; restore: (n: Note
       {notes.length ? (
         <ul className="compost-list">
           {notes.map((n) => (
-            <li key={n.key}>
-              <span>{n.title || 'Untitled'}</span>
-              <button type="button" className="btn-link" onClick={() => restore(n)}>Restore</button>
-              <button type="button" className="btn-link danger" onClick={() => { if (confirm(`Delete "${n.title || 'Untitled'}" for good? This can't be undone.`)) destroy(n) }}>Delete for good</button>
+            <li key={n.key} className="flex flex-row flex-wrap items-center gap-2">
+              <span className="flex-1">{n.title || 'Untitled'}</span>
+              <button type="button" className={btn('filled', { size: 'sm' })} onClick={() => restore(n)}>Restore</button>
+              <button type="button" className={btn('danger', { size: 'sm' })} onClick={() => { if (confirm(`Delete "${n.title || 'Untitled'}" for good? This can't be undone.`)) destroy(n) }}>Delete for good</button>
             </li>
           ))}
         </ul>
@@ -828,7 +808,7 @@ function SyncLine({ sync, grant }: { sync: { state: SyncState; message?: string 
   return (
     <p className="side-note sync-line text-xs text-gray-200 mt-2" role="status">
       {text[sync.state]}
-      {sync.state === 'needs-grant' ? <> <button type="button" className="underline text-white" onClick={grant}>Continue to your server</button></> : null}
+      {sync.state === 'needs-grant' ? <> <button type="button" className={`${btn('transparent', { size: 'sm' })} mt-1`} onClick={grant}>Continue to your server</button></> : null}
     </p>
   )
 }

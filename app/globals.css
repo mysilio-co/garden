@@ -43,8 +43,6 @@ button:disabled { cursor: progress; opacity: 0.8; }
 /* The garden, once signed in */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .btn-primary { height: 40px; padding: 0 var(--space-4); border-radius: var(--rounded-lg); background: var(--my-dark-green); color: var(--white); font-size: 14px; font-weight: 500; width: 100%; }
-.btn-link { color: var(--my-dark-green); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; padding: 0; }
-.btn-link.danger { color: var(--ember); }
 .muted { color: var(--gray-600); }
 .home .pub-list, .home .flow-list { list-style: none; padding: 0; margin-left: 0; display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
 .pub-name { font-weight: 600; }
@@ -52,7 +50,6 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .flow-state { display: inline-block; margin-left: var(--space-2); padding: 0 8px; border-radius: 999px; background: var(--gray-100); color: var(--gray-700); font-size: 13px; }
 .flow-list p { margin: var(--space-2) 0 0; }
 .pub-form { display: grid; gap: var(--space-2); max-width: 480px; margin-bottom: var(--space-4); }
-.pub-form > label { display: grid; gap: 4px; }
 .garden-main { padding: var(--space-6) var(--space-12); max-width: 820px; width: 100%; }
 .home h1 { font-size: 32px; line-height: 40px; font-weight: 700; margin-bottom: var(--space-4); }
 .home h2 { font-size: 18px; font-weight: 700; margin: var(--space-6) 0 var(--space-2); }
@@ -60,8 +57,6 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .home p { margin-bottom: var(--space-4); max-width: 36rem; }
 .home code { font-family: var(--font-mono); background: var(--gray-100); padding: 1px 4px; border-radius: 4px; font-size: 0.9em; }
 .home-end { margin-top: var(--space-12); color: var(--gray-600); }
-.compost-list li { display: flex; gap: var(--space-4); align-items: baseline; }
-.compost-list li span { flex: 1; }
 .note-banner { background: var(--gray-100); padding: var(--space-2) var(--space-4); border-radius: var(--rounded-lg); margin-bottom: var(--space-4); }
 .note-title { width: 100%; font-size: 36px; line-height: 44px; font-weight: 700; color: var(--gray-800); border: 0; padding: 0; margin-bottom: var(--space-2); background: transparent; }
 .note-title:focus { outline: none; box-shadow: 0 2px 0 var(--my-green); }
@@ -71,15 +66,8 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .home-all summary { cursor: pointer; font-weight: 700; }
 .note-tags { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; color: var(--gray-600); margin-bottom: var(--space-4); }
 .tags-input { flex: 1; max-width: 360px; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--gray-50); position: sticky; top: 0; z-index: 2; }
-.tool { min-width: 32px; height: 32px; padding: 0 6px; border-radius: 6px; font-size: 14px; color: var(--gray-700); }
-.tool:hover { background: var(--gray-200); }
-.tool[aria-pressed='true'] { background: var(--ocean); color: var(--white); }
-.tool-sep { width: 1px; height: 20px; background: var(--gray-300); margin: 0 4px; }
-.tool-hint { margin-left: auto; font-size: 12px; color: var(--gray-600); padding-right: 6px; }
 .note-body { min-height: 320px; padding: var(--space-4) 0; outline: none; font-size: 18px; line-height: 28px; }
 .note-body:focus-visible { outline: none; }
-.editor:focus-within .toolbar { border-color: var(--gray-300); }
 .note-body > * + * { margin-top: 0.75em; }
 .note-body h1 { font-size: 30px; line-height: 38px; font-weight: 700; }
 .note-body h2 { font-size: 24px; line-height: 32px; font-weight: 700; }
@@ -105,34 +93,14 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .note-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--gray-200); font-size: 14px; line-height: 20px; }
 .note-links h2 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-600); margin-bottom: var(--space-2); }
 .note-links ul { margin: 0; padding-left: 18px; }
-.note-actions { margin-top: var(--space-6); font-size: 14px; display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
-.btn-publish { height: 36px; padding: 0 var(--space-4); border-radius: var(--rounded-lg); background: var(--my-dark-green); color: var(--white); font-size: 14px; font-weight: 500; }
-.btn-publish:disabled { background: var(--gray-400); cursor: not-allowed; }
 .pub-state { color: var(--my-dark-green); }
-.dialog-backdrop { position: fixed; inset: 0; background: rgba(31, 41, 55, 0.5); display: flex; align-items: center; justify-content: center; padding: var(--space-4); z-index: 20; }
-.dialog { background: var(--white); border-radius: var(--rounded-lg); padding: var(--space-6); max-width: 560px; width: 100%; max-height: 100%; overflow-y: auto; font-size: 16px; line-height: 24px; box-shadow: 0 16px 48px rgba(31, 41, 55, 0.3); }
-.dialog h2 { font-size: 20px; line-height: 28px; font-weight: 700; margin-bottom: var(--space-4); }
-.dialog p { margin-bottom: var(--space-4); }
-.dialog code { font-family: var(--font-mono); font-size: 14px; background: var(--gray-100); padding: 1px 4px; border-radius: 4px; }
-.dialog code.wrap { overflow-wrap: anywhere; }
-.dialog-sites { border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); padding: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; }
-.dialog-sites legend { font-weight: 700; padding: 0 4px; }
-.dialog-sites .ipt { width: 260px; max-width: 100%; }
-.dialog-warn { background: #fdf3d8; border-radius: var(--rounded-lg); padding: var(--space-2) var(--space-4); font-size: 14px; }
-.dialog-actions { display: flex; gap: var(--space-4); align-items: center; }
-.dialog-new-pub { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
-.dialog-new-pub > label { display: grid; gap: 4px; }
-.dialog-new-pub .ipt { width: 100%; }
 
 /* Below 768 px: tighter spacing. From 600 to 767 px (the open iPhone Duo held upright, about 626 px) the note
    list stays beside the note in a narrower column; below 600 px the two stack. */
 @media (max-width: 767px) {
-  .dialog { padding: var(--space-4); }
-  .dialog-new-pub { margin-left: 0; }
   .garden-main { padding: var(--space-4); }
   .note-title { font-size: 28px; line-height: 36px; }
   .note-links { grid-template-columns: 1fr; }
-  .tool-hint { display: none; }
 }
 
 #view-heading:focus { outline: none; }
