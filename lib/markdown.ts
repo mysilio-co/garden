@@ -74,7 +74,8 @@ export function noteToMarkdown(note: Note, titleOf: (uri: string) => string | nu
     note.tags.length ? `tags: [${note.tags.map(q).join(', ')}]` : null,
     `created: ${note.createdAt}`,
     `updated: ${note.updatedAt}`,
-    `at-uri: ${q(`at://${note.did}/site.standard.document/${note.rkey}`)}`,
+    // The AT address only for a note that is published, where it answers; otherwise Garden's own key.
+    note.publishedAt ? `at-uri: ${q(`at://${note.did}/site.standard.document/${note.rkey}`)}` : `garden-key: ${q(note.rkey)}`,
     '---',
   ].filter(Boolean).join('\n')
   return `${front}\n\n${body}\n`
