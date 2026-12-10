@@ -36,7 +36,8 @@ pre{overflow-x:auto;padding:.75rem;background:rgba(127,127,127,.12)}code{font-fa
 mark{background:var(--accent);color:var(--accent-fg)}.muted{opacity:.7;font-size:.9em}.tags{font-size:.9em}ul.notes{list-style:none;padding:0}ul.notes li{margin:0 0 1rem}`
 }
 
-function page(o: { title: string; siteName: string; home: string; head: string; body: string; theme?: Record<string, unknown> }) {
+// `home` is the relative way back to the index, or null on the index itself, whose h1 is already the name.
+function page(o: { title: string; siteName: string; home: string | null; head: string; body: string; theme?: Record<string, unknown> }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -47,8 +48,7 @@ ${o.head}
 <style>${style(o.theme)}</style>
 </head>
 <body>
-<header><a href="${o.home}">${escapeHtml(o.siteName)}</a></header>
-<main>
+${o.home === null ? '' : `<header><a href="${o.home}">${escapeHtml(o.siteName)}</a></header>\n`}<main>
 ${o.body}
 </main>
 </body>
@@ -131,7 +131,7 @@ export function buildSite(input: SiteInput): Map<string, string> {
 
   const description = typeof pub.value.description === 'string' ? `<p>${escapeHtml(pub.value.description)}</p>\n` : ''
   files.set('index.html', page({
-    title: name, siteName: name, home: './', theme,
+    title: name, siteName: name, home: null, theme,
     head: `<link rel="site.standard.publication" href="${escapeHtml(pub.uri)}">`,
     body: `<h1>${escapeHtml(name)}</h1>\n${description}${newest.length ? `<ul class="notes">\n${newest.map((d) => listItem(d, `./${where.get(d.uri)}/`)).join('\n')}\n</ul>` : '<p class="muted">Nothing published here yet.</p>'}`,
   }))
