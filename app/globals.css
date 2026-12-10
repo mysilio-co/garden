@@ -134,9 +134,13 @@ button:disabled { cursor: progress; opacity: 0.8; }
 
 @media (max-width: 767px) {
   .garden-body { grid-template-columns: 1fr; }
-  .garden-side { border-right: 0; border-bottom: 1px solid var(--gray-200); max-height: 40vh; }
+  .garden-side { border-right: 0; border-bottom: 1px solid var(--gray-200); }
+  .side-list { flex: none; max-height: 45vh; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--white); }
   .garden-main { padding: var(--space-4); }
   .note-title { font-size: 28px; line-height: 36px; }
   .note-links { grid-template-columns: 1fr; }
   .tool-hint { display: none; }
 }
+
+#view-heading:focus { outline: none; }
+#view-heading:focus-visible { outline: 3px solid var(--my-yellow); outline-offset: 2px; }

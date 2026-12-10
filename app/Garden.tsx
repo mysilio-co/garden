@@ -66,10 +66,26 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     return () => window.removeEventListener('hashchange', onHash)
   }, [did])
 
+  const focusAfter = useRef(false)
   const go = (v: View) => {
+    // A note made with New note and left with no title and no text isn't kept.
+    const leaving = view.kind === 'note' ? notesRef.current.find((n) => n.rkey === view.rkey) : undefined
+    if (leaving && !leaving.title.trim() && isEmpty(leaving) && !leaving.publishedAt && !(v.kind === 'note' && v.rkey === leaving.rkey)) {
+      setNotes((prev) => (prev ?? []).filter((x) => x.key !== leaving.key))
+      deleteNote(leaving.key)
+    }
+    focusAfter.current = true
     window.location.hash = hashOf(v)
     setView(v)
   }
+
+  // Focus follows navigation: a note's title, or the heading of Today or the compost.
+  useEffect(() => {
+    if (!focusAfter.current) return
+    focusAfter.current = false
+    const el = document.getElementById(view.kind === 'note' ? 'title' : 'view-heading')
+    el?.focus()
+  }, [view, notes === null])
 
   const replace = useCallback((changed: Note[]) => {
     setNotes((prev) => {
@@ -106,9 +122,16 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (n) save({ ...n, content }, false)
   }
 
-  function rename(n: Note, title: string) {
-    const old = n.title
-    const renamed = save({ ...n, title })
+  const titleAtFocus = useRef<string | null>(null)
+
+  function typeTitle(key: string, title: string) {
+    const n = notesRef.current.find((x) => x.key === key)
+    if (n && n.title !== title) save({ ...n, title }, false)
+  }
+
+  function rename(n: Note, title: string, old = n.title) {
+    const latest = notesRef.current.find((x) => x.key === n.key) ?? n
+    const renamed = save({ ...latest, title })
     if (!old || old === title) return
     const uri = uriOf(renamed)
     const changed: Note[] = []
@@ -211,6 +234,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   function destroy(n: Note) {
     setNotes((prev) => (prev ?? []).filter((x) => x.key !== n.key))
     deleteNote(n.key)
+    setTimeout(() => document.getElementById('view-heading')?.focus(), 0)
   }
 
   const q = query.trim().toLowerCase()
@@ -243,7 +267,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 <button type="button" className={current?.key === n.key ? 'side-link active' : 'side-link'}
                   onClick={() => go({ kind: 'note', rkey: n.rkey })}>
                   {n.title || <span className="untitled">Untitled</span>}
-                  {isEmpty(n) ? <span className="side-badge">to write</span> : null}
+                  {isEmpty(n) && n.title.trim() ? <span className="side-badge">to write</span> : null}
                 </button>
               </li>
             ))}
@@ -271,7 +295,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
               ) : null}
               <label className="visually-hidden" htmlFor="title">Title</label>
               <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
-                onBlur={(e) => { if (e.target.value !== current.title) rename(current, e.target.value) }}
+                onFocus={() => { titleAtFocus.current = current.title }}
+                onChange={(e) => typeTitle(current.key, e.target.value)}
+                onBlur={(e) => {
+                  const old = titleAtFocus.current ?? current.title
+                  titleAtFocus.current = null
+                  if (e.target.value !== old) rename(current, e.target.value, old)
+                }}
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
               <p className="note-dates">
                 Planted {day(current.createdAt)} · Last tended {day(current.updatedAt)}
@@ -434,12 +464,12 @@ function Links({ uri, incoming, outgoingNotes, open }: { uri: string; incoming: 
 }
 
 function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void; create: () => void }) {
-  const toWrite = notes.filter(isEmpty).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const toWrite = notes.filter((n) => isEmpty(n) && n.title.trim()).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const touched = notes.filter((n) => !isEmpty(n) && n.updatedAt.slice(0, 10) === today())
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   return (
     <section className="home">
-      <h1>Today</h1>
+      <h1 id="view-heading" tabIndex={-1}>Today</h1>
       <h2>Notes waiting to be written</h2>
       {toWrite.length ? (
         <ul>{toWrite.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
@@ -465,7 +495,7 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
 function Compost({ notes, restore, destroy }: { notes: Note[]; restore: (n: Note) => void; destroy: (n: Note) => void }) {
   return (
     <section className="home">
-      <h1>Compost</h1>
+      <h1 id="view-heading" tabIndex={-1}>Compost</h1>
       <p className="muted">Notes you moved here stay until you restore them or delete them for good.</p>
       {notes.length ? (
         <ul className="compost-list">

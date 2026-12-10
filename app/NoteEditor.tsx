@@ -94,7 +94,7 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
           className="link-picker"
           role="listbox"
           aria-label="Link to a note"
-          style={picker.rect ? { top: picker.rect.bottom + window.scrollY + 6, left: picker.rect.left + window.scrollX } : undefined}
+          style={pickerStyle(picker.rect)}
         >
           {picker.items.length === 0 ? <div className="link-picker-empty">Type a title</div> : null}
           {picker.items.map((it, i) => (
@@ -115,20 +115,51 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
   )
 }
 
+// Below the cursor, or above it when the cursor sits in the lower part of the screen, where a phone's
+// keyboard would cover the list.
+function pickerStyle(rect: DOMRect | null): React.CSSProperties | undefined {
+  if (!rect) return undefined
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - 268))
+  if (rect.bottom > window.innerHeight * 0.55) return { position: 'fixed', bottom: window.innerHeight - rect.top + 6, left }
+  return { position: 'fixed', top: rect.bottom + 6, left }
+}
+
 function Toolbar({ editor }: { editor: Editor }) {
   const [, bump] = useState(0)
+  const [focusIdx, setFocusIdx] = useState(0)
+  const bar = useRef<HTMLDivElement>(null)
+  // One Tab stop for the whole toolbar; arrow keys, Home and End move within it.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const tools = Array.from(bar.current?.querySelectorAll<HTMLButtonElement>('button.tool') ?? [])
+    const i = tools.indexOf(document.activeElement as HTMLButtonElement)
+    if (i < 0) return
+    let j = i
+    if (e.key === 'ArrowRight') j = (i + 1) % tools.length
+    else if (e.key === 'ArrowLeft') j = (i - 1 + tools.length) % tools.length
+    else if (e.key === 'Home') j = 0
+    else if (e.key === 'End') j = tools.length - 1
+    else return
+    e.preventDefault()
+    setFocusIdx(j)
+    tools[j].focus()
+  }
+  let n = 0
   useEffect(() => {
     const f = () => bump((n) => n + 1)
     editor.on('transaction', f)
     return () => { editor.off('transaction', f) }
   }, [editor])
-  const b = (label: string, isActive: boolean, run: () => void, text: React.ReactNode) => (
-    <button type="button" className="tool" aria-label={label} title={label} aria-pressed={isActive}
-      onMouseDown={(e) => e.preventDefault()} onClick={run}>{text}</button>
-  )
+  const b = (label: string, isActive: boolean, run: () => void, text: React.ReactNode) => {
+    const idx = n++
+    return (
+      <button type="button" className="tool" aria-label={label} title={label} aria-pressed={isActive}
+        tabIndex={idx === focusIdx ? 0 : -1} onFocus={() => setFocusIdx(idx)}
+        onMouseDown={(e) => e.preventDefault()} onClick={run}>{text}</button>
+    )
+  }
   const c = () => editor.chain().focus()
   return (
-    <div className="toolbar" role="toolbar" aria-label="Formatting">
+    <div className="toolbar" role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKeyDown}>
       {b('Bold (Ctrl+B)', editor.isActive('bold'), () => c().toggleBold().run(), <strong>B</strong>)}
       {b('Italic (Ctrl+I)', editor.isActive('italic'), () => c().toggleItalic().run(), <em>I</em>)}
       {b('Underline (Ctrl+U)', editor.isActive('underline'), () => c().toggleUnderline().run(), <u>U</u>)}

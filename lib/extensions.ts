@@ -118,13 +118,15 @@ export const WikiLink = Extension.create<WikiLinkOptions>({
     const o = this.options
     const insert = (editor: Editor, range: Range, item: LinkItem) => {
       const atURI = o.resolve(item)
+      // A space after the link, unless one is already there.
+      const next = editor.state.doc.textBetween(range.to, Math.min(range.to + 1, editor.state.doc.content.size), '\n', '\n')
       editor
         .chain()
         .focus()
         .deleteRange(range)
         .insertContent([
           { type: 'text', text: item.title, marks: [{ type: 'noteLink', attrs: { atURI } }] },
-          { type: 'text', text: ' ' },
+          ...(next === ' ' ? [] : [{ type: 'text', text: ' ' }]),
         ])
         .run()
     }
