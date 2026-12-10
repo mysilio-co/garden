@@ -647,3 +647,25 @@ test("two clashes on one note make two numbered copies of this browser's version
   assert.deepEqual(titles, ['Elm', "Elm (this browser's version 2)", "Elm (this browser's version)"])
   await context.close()
 })
+
+// A server without the space calls at all answers them 404. Garden then keeps notes in the browser, says so,
+// stops calling, and remembers it for this browser. The harness's "?spaces=404" makes every space call 404.
+test('when the space calls answer 404, notes stay in the browser, Garden says so and stops calling', async () => {
+  const context = await browser.newContext({ viewport: { width: 1360, height: 768 } })
+  const page = await context.newPage()
+  await page.goto(`${server.url}/harness?spaces=404`)
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await page.getByText("Your server doesn't offer private gardens yet").waitFor({ timeout: 5000 })
+  assert.match(await page.locator('.side-note').first().innerText(), /Notes are kept in this browser/)
+  const spaceCalls = () => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('com.atproto.space.')).length)
+  const before = await spaceCalls()
+  await newNote(page, 'Moss')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Kept here.')
+  await page.waitForTimeout(1500)
+  assert.equal(await spaceCalls(), before, 'Garden kept calling a server without spaces')
+  assert.equal(await page.evaluate(() => localStorage.getItem('garden:server-without-spaces')), '1')
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Moss/ }).waitFor({ timeout: 5000 })
+  await context.close()
+})
