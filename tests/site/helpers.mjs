@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url'
 
 export const DID = 'did:plc:sitesitesitesitesitesite'
 
-export function fakePds({ publication, documents = [] }) {
-  const state = { publication, documents: [...documents], requests: [] }
+export function fakePds({ publication, documents = [], pageSize = 0 }) {
+  // pageSize > 0 makes listRecords answer in pages of that size, with a cursor, as a real PDS does past its limit.
+  const state = { publication, documents: [...documents], requests: [], pageSize }
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x')
     state.requests.push(u.pathname)
@@ -18,7 +19,13 @@ export function fakePds({ publication, documents = [] }) {
     if (u.pathname === '/xrpc/com.atproto.repo.getRecord' && u.searchParams.get('collection') === 'site.standard.publication')
       return state.publication ? send(200, state.publication) : send(400, { error: 'RecordNotFound' })
     if (u.pathname === '/xrpc/com.atproto.repo.listRecords' && u.searchParams.get('collection') === 'site.standard.document')
-      return send(200, { records: state.documents })
+      {
+        if (!state.pageSize) return send(200, { records: state.documents })
+        const from = Number(u.searchParams.get('cursor') ?? 0)
+        const records = state.documents.slice(from, from + state.pageSize)
+        const next = from + state.pageSize
+        return send(200, next < state.documents.length ? { records, cursor: String(next) } : { records })
+      }
     send(404, { error: 'NotFound' })
   })
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
