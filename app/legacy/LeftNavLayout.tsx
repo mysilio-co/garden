@@ -168,7 +168,8 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
                 <MenuIcon className="h-6 w-6" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex flex-row items-center gap-2 pb-1.5 sm:pb-0">
+            {/* Below sm the actions row is the screen's width: search shrinks to fit, New keeps its size. */}
+            <div className="flex flex-row items-center gap-2 pb-1.5 sm:pb-0 w-full sm:w-auto min-w-0">
               {actions}
               <button type="button" className="hidden sm:inline-flex lg:hidden flex-shrink-0 -mr-3 h-12 w-12 items-center justify-center rounded-md text-gray-200 hover:text-white"
                 onClick={() => setSidebarOpen(true)}>
@@ -190,7 +191,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
 export function NewButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" aria-label="New note" onClick={onClick}
-      className="inline-flex justify-center items-center rounded-full h-10 px-4 py-2 bg-white bg-opacity-10 text-sm font-medium text-white hover:bg-opacity-20 hover:shadow-btn focus:outline-none">
+      className="flex-shrink-0 inline-flex justify-center items-center rounded-full h-10 px-4 py-2 bg-white bg-opacity-10 text-sm font-medium text-white hover:bg-opacity-20 hover:shadow-btn focus:outline-none">
       <span>New</span>
       <AddCircleIconInline />
     </button>

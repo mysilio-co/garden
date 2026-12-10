@@ -21,15 +21,15 @@ export default function Search({ search, setSearch, results, onSelect }: {
   search: string; setSearch: (s: string) => void; results: SearchResult[]; onSelect: (r: SearchResult) => void
 }) {
   return (
-    <div className="flex flex-row self-center">
-      <div className="relative overflow-y-visible">
+    <div className="flex flex-row self-center min-w-0 flex-1 sm:flex-none">
+      <div className="relative overflow-y-visible w-full">
         <Combobox value={null as SearchResult | null} onChange={(r: SearchResult | null) => { if (r) onSelect(r) }}>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
               <SearchIcon className="ipt-header-search-icon" />
             </div>
             <ComboboxInput type="search" name="search" id="search" aria-label="Search notes" placeholder="Search"
-              className="pl-12 ipt ipt-header-search" displayValue={() => search}
+              className="pl-12 ipt ipt-header-search w-full" displayValue={() => search}
               onChange={(event) => setSearch(event.target.value)} />
           </div>
           {search.trim() ? (
