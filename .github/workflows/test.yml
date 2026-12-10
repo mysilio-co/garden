@@ -8,17 +8,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    # 24 is what package.json asks at least; 26 is what Vercel builds with for ">=24" (its newest).
+    strategy:
+      matrix:
+        node: [24, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:browser
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
       - run: npm run test:site
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'

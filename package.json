@@ -4,17 +4,18 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": "24.x"
+    "node": ">=24"
   },
   "scripts": {
     "prebuild": "npm test && node scripts/licence-check.mjs && node --no-warnings scripts/client-metadata.mjs",
-    "build": "next build",
-    "dev": "next dev --hostname 127.0.0.1",
+    "build": "NEXT_TELEMETRY_DISABLED=1 next build",
+    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev --hostname 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "node --test --import ./tests/register.mjs 'tests/unit/*.test.ts' && node --no-warnings scripts/roundtrip.mjs",
-    "test:browser": "GARDEN_HARNESS=1 next build && node --import ./tests/register.mjs --test 'tests/browser/*.test.mjs'",
+    "test:browser": "GARDEN_HARNESS=1 NEXT_TELEMETRY_DISABLED=1 next build && node --import ./tests/register.mjs --test 'tests/browser/*.test.mjs'",
     "site": "node --no-warnings --import ./tests/register.mjs scripts/build-site.mjs",
-    "test:site": "SITE_PUBLICATION=at://did:plc:sitesitesitesitesitesite/site.standard.publication/3pub0000000aa next build && node --import ./tests/register.mjs --test 'tests/site/*.test.mjs'"
+    "test:site": "SITE_PUBLICATION=at://did:plc:sitesitesitesitesitesite/site.standard.publication/3pub0000000aa NEXT_TELEMETRY_DISABLED=1 next build && node --import ./tests/register.mjs --test 'tests/site/*.test.mjs'",
+    "start": "NEXT_TELEMETRY_DISABLED=1 next start"
   },
   "dependencies": {
     "@atproto/oauth-client-browser": "0.5.18",

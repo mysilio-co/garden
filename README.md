@@ -51,9 +51,15 @@ browser tests passing, and checked by someone other than its author on that loca
 local. Once work is pushed for review, its deploy's status on GitHub may be checked, never more often than once a
 minute.
 
+No telemetry: every Next.js script in package.json sets `NEXT_TELEMETRY_DISABLED=1`, so builds, dev and start
+send nothing to Next.js, and `.npmrc` turns off npm's update checks, funding notices and audits.
+
+Node: package.json's `engines` asks for Node 24 or higher (`>=24`). vercel.json has no Node field; Vercel reads
+`engines`, and for `>=24` builds with the newest major it offers. The workflow tests on Node 24 and Node 26.
+
 Deploying: Vercel's settings for this app are kept in `vercel.json` and `package.json`, never changed in Vercel's
 dashboard. `vercel.json` sets the framework preset to Other (`null`), the install and build commands, and `out/` as
-the output directory; `package.json`'s `engines` sets Node 24. The file can't set the root directory, environment
+the output directory; `package.json`'s `engines` sets the Node version. The file can't set the root directory, environment
 variables or Deployment Protection. The root directory must stay the repository's top level, and protection must let
 a PDS fetch `/oauth/client-metadata.json` without a Vercel login.
 
