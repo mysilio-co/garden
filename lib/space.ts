@@ -86,7 +86,7 @@ export function recordNote(did: string, rkey: string, value: Record<string, unkn
     content,
     tags: Array.isArray(value.tags) ? value.tags.filter((t): t is string => typeof t === 'string') : [],
     createdAt, updatedAt,
-    garden: key, syncedAt: updatedAt,
+    garden: key, syncedAt: updatedAt, inGarden: true,
     ...(cid ? { cid } : {}),
   }
   if (key === 'compost') note.compostedAt = updatedAt

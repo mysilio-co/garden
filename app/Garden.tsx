@@ -105,6 +105,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
 
   const [clash, setClash] = useState<string | null>(null)
+  // Keys of notes kept only in this browser from before the garden, waiting for the person's word to move.
+  const [held, setHeld] = useState<string[]>([])
   // Bumped when a note's words come from outside this browser (another browser's version), so an open
   // editor shows them instead of its own stale copy.
   const [outside, setOutside] = useState<Record<string, number>>({})
@@ -120,7 +122,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     const base = mine.title || 'Untitled'
     let title = `${base} (this browser's version)`
     for (let i = 2; taken.has(title); i++) title = `${base} (this browser's version ${i})`
-    const copy: Note = { ...newNote(did, title), content: mine.content, tags: mine.tags }
+    const copy: Note = { ...newNote(did, title), content: mine.content, tags: mine.tags, inGarden: true }
     setNotes((prev) => [...(prev ?? []).map((x) => (x.key === theirs.key ? { ...x, ...theirs } : x)), copy])
     putNotes([theirs, copy])
     setClash(`"${theirs.title || 'Untitled'}" was changed elsewhere. Both versions are kept: this browser's is "${copy.title}".`)
@@ -158,7 +160,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   // A moment after a change, so typing makes one write, not one per key.
   const pushSoon = useCallback((n: Note) => {
-    if (!offered.current) return
+    // A note kept in the browser from before the garden stays there until the person moves it.
+    if (!offered.current || (!n.inGarden && !n.syncedAt)) return
     clearTimeout(pushTimer.current[n.key])
     pushTimer.current[n.key] = setTimeout(() => {
       const latest = notesRef.current.find((x) => x.key === n.key)
@@ -185,6 +188,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       setNotes(m.notes)
       const before = new Map(local.map((n) => [n.key, n.updatedAt]))
       bump(m.notes.filter((n) => before.has(n.key) && before.get(n.key) !== n.updatedAt).map((n) => n.key))
+      setHeld(m.held.map((n) => n.key))
       for (const { mine, theirs } of m.clashes) await pushNote(keepBoth(mine, theirs))
       for (const n of m.push) await pushNote(n)
       setSync({ state: 'saved' })
@@ -252,7 +256,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const current = view.kind === 'note' ? (notes ?? []).find((n) => n.rkey === view.rkey) : undefined
 
   function create(title = ''): Note {
-    const n = newNote(did, title)
+    // A note made while the garden is on belongs in it from the start.
+    const n = { ...newNote(did, title), ...(offered.current && sync.state !== 'browser-only' ? { inGarden: true } : {}) }
     replace([n])
     putNote(n)
     return n
@@ -403,6 +408,15 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     setTimeout(() => document.getElementById('view-heading')?.focus(), 0)
   }
 
+  // The person's click: the notes kept only in this browser go into the garden.
+  async function moveHeld() {
+    const keys = new Set(held)
+    setHeld([])
+    const moving = notesRef.current.filter((n) => keys.has(n.key)).map((n) => ({ ...n, inGarden: true }))
+    replace(moving); putNotes(moving)
+    try { for (const n of moving) await pushNote(n) } catch (e) { failed(e) }
+  }
+
   const notesIn = (p: Publication) => live.filter((n) => n.publishedAt && n.publishedSite === p.uri)
   const writer = {
     allowed: canWrite,
@@ -460,6 +474,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'
                 : 'Notes are kept in this browser. Only Publish puts a note in public.'}</p>
               <SyncLine sync={sync} grant={requestGardenScope} />
+              {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
+                <div className="side-note held-line">
+                  <p>{held.length === 1 ? '1 note is' : `${held.length} notes are`} kept only in this browser, from before your garden. Moving puts a copy of {held.length === 1 ? 'it' : 'each'} in your private garden on your server, readable by you alone. Nothing moves until you press the button.</p>
+                  <button type="button" className="btn-link" onClick={moveHeld}>Move {held.length === 1 ? 'it' : 'them'} to your garden</button>
+                </div>
+              ) : null}
               {clash ? <p className="side-note clash-line" role="alert">{clash} <button type="button" className="btn-link" onClick={() => setClash(null)}>OK</button></p> : null}
             </nav>
           ) : null}

@@ -11,6 +11,7 @@ export interface Merge {
   push: Note[] // notes to write to the garden: new here, or changed here since they were last written
   dropped: Note[] // notes the garden no longer has and this browser hasn't changed since: removed elsewhere
   clashes: { mine: Note; theirs: Note }[] // changed both here and in the garden: keep theirs, and mine as a copy
+  held: Note[] // kept only in this browser from before the garden: they move only when the person says so
 }
 
 const changedHere = (n: Note) => !n.syncedAt || n.updatedAt > n.syncedAt
@@ -27,6 +28,7 @@ export function mergeNotes(local: Note[], remote: Note[], published: Map<string,
   const push: Note[] = []
   const dropped: Note[] = []
   const clashes: { mine: Note; theirs: Note }[] = []
+  const held: Note[] = []
   const seen = new Set<string>()
 
   for (const l of local) {
@@ -35,6 +37,7 @@ export function mergeNotes(local: Note[], remote: Note[], published: Map<string,
     if (!r) {
       if (l.syncedAt && !changedHere(l)) { dropped.push(l); continue }
       notes.push(l)
+      if (!l.inGarden && !l.syncedAt) { if (l.title.trim() || hasText(l)) held.push(l); continue }
       if (l.title.trim() || l.syncedAt || hasText(l)) push.push(l)
       continue
     }
@@ -54,7 +57,7 @@ export function mergeNotes(local: Note[], remote: Note[], published: Map<string,
         : notes[i].publishedPath ? { ...rest, publishedPath: notes[i].publishedPath } : rest
     }
   }
-  return { notes, push, dropped, clashes }
+  return { notes, push, dropped, clashes, held }
 }
 
 // The garden's version, with what only this browser knows about the note kept.
