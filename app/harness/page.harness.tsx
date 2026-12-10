@@ -12,6 +12,13 @@ const DID = 'did:plc:harnessharnessharnessxx'
 type Call = { path: string; body: unknown }
 declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
 
+// A record's version, from its content, as a real server's cid is: any change to the record changes it.
+function cidOf(value: unknown): string {
+  let h = 5381
+  for (const ch of JSON.stringify(value)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0
+  return `bafyharness${h.toString(36)}`
+}
+
 // The made-up server keeps what Garden writes, in memory, so a later listRecords sees it. Every call is
 // recorded in window.harnessCalls for the tests to read.
 function fakeSession(): OAuthSession {
@@ -47,9 +54,13 @@ function fakeSession(): OAuthSession {
         const space = spaces.get(ref)
         if (!space) return missing()
         if (path.includes('space.getSpace')) return json({ space: ref, policy: { $type: 'com.atproto.personalspace.policy' } })
-        if (path.includes('space.putRecord')) { space.set(body.rkey, { rkey: body.rkey, collection: body.collection, value: body.record }); return json({ uri: `${ref}/${DID}/${body.collection}/${body.rkey}`, cid: 'bafyharness' }) }
+        if (path.includes('space.putRecord')) { space.set(body.rkey, { rkey: body.rkey, collection: body.collection, value: body.record }); return json({ uri: `${ref}/${DID}/${body.collection}/${body.rkey}`, cid: cidOf(body.record) }) }
         if (path.includes('space.deleteRecord')) { space.delete(body.rkey); return json({}) }
-        if (path.includes('space.listRecords')) return json({ records: [...space.values()].filter((r) => !q.get('collection') || r.collection === q.get('collection')) })
+        if (path.includes('space.getRecord')) {
+          const r = space.get(String(q.get('rkey')))
+          return r ? json({ uri: `${ref}/${DID}/${r.collection}/${r.rkey}`, cid: cidOf(r.value), value: r.value }) : new Response(JSON.stringify({ error: 'RecordNotFound', message: 'no such record' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        }
+        if (path.includes('space.listRecords')) return json({ records: [...space.values()].filter((r) => !q.get('collection') || r.collection === q.get('collection')).map((r) => ({ ...r, cid: cidOf(r.value) })) })
         return json({})
       }
       if (path.includes('listRecords')) {

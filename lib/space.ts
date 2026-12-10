@@ -17,6 +17,11 @@ export class SpaceError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message) }
 }
 
+/** The note changed in the garden since this browser last read it: `remote` is the garden's version now. */
+export class ChangedElsewhere extends Error {
+  constructor(public remote: Note) { super('changed elsewhere') }
+}
+
 async function call<T>(session: OAuthSession, method: string, params?: Record<string, string>, body?: unknown): Promise<T> {
   const path = `/xrpc/${method}${params ? `?${new URLSearchParams(params)}` : ''}`
   const res = await session.fetchHandler(path, body === undefined ? { method: 'GET' } : {
@@ -70,7 +75,7 @@ export function noteRecord(note: Note, space: string): Record<string, unknown> {
   return record
 }
 
-export function recordNote(did: string, rkey: string, value: Record<string, unknown>, key: GardenKey): Note | null {
+export function recordNote(did: string, rkey: string, value: Record<string, unknown>, key: GardenKey, cid?: string): Note | null {
   const content = value.content as Content | undefined
   if (!content || content.$type !== 'pub.leaflet.content') return null
   const createdAt = String(value.publishedAt ?? value.updatedAt ?? new Date(0).toISOString())
@@ -82,6 +87,7 @@ export function recordNote(did: string, rkey: string, value: Record<string, unkn
     tags: Array.isArray(value.tags) ? value.tags.filter((t): t is string => typeof t === 'string') : [],
     createdAt, updatedAt,
     garden: key, syncedAt: updatedAt,
+    ...(cid ? { cid } : {}),
   }
   if (key === 'compost') note.compostedAt = updatedAt
   return note
@@ -93,13 +99,13 @@ export async function listGarden(session: OAuthSession, key: GardenKey): Promise
   const notes: Note[] = []
   let cursor: string | undefined
   do {
-    const page = await call<{ cursor?: string; records: { rkey?: string; uri?: string; collection?: string; value: Record<string, unknown> }[] }>(
+    const page = await call<{ cursor?: string; records: { rkey?: string; uri?: string; cid?: string; collection?: string; value: Record<string, unknown> }[] }>(
       session, 'com.atproto.space.listRecords',
       { space, repo: session.did, collection: DOCUMENT, limit: '100', ...(cursor ? { cursor } : {}) })
     for (const r of page.records) {
       const rkey = r.rkey ?? r.uri?.split('/').pop()
       if (!rkey) continue
-      const n = recordNote(session.did, rkey, r.value, key)
+      const n = recordNote(session.did, rkey, r.value, key, r.cid)
       if (n) notes.push(n)
     }
     cursor = page.cursor
@@ -107,16 +113,36 @@ export async function listGarden(session: OAuthSession, key: GardenKey): Promise
   return notes
 }
 
-/** Writes a note into the garden it belongs to (the compost if composted), and removes it from the
- * other one if it was there. */
-export async function saveToGarden(session: OAuthSession, note: Note): Promise<GardenKey> {
+/** The garden's current version of one note, or null if it isn't there. */
+export async function readFromGarden(session: OAuthSession, key: GardenKey, rkey: string): Promise<Note | null> {
+  try {
+    const r = await call<{ cid?: string; value: Record<string, unknown> }>(session, 'com.atproto.space.getRecord',
+      { space: spaceRef(session.did, key), repo: session.did, collection: DOCUMENT, rkey })
+    return recordNote(session.did, rkey, r.value, key, r.cid)
+  } catch (e) {
+    if (e instanceof SpaceError && (e.status === 400 || e.status === 404) && e.code !== 'ScopeMissingError') return null
+    throw e
+  }
+}
+
+/**
+ * Writes a note into the garden it belongs to (the compost if composted), and removes it from the other one
+ * if it was there. If the note changed in the garden since this browser last read it (its cid differs from
+ * `note.cid`), nothing is written and ChangedElsewhere carries the garden's version. Space writes on this PDS
+ * take no swapRecord, so the check is a read just before the write: an edit landing in between is not caught.
+ */
+export async function saveToGarden(session: OAuthSession, note: Note): Promise<{ garden: GardenKey; cid?: string }> {
   const key: GardenKey = note.compostedAt ? 'compost' : 'main'
   const space = await ensureGarden(session, key)
-  await call(session, 'com.atproto.space.putRecord', undefined, {
+  if (note.cid && note.garden === key) {
+    const now = await readFromGarden(session, key, note.rkey)
+    if (now && now.cid && now.cid !== note.cid) throw new ChangedElsewhere(now)
+  }
+  const r = await call<{ cid?: string }>(session, 'com.atproto.space.putRecord', undefined, {
     space, repo: session.did, collection: DOCUMENT, rkey: note.rkey, validate: false, record: noteRecord(note, space),
   })
   if (note.garden && note.garden !== key) await removeFromGarden(session, note.rkey, note.garden)
-  return key
+  return { garden: key, cid: r.cid }
 }
 
 export async function removeFromGarden(session: OAuthSession, rkey: string, key: GardenKey): Promise<void> {

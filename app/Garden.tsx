@@ -6,7 +6,7 @@ import { AutomationsView, PublicationView, PublicationsView } from './Publicatio
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
-import { listGarden, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
+import { ChangedElsewhere, ensureGarden, listGarden, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
@@ -98,18 +98,45 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     else setSync({ state: 'error', message: e instanceof Error ? e.message : String(e) })
   }
 
+  const [clash, setClash] = useState<string | null>(null)
+
+  // A note changed both here and elsewhere: the other version stays as the note, and this browser's goes
+  // beside it as a new note, so nothing is lost and the person decides. Returns the copy, to be written.
+  const keepBoth = useCallback((mine: Note, theirs: Note): Note => {
+    const copy: Note = { ...newNote(did, `${mine.title || 'Untitled'} (this browser's version)`), content: mine.content, tags: mine.tags }
+    setNotes((prev) => [...(prev ?? []).map((x) => (x.key === theirs.key ? { ...x, ...theirs } : x)), copy])
+    putNotes([theirs, copy])
+    setClash(`"${theirs.title || 'Untitled'}" was changed elsewhere. Both versions are kept: this browser's is "${copy.title}".`)
+    return copy
+  }, [did])
+
   // Writes one note to the garden on the PDS and records that it did.
   const pushNote = useCallback(async (n: Note) => {
     setSync({ state: 'saving' })
-    const key = await saveToGarden(session, n)
+    let wrote: { garden: 'main' | 'compost'; cid?: string }
+    try {
+      wrote = await saveToGarden(session, n)
+    } catch (e) {
+      if (!(e instanceof ChangedElsewhere)) throw e
+      const latest = notesRef.current.find((x) => x.key === n.key) ?? n
+      const copy = keepBoth(latest, { ...latest, ...e.remote })
+      await saveToGarden(session, copy).then((w) => {
+        const done = { ...copy, garden: w.garden, syncedAt: copy.updatedAt, ...(w.cid ? { cid: w.cid } : {}) }
+        setNotes((prev) => (prev ?? []).map((x) => (x.key === copy.key ? done : x)))
+        putNote(done)
+      })
+      setSync({ state: 'saved' })
+      return
+    }
     const latest = notesRef.current.find((x) => x.key === n.key)
     if (latest) {
-      const next = { ...latest, garden: key, syncedAt: latest.updatedAt === n.updatedAt ? n.updatedAt : latest.syncedAt }
+      const same = latest.updatedAt === n.updatedAt
+      const next = { ...latest, garden: wrote.garden, syncedAt: same ? n.updatedAt : latest.syncedAt, ...(wrote.cid ? { cid: wrote.cid } : {}) }
       setNotes((prev) => (prev ?? []).map((x) => (x.key === n.key ? next : x)))
       putNote(next)
     }
     setSync({ state: 'saved' })
-  }, [session])
+  }, [session, keepBoth])
 
   // A moment after a change, so typing makes one write, not one per key.
   const pushSoon = useCallback((n: Note) => {
@@ -124,6 +151,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const syncAll = useCallback(async () => {
     setSync({ state: 'reading' })
     try {
+      // The default garden is made at first sign-in, if it isn't there yet.
+      await ensureGarden(session, 'main')
       const [main, compost] = await Promise.all([
         listGarden(session, 'main').catch((e) => { if (e instanceof SpaceError && e.status === 400 && e.code !== 'ScopeMissingError') return []; throw e }),
         listGarden(session, 'compost').catch((e) => { if (e instanceof SpaceError && e.status === 400 && e.code !== 'ScopeMissingError') return []; throw e }),
@@ -134,6 +163,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       for (const d of m.dropped) deleteNote(d.key)
       putNotes(m.notes)
       setNotes(m.notes)
+      for (const { mine, theirs } of m.clashes) await pushNote(keepBoth(mine, theirs))
       for (const n of m.push) await pushNote(n)
       setSync({ state: 'saved' })
     } catch (e) {
@@ -406,6 +436,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
               <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
               <p className="side-note">Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.</p>
               <SyncLine sync={sync} grant={requestGardenScope} />
+              {clash ? <p className="side-note clash-line" role="alert">{clash} <button type="button" className="btn-link" onClick={() => setClash(null)}>OK</button></p> : null}
             </nav>
           ) : null}
           {section === 'publications' ? (

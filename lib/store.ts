@@ -18,6 +18,7 @@ export interface Note {
   publishedPath?: string // the post's address in its publication, set at first publish and kept after renames
   garden?: 'main' | 'compost' // the garden space this note was last written to
   syncedAt?: string // updatedAt of the version last written to the garden
+  cid?: string // the garden's version of this note as this browser last saw it
 }
 
 const DB = 'mysilio-garden'
