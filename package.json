@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "prebuild": "npm test && node scripts/licence-check.mjs && node --no-warnings scripts/client-metadata.mjs",

@@ -8,10 +8,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    # 24 is what package.json asks at least; 26 is what Vercel builds with for ">=24" (its newest).
+    # Node 24 is what Garden is built and tested on, and what package.json's engines gives Vercel.
+    # Node 26 runs as an early look at the next major and can't fail the run.
     strategy:
       matrix:
         node: [24, 26]
+    continue-on-error: ${{ matrix.node == 26 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
