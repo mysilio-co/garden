@@ -5,23 +5,35 @@
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
 import type { OAuthSession } from '@/lib/oauth'
+import { PUBLISH_SCOPE } from '@/lib/scopes'
 
 const DID = 'did:plc:harnessharnessharnessxx'
 
 type Call = { path: string; body: unknown }
 declare global { interface Window { harnessCalls: Call[] } }
 
+// The made-up server keeps what Garden writes, in memory, so a later listRecords sees it. Every call is
+// recorded in window.harnessCalls for the tests to read.
 function fakeSession(): OAuthSession {
   window.harnessCalls = []
+  const repo = new Map<string, { uri: string; value: unknown }>()
   const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   return {
     did: DID,
-    async getTokenInfo() { return { scope: 'atproto repo:site.standard.document' } },
+    async getTokenInfo() { return { scope: PUBLISH_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       const body = init?.body ? JSON.parse(String(init.body)) : null
       window.harnessCalls.push({ path, body })
-      if (path.includes('listRecords')) return json({ records: [] })
-      if (path.includes('putRecord')) return json({ uri: `at://${DID}/${body.collection}/${body.rkey}`, cid: 'bafyharness' })
+      if (path.includes('listRecords')) {
+        const collection = new URL(path, 'http://x').searchParams.get('collection')
+        return json({ records: [...repo.values()].filter((r) => r.uri.split('/')[3] === collection) })
+      }
+      if (path.includes('putRecord')) {
+        const uri = `at://${DID}/${body.collection}/${body.rkey}`
+        repo.set(uri, { uri, value: body.record })
+        return json({ uri, cid: 'bafyharness' })
+      }
+      if (path.includes('deleteRecord')) repo.delete(`at://${DID}/${body.collection}/${body.rkey}`)
       return json({})
     },
     async signOut() {},

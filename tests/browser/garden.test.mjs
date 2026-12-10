@@ -147,13 +147,128 @@ test('Publish opens on Cancel, and by default links to unpublished notes go out 
   await page.getByRole('button', { name: 'Publish…' }).click()
   await page.getByRole('button', { name: 'Publish', exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Cancel')
+  await namePublication(page, 'Field notes', 'https://alice.test')
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  await page.waitForFunction(() => window.harnessCalls.some((c) => c.path.includes('putRecord')))
-  const put = await page.evaluate(() => window.harnessCalls.find((c) => c.path.includes('putRecord')).body)
+  const isNote = (c) => c.path.includes('putRecord') && c.body.collection === 'site.standard.document'
+  await page.waitForFunction(`window.harnessCalls.some(${isNote})`)
+  const put = await page.evaluate(`window.harnessCalls.find(${isNote}).body`)
   const json = JSON.stringify(put.record)
   assert.doesNotMatch(json, /atMention/)
   assert.match(json, /See Symbiosis/)
   await context.close()
+})
+
+async function namePublication(page, name, url) {
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Web address').fill(url)
+}
+const writes = (page) => page.evaluate(() => window.harnessCalls.filter((c) => !c.path.includes('listRecords')))
+
+// Ian's rule (2026-12-10): the first Publish makes a publication, by the person's own action, and no note
+// is published as a bare document. The earlier build offered a web address as a note's site instead.
+test('the first Publish names a publication; nothing is written before the click; the note goes out in it', async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Moss')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Green on the north side.')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  const go = page.getByRole('button', { name: 'Publish', exact: true })
+  await go.waitFor()
+  assert.equal(await page.getByLabel('Web address').count(), 1, 'the only web address asked for is the publication\'s')
+  assert.ok(await go.isDisabled(), 'Publish waits for a publication')
+  await page.getByLabel('Name', { exact: true }).fill('Mysilience')
+  assert.ok(await go.isDisabled(), 'and for its web address')
+  await page.getByLabel('Web address').fill('https://example.test/blog')
+  assert.ok(await go.isEnabled())
+  assert.deepEqual(await writes(page), [], 'nothing is written before the click')
+  await go.click()
+  await page.getByText('Published in').waitFor()
+  const w = await writes(page)
+  assert.deepEqual(w.map((c) => c.body.collection), ['site.standard.publication', 'site.standard.document'])
+  assert.deepEqual(w[0].body.record, { $type: 'site.standard.publication', name: 'Mysilience', url: 'https://example.test/blog' })
+  const pubUri = `at://${w[0].body.repo}/site.standard.publication/${w[0].body.rkey}`
+  assert.equal(w[1].body.record.site, pubUri)
+  await context.close()
+})
+
+test('a later Publish offers the publication already made, and writes only the note', async () => {
+  const { page, context } = await open()
+  for (const title of ['First', 'Second']) {
+    await newNote(page, title)
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(`${title} words.`)
+    await page.waitForTimeout(300)
+    await page.getByRole('button', { name: 'Publish…' }).click()
+    await page.getByRole('button', { name: 'Publish', exact: true }).waitFor()
+    if (title === 'First') await namePublication(page, 'Mysilience', 'https://example.test/blog')
+    else assert.ok(await page.getByRole('radio', { name: /Mysilience/ }).isChecked(), 'the publication is chosen')
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await page.getByText('Published in').waitFor()
+    await page.getByRole('button', { name: 'Done' }).click()
+  }
+  const w = await writes(page)
+  assert.deepEqual(w.map((c) => c.body.collection), ['site.standard.publication', 'site.standard.document', 'site.standard.document'])
+  assert.equal(w[2].body.record.site, w[1].body.record.site)
+  await context.close()
+})
+
+test('a note an earlier build published as a bare document goes into a publication when published again', async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Fern')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Fronds.')
+  await page.waitForTimeout(400)
+  const rkey = page.url().split('/').pop()
+  // Mark it as the earlier build left it: published, with a web address as its site.
+  await page.evaluate((rkey) => new Promise((done, fail) => {
+    const req = indexedDB.open('mysilio-garden')
+    req.onerror = fail
+    req.onsuccess = () => {
+      const store = req.result.transaction('notes', 'readwrite').objectStore('notes')
+      const key = `did:plc:harnessharnessharnessxx/${rkey}`
+      store.get(key).onsuccess = (e) => {
+        const n = e.target.result
+        store.put({ ...n, publishedAt: n.updatedAt, publishedSite: 'https://alice.test', publishedUpdatedAt: n.updatedAt }).onsuccess = done
+      }
+    }
+  }), rkey)
+  await page.reload()
+  await page.getByRole('button', { name: 'Publish again' }).click()
+  const go = page.getByRole('button', { name: 'Publish', exact: true })
+  await go.waitFor()
+  assert.ok(await go.isDisabled(), 'it waits for a publication, not the old web address')
+  await namePublication(page, 'Mysilience', 'https://example.test/blog')
+  await go.click()
+  await page.getByText('Published in').waitFor()
+  const w = await writes(page)
+  assert.deepEqual(w.map((c) => c.body.collection), ['site.standard.publication', 'site.standard.document'])
+  assert.match(w[1].body.record.site, /^at:\/\/.+\/site\.standard\.publication\//)
+  assert.equal(w[1].body.rkey, rkey, 'the same record, now in the publication')
+  await context.close()
+})
+
+// Found checking the publication form on the rig: the taller Publish dialog ran off short screens, its top
+// out of reach (231 px above the screen at 320 x 700).
+test('on a short screen the Publish dialog fits, and scrolls inside to its Publish button', async () => {
+  for (const viewport of [{ width: 320, height: 700 }, { width: 890, height: 626 }]) {
+    const { page, context } = await open(viewport)
+    await newNote(page, 'Lichen')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('See [[Symbiosis')
+    await page.locator('.link-picker').waitFor()
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(300)
+    await page.getByRole('button', { name: 'Publish…' }).click()
+    await page.getByRole('button', { name: 'Publish', exact: true }).waitFor()
+    const box = await page.locator('.dialog').boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= viewport.height, `dialog runs ${Math.round(box.y)} to ${Math.round(box.y + box.height)} on a ${viewport.height} px screen`)
+    await page.getByLabel('Name', { exact: true }).fill('Field notes')
+    await page.getByLabel('Web address').fill('https://alice.test')
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await page.getByText('Published in').waitFor()
+    await context.close()
+  }
 })
 
 // Found checking for the iPhone Duo, fixed in f6d098e: at 320 px the handle wrapped mid-word and

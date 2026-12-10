@@ -10,12 +10,11 @@ export const HANDLE_RESOLVER = process.env.NEXT_PUBLIC_HANDLE_RESOLVER || 'https
 const PLC_DIRECTORY = process.env.NEXT_PUBLIC_PLC_DIRECTORY || undefined
 const ALLOW_HTTP = process.env.NEXT_PUBLIC_ALLOW_HTTP === '1'
 
-// Signing in asks only for the `atproto` scope: who the person is. It can't read private data or write
-// anything to their account with it. Publishing asks once more, when the person first clicks Publish, for
-// write access to one collection, site.standard.document. The client metadata names both, the most Garden
-// can ever ask for.
-export const SIGN_IN_SCOPE = 'atproto'
-export const PUBLISH_SCOPE = 'atproto repo:site.standard.document'
+import { PUBLISH_SCOPE, SIGN_IN_SCOPE } from './scopes'
+
+// Signing in asks only for `atproto`; the first Publish asks for the publish scope (lib/scopes.ts). The
+// client metadata names the publish scope, the most Garden can ever ask for.
+export { PUBLISH_SCOPE, SIGN_IN_SCOPE }
 const SCOPE = PUBLISH_SCOPE
 
 /** On a deployment, send a visitor on any other address of it to the one the client metadata names. */

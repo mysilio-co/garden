@@ -123,7 +123,7 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .btn-publish:disabled { background: var(--gray-400); cursor: not-allowed; }
 .pub-state { color: var(--my-dark-green); }
 .dialog-backdrop { position: fixed; inset: 0; background: rgba(31, 41, 55, 0.5); display: flex; align-items: center; justify-content: center; padding: var(--space-4); z-index: 20; }
-.dialog { background: var(--white); border-radius: var(--rounded-lg); padding: var(--space-6); max-width: 560px; width: 100%; font-size: 16px; line-height: 24px; box-shadow: 0 16px 48px rgba(31, 41, 55, 0.3); }
+.dialog { background: var(--white); border-radius: var(--rounded-lg); padding: var(--space-6); max-width: 560px; width: 100%; max-height: 100%; overflow-y: auto; font-size: 16px; line-height: 24px; box-shadow: 0 16px 48px rgba(31, 41, 55, 0.3); }
 .dialog h2 { font-size: 20px; line-height: 28px; font-weight: 700; margin-bottom: var(--space-4); }
 .dialog p { margin-bottom: var(--space-4); }
 .dialog code { font-family: var(--font-mono); font-size: 14px; background: var(--gray-100); padding: 1px 4px; border-radius: 4px; }
@@ -133,10 +133,15 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .dialog-sites .ipt { width: 260px; max-width: 100%; }
 .dialog-warn { background: #fdf3d8; border-radius: var(--rounded-lg); padding: var(--space-2) var(--space-4); font-size: 14px; }
 .dialog-actions { display: flex; gap: var(--space-4); align-items: center; }
+.dialog-new-pub { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
+.dialog-new-pub > label { display: grid; gap: 4px; }
+.dialog-new-pub .ipt { width: 100%; }
 
 @media (max-width: 767px) {
   .garden-body { grid-template-columns: 1fr; }
   .garden-bar { padding: var(--space-2) var(--space-4); }
+  .dialog { padding: var(--space-4); }
+  .dialog-new-pub { margin-left: 0; }
   .garden-side { border-right: 0; border-bottom: 1px solid var(--gray-200); }
   .side-list { flex: none; max-height: 45vh; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--white); }
   .garden-main { padding: var(--space-4); }

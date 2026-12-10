@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "prebuild": "npm test && node scripts/licence-check.mjs && node scripts/client-metadata.mjs",
+    "prebuild": "npm test && node scripts/licence-check.mjs && node --no-warnings scripts/client-metadata.mjs",
     "build": "next build",
     "dev": "next dev --hostname 127.0.0.1",
     "check": "tsc --noEmit",

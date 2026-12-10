@@ -1,19 +1,57 @@
 // Publishing a note writes it to the person's own PDS as a public site.standard.document with Leaflet
-// content, keyed by the note's own record key, so links to it from other notes resolve. Nothing is written
-// except when the person clicks Publish or Unpublish.
+// content, keyed by the note's own record key, so links to it from other notes resolve. Every note belongs
+// to a publication (site.standard.publication): one the person already has, or one they name in the first
+// Publish. No note goes out as a bare document with only a web address. Nothing is written except when the
+// person clicks Publish or Unpublish.
 import { contentText, type Content, type Json } from './leaflet'
 import type { OAuthSession } from './oauth'
+import { PUBLISH_COLLECTIONS } from './scopes'
 import type { Note } from './store'
+import { nextTid } from './tid'
 
 export const COLLECTION = 'site.standard.document'
+export const PUBLICATION = 'site.standard.publication'
 
+/** Whether this session may write both collections Publish needs. */
 export async function canPublish(session: OAuthSession): Promise<boolean> {
   try {
     const info = await session.getTokenInfo(false)
-    return String(info.scope).split(' ').includes('repo:' + COLLECTION)
+    const granted = String(info.scope).split(' ')
+    return PUBLISH_COLLECTIONS.every((c) => granted.includes('repo:' + c))
   } catch {
     return false
   }
+}
+
+/** The AT address of a site.standard.publication record, or null for anything else (a web address included). */
+export function publicationUri(site: string): string | null {
+  return /^at:\/\/did:[a-z0-9]+:[A-Za-z0-9._:%-]+\/site\.standard\.publication\/[A-Za-z0-9._:~-]+$/.test(site) ? site : null
+}
+
+export interface NewPublication { name: string; url: string; description?: string }
+
+/** A new publication's fields, or the reason they can't be published yet. */
+export function checkPublication(p: NewPublication): string | null {
+  if (!p.name.trim()) return 'Give the publication a name.'
+  if (!/^https:\/\/[^\s/]+(\/\S*)?$/.test(p.url.trim())) return 'Give its web address, starting https://'
+  return null
+}
+
+export function publicationRecord(p: NewPublication) {
+  const record: Record<string, unknown> = { $type: PUBLICATION, name: p.name.trim(), url: p.url.trim().replace(/\/+$/, '') }
+  if (p.description?.trim()) record.description = p.description.trim()
+  return record
+}
+
+/** Writes a new publication record, on the person's click, and returns its AT address. */
+export async function createPublication(session: OAuthSession, p: NewPublication): Promise<Publication> {
+  const problem = checkPublication(p)
+  if (problem) throw new Error(problem)
+  const record = publicationRecord(p)
+  const r = await xrpc<{ uri: string }>(session, '/xrpc/com.atproto.repo.putRecord', {
+    repo: session.did, collection: PUBLICATION, rkey: nextTid(), record,
+  })
+  return { uri: r.uri, name: String(record.name), url: String(record.url) }
 }
 
 async function xrpc<T>(session: OAuthSession, path: string, body?: unknown): Promise<T> {
@@ -79,6 +117,7 @@ export function recordFor(note: Note, site: string, now: string, unlink: Set<str
 }
 
 export async function publish(session: OAuthSession, note: Note, site: string, unlink: Set<string> = new Set()): Promise<{ uri: string; cid: string; at: string }> {
+  if (!publicationUri(site)) throw new Error('A note is published in a publication; choose one or name a new one.')
   const now = new Date().toISOString()
   const r = await xrpc<{ uri: string; cid: string }>(session, '/xrpc/com.atproto.repo.putRecord', {
     repo: session.did, collection: COLLECTION, rkey: note.rkey, record: recordFor(note, site, now, unlink),

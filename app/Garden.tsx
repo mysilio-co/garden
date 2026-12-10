@@ -8,7 +8,7 @@ import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
 import { zip } from '@/lib/zip'
-import { canPublish, listPublications, publish, unpublish, type Publication } from '@/lib/publish'
+import { canPublish, checkPublication, createPublication, listPublications, publicationUri, publish, unpublish, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
@@ -32,9 +32,10 @@ const PENDING = 'garden:pending-publish'
 
 type Pub =
   | { step: 'ask-scope'; note: Note }
-  | { step: 'confirm'; note: Note; pubs: Publication[]; site: string; keepLinks: boolean }
+  // `choice` is an existing publication's AT address, or 'new' for the one described in `draft`.
+  | { step: 'confirm'; note: Note; pubs: Publication[]; choice: string; draft: NewPublication; keepLinks: boolean }
   | { step: 'working'; note: Note }
-  | { step: 'done'; note: Note; uri: string }
+  | { step: 'done'; note: Note; uri: string; publication: string }
   | { step: 'unpublished'; note: Note }
   | { step: 'error'; note: Note; message: string }
 
@@ -182,8 +183,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
     let pubs: Publication[] = []
     try { pubs = await listPublications(session) } catch {}
-    const site = n.publishedSite ?? pubs[0]?.uri ?? (handle ? `https://${handle}` : '')
-    setPub({ step: 'confirm', note: n, pubs, site, keepLinks: false })
+    // A note published before goes back to its publication. A note published by an earlier build with only a
+    // web address (a bare document) has none, so it goes to the person's first publication, or a new one.
+    const was = n.publishedSite && publicationUri(n.publishedSite)
+    const choice = (was && pubs.some((p) => p.uri === was) ? was : pubs[0]?.uri) ?? 'new'
+    setPub({ step: 'confirm', note: n, pubs, choice, draft: { name: '', url: '', description: '' }, keepLinks: false })
   }
 
   function askScope(n: Note) {
@@ -191,16 +195,20 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     requestPublishScope()
   }
 
-  async function doPublish(n: Note, site: string, keepLinks: boolean) {
+  async function doPublish(n: Note, choice: string, draft: NewPublication, keepLinks: boolean, chosenName = '') {
     setPub({ step: 'working', note: n })
     try {
+      // The publication is written first, and only now, on the person's click.
+      const publication = choice === 'new' ? await createPublication(session, draft) : null
+      const site = publication ? publication.uri : choice
+      const name = publication ? publication.name : chosenName
       const latest = notesRef.current.find((x) => x.key === n.key) ?? n
       // Links to notes that aren't published become plain text, unless the person chose to keep them.
       const unlink = new Set(keepLinks ? [] : outgoing(latest).filter((u) => { const t = byUri.get(u); return !t || !t.publishedAt }))
       const r = await publish(session, latest, site, unlink)
       const next = { ...latest, publishedAt: latest.publishedAt ?? r.at, publishedSite: site, publishedUpdatedAt: latest.updatedAt }
       replace([next]); putNote(next)
-      setPub({ step: 'done', note: next, uri: r.uri })
+      setPub({ step: 'done', note: next, uri: r.uri, publication: name })
     } catch (e) {
       setPub({ step: 'error', note: n, message: e instanceof Error ? e.message : String(e) })
     }
@@ -356,8 +364,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           unpublishedLinks={outgoing(pub.note).map((u) => byUri.get(u)).filter((n): n is Note => !!n && !n.publishedAt && n.key !== pub.note.key)}
           onClose={() => setPub(null)}
           onAskScope={() => askScope(pub.note)}
-          onSite={(site) => pub.step === 'confirm' && setPub({ ...pub, site })}
-          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.site, pub.keepLinks)}
+          onChoice={(choice) => pub.step === 'confirm' && setPub({ ...pub, choice })}
+          onDraft={(draft) => pub.step === 'confirm' && setPub({ ...pub, choice: 'new', draft })}
+          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.choice, pub.draft, pub.keepLinks, pub.pubs.find((p) => p.uri === pub.choice)?.name)}
           onKeepLinks={(keep) => pub.step === 'confirm' && setPub({ ...pub, keepLinks: keep })}
         />
       ) : null}
@@ -365,10 +374,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   )
 }
 
-function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onSite, onPublish, onKeepLinks }: {
+function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onChoice, onDraft, onPublish, onKeepLinks }: {
   pub: Pub; handle: string; unpublishedLinks: Note[]; onClose: () => void; onAskScope: () => void
-  onSite: (s: string) => void; onPublish: () => void; onKeepLinks: (keep: boolean) => void
+  onChoice: (uri: string) => void; onDraft: (d: NewPublication) => void; onPublish: () => void; onKeepLinks: (keep: boolean) => void
 }) {
+  const problem = pub.step === 'confirm' && pub.choice === 'new' ? checkPublication(pub.draft) : null
   const title = pub.note.title || 'Untitled'
   return (
     <div className="dialog-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -377,7 +387,7 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onS
         <h2 id="pub-title">Publish &ldquo;{title}&rdquo;</h2>
         {pub.step === 'ask-scope' ? (
           <>
-            <p>To publish, your server needs to let Garden write one kind of record to your account: public notes (<code>site.standard.document</code>). Nothing else.</p>
+            <p>To publish, your server needs to let Garden write two kinds of record to your account: your publication (<code>site.standard.publication</code>) and the notes you publish in it (<code>site.standard.document</code>). Nothing else.</p>
             <p>Your server will ask you. When you come back, this dialog opens again and nothing is published until you press Publish.</p>
             <div className="dialog-actions">
               <button type="button" className="btn-publish" autoFocus onClick={onAskScope}>Continue to your server</button>
@@ -387,17 +397,21 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onS
         ) : null}
         {pub.step === 'confirm' ? (
           <>
-            <p>This writes the note to <strong>@{handle}</strong> as a public record. Anyone can read it, and apps that read <code>site.standard.document</code>, such as leaflet.pub, can show it.</p>
+            <p>This writes the note to <strong>@{handle}</strong> as a public record in a publication. Anyone can read it, and apps that read Standard.site records, such as leaflet.pub, can show it.</p>
             <fieldset className="dialog-sites">
-              <legend>Where it belongs</legend>
+              <legend>Publication</legend>
               {pub.pubs.map((p) => (
-                <label key={p.uri}><input type="radio" name="site" checked={pub.site === p.uri} onChange={() => onSite(p.uri)} /> {p.name || p.url} <span className="muted">{p.url}</span></label>
+                <label key={p.uri}><input type="radio" name="publication" checked={pub.choice === p.uri} onChange={() => onChoice(p.uri)} /> {p.name || p.url} <span className="muted">{p.url}</span></label>
               ))}
-              <label>
-                <input type="radio" name="site" checked={!pub.pubs.some((p) => p.uri === pub.site)} onChange={() => onSite(`https://${handle}`)} /> A web address:{' '}
-                <input className="ipt" aria-label="Web address" value={pub.pubs.some((p) => p.uri === pub.site) ? '' : pub.site} placeholder={`https://${handle}`}
-                  onChange={(e) => onSite(e.target.value)} />
-              </label>
+              <label><input type="radio" name="publication" checked={pub.choice === 'new'} onChange={() => onChoice('new')} /> {pub.pubs.length ? 'A new publication' : 'Name your publication'}</label>
+              {pub.choice === 'new' ? (
+                <div className="dialog-new-pub">
+                  <label>Name <input className="ipt" value={pub.draft.name} placeholder="Field notes" onChange={(e) => onDraft({ ...pub.draft, name: e.target.value })} /></label>
+                  <label>Web address <input className="ipt" value={pub.draft.url} placeholder={`https://${handle}`} inputMode="url" autoCapitalize="none" spellCheck={false} onChange={(e) => onDraft({ ...pub.draft, url: e.target.value })} /></label>
+                  <label>Description, if you like <input className="ipt" value={pub.draft.description ?? ''} onChange={(e) => onDraft({ ...pub.draft, description: e.target.value })} /></label>
+                  <p className="muted">The web address is where the publication's site will be. Garden writes the publication to your account when you press Publish, not before.</p>
+                </div>
+              ) : null}
             </fieldset>
             {unpublishedLinks.length ? (
               <fieldset className="dialog-sites dialog-warn">
@@ -406,8 +420,9 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onS
                 <label><input type="radio" name="links" checked={pub.keepLinks} onChange={() => onKeepLinks(true)} /> Keep them as links. The public record names each note&apos;s address, and the link works once that note is published</label>
               </fieldset>
             ) : null}
+            {problem ? <p className="muted" role="status">{problem}</p> : null}
             <div className="dialog-actions">
-              <button type="button" className="btn-publish" disabled={!/^(https:\/\/|at:\/\/)\S+$/.test(pub.site)} onClick={onPublish}>Publish</button>
+              <button type="button" className="btn-publish" disabled={!!problem || (pub.choice !== 'new' && !publicationUri(pub.choice))} onClick={onPublish}>Publish</button>
               <button type="button" className="btn-link" autoFocus onClick={onClose}>Cancel</button>
             </div>
           </>
@@ -415,7 +430,7 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onS
         {pub.step === 'working' ? <p>Writing to your account…</p> : null}
         {pub.step === 'done' ? (
           <>
-            <p>Published. The record is <code className="wrap">{pub.uri}</code>.</p>
+            <p>Published{pub.publication ? <> in <strong>{pub.publication}</strong></> : null}. The record is <code className="wrap">{pub.uri}</code>.</p>
             <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Done</button></div>
           </>
         ) : null}
