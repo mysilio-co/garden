@@ -99,6 +99,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
 
   const [clash, setClash] = useState<string | null>(null)
+  // Bumped when a note's words come from outside this browser (another browser's version), so an open
+  // editor shows them instead of its own stale copy.
+  const [outside, setOutside] = useState<Record<string, number>>({})
+  const bump = useCallback((keys: string[]) => {
+    if (keys.length) setOutside((o) => { const n = { ...o }; for (const k of keys) n[k] = (n[k] ?? 0) + 1; return n })
+  }, [])
 
   // A note changed both here and elsewhere: the other version stays as the note, and this browser's goes
   // beside it as a new note, so nothing is lost and the person decides. Returns the copy, to be written.
@@ -107,8 +113,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     setNotes((prev) => [...(prev ?? []).map((x) => (x.key === theirs.key ? { ...x, ...theirs } : x)), copy])
     putNotes([theirs, copy])
     setClash(`"${theirs.title || 'Untitled'}" was changed elsewhere. Both versions are kept: this browser's is "${copy.title}".`)
+    bump([theirs.key])
     return copy
-  }, [did])
+  }, [did, bump])
 
   // Writes one note to the garden on the PDS and records that it did.
   const pushNote = useCallback(async (n: Note) => {
@@ -163,13 +170,15 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       for (const d of m.dropped) deleteNote(d.key)
       putNotes(m.notes)
       setNotes(m.notes)
+      const before = new Map(local.map((n) => [n.key, n.updatedAt]))
+      bump(m.notes.filter((n) => before.has(n.key) && before.get(n.key) !== n.updatedAt).map((n) => n.key))
       for (const { mine, theirs } of m.clashes) await pushNote(keepBoth(mine, theirs))
       for (const n of m.push) await pushNote(n)
       setSync({ state: 'saved' })
     } catch (e) {
       failed(e)
     }
-  }, [session, did, pushNote])
+  }, [session, did, pushNote, bump])
 
   useEffect(() => {
     const back = () => { syncAll() }
@@ -481,7 +490,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           ) : null}
           {notes && view.kind === 'note' && !current ? <p>That note isn&apos;t in this browser.</p> : null}
           {current ? (
-            <article className="note" key={current.key}>
+            <article className="note" key={`${current.key}:${outside[current.key] ?? 0}`}>
               {current.compostedAt ? (
                 <p className="note-banner">This note is in the compost. <button type="button" className="btn-link" onClick={() => restore(current)}>Restore it</button></p>
               ) : null}
