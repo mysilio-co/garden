@@ -91,7 +91,7 @@ test('the sidebar text contrast, reported against 4.5:1', async (t) => {
     const rgb = (c) => c.match(/[\d.]+/g).map(Number)
     const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
     const L = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-    const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return rgb(c) } return [255, 255, 255] }
+    const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; const v = c.match(/[\d.]+/g)?.map(Number) ?? []; if (c !== 'transparent' && !(v.length === 4 && v[3] === 0)) return v.slice(0, 3) } return [255, 255, 255] }
     return [...document.querySelectorAll('.garden-side nav button')].map((el) => { const a = L(rgb(getComputedStyle(el).color)), b = L(bgOf(el)); return { text: el.textContent.trim(), ratio: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) } })
   })
   t.diagnostic(JSON.stringify(out.filter((o) => o.ratio < 4.5)))
