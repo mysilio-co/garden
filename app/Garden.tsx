@@ -54,7 +54,7 @@ type Pub =
   | { step: 'ask-scope'; note: Note }
   // `choice` is an existing publication's AT address, or 'new' for the one described in `draft`.
   | { step: 'confirm'; note: Note; pubs: Publication[]; choice: string; draft: NewPublication; keepLinks: boolean }
-  | { step: 'working'; note: Note }
+  | { step: 'working'; note: Note; action?: 'unpublish' }
   | { step: 'done'; note: Note; uri: string; publication: string }
   | { step: 'unpublished'; note: Note }
   | { step: 'error'; note: Note; message: string }
@@ -249,7 +249,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   async function doUnpublish(n: Note) {
     if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
     if (!confirm(`Remove "${n.title || 'Untitled'}" from your account? Copies other apps already made may stay.`)) return
-    setPub({ step: 'working', note: n })
+    setPub({ step: 'working', note: n, action: 'unpublish' })
     try {
       await unpublish(session, n)
       const { publishedAt: _a, publishedSite: _b, publishedUpdatedAt: _c, ...rest } = n
@@ -300,7 +300,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     <div className="garden">
       <header className="garden-bar">
         <a className="garden-wordmark" href="#/" onClick={(e) => { e.preventDefault(); go({ kind: 'home' }) }}>mysilio</a>
-        <span className="garden-who">@{handle ?? did}</span>
+        <span className="garden-who" title={`@${handle ?? did}`}>@{handle ?? did}</span>
         <button type="button" className="btn-glass" onClick={onSignOut}>Sign out</button>
       </header>
       <div className="garden-body">
@@ -454,12 +454,22 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
   onChoice: (uri: string) => void; onDraft: (d: NewPublication) => void; onPublish: () => void; onKeepLinks: (keep: boolean) => void
 }) {
   const problem = pub.step === 'confirm' && pub.choice === 'new' ? checkPublication(pub.draft) : null
+  const removing = pub.step === 'unpublished' || (pub.step === 'working' && pub.action === 'unpublish')
+  // Focus starts on Cancel, so Enter alone never publishes, without scrolling the dialog down to it:
+  // on a short screen the dialog opens at its top.
+  const box = useRef<HTMLDivElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (pub.step !== 'confirm') return
+    cancel.current?.focus({ preventScroll: true })
+    box.current?.scrollTo({ top: 0 })
+  }, [pub.step])
   const title = pub.note.title || 'Untitled'
   return (
     <div className="dialog-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="pub-title"
+      <div className="dialog" ref={box} role="dialog" aria-modal="true" aria-labelledby="pub-title"
         onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
-        <h2 id="pub-title">Publish &ldquo;{title}&rdquo;</h2>
+        <h2 id="pub-title">{removing ? 'Unpublish' : 'Publish'} &ldquo;{title}&rdquo;</h2>
         {pub.step === 'ask-scope' ? (
           <>
             <p>To publish, your server needs to let Garden write two kinds of record to your account: your publication (<code>site.standard.publication</code>) and the notes you publish in it (<code>site.standard.document</code>). Nothing else.</p>
@@ -498,7 +508,7 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
             {problem ? <p className="muted" role="status">{problem}</p> : null}
             <div className="dialog-actions">
               <button type="button" className="btn-publish" disabled={!!problem || (pub.choice !== 'new' && !publicationUri(pub.choice))} onClick={onPublish}>Publish</button>
-              <button type="button" className="btn-link" autoFocus onClick={onClose}>Cancel</button>
+              <button type="button" className="btn-link" ref={cancel} onClick={onClose}>Cancel</button>
             </div>
           </>
         ) : null}
