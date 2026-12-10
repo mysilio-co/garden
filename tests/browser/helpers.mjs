@@ -1,5 +1,6 @@
 import http from 'node:http'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -7,15 +8,30 @@ import { chromium } from 'playwright-core'
 const ROOT = fileURLToPath(new URL('../../out-harness/', import.meta.url))
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.json': 'application/json' }
 
-/** Serves out-harness/ (built by `GARDEN_HARNESS=1 next build`) on a free port on 127.0.0.1. */
-export function serve() {
-  if (!fs.existsSync(path.join(ROOT, 'harness.html'))) throw new Error('out-harness/harness.html is missing: run `npm run test:browser`, which builds it')
+/** Writes a built site's files (lib/site.ts buildSite's map) into a new temporary folder, for serve(). */
+export function writeSite(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'garden-site-test-'))
+  for (const [p, text] of files) {
+    const file = path.join(dir, p)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
+  }
+  return dir
+}
+
+/** Serves a folder (default out-harness/, built by `GARDEN_HARNESS=1 next build`) on a free port on
+ * 127.0.0.1. A path without an extension is served from its index.html or its .html file. */
+export function serve(root = ROOT) {
+  root = path.resolve(root) + path.sep
+  if (root === ROOT && !fs.existsSync(path.join(ROOT, 'harness.html'))) throw new Error('out-harness/harness.html is missing: run `npm run test:browser`, which builds it')
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
     if (p.endsWith('/')) p += 'index'
-    let file = path.join(ROOT, p)
-    if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end() }
-    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file += '.html'
+    let file = path.join(root, p)
+    if (!file.startsWith(root)) { res.writeHead(403); return res.end() }
+    // /harness is out-harness/harness.html (Next's export); /3aaa is a site's 3aaa/index.html.
+    const isFile = (f) => fs.existsSync(f) && fs.statSync(f).isFile()
+    if (!isFile(file)) file = isFile(file + '.html') ? file + '.html' : path.join(file, 'index.html')
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end() }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' })
     fs.createReadStream(file).pipe(res)
