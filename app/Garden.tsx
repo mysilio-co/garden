@@ -308,7 +308,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                   titleAtFocus.current = null
                   if (e.target.value !== old) rename(current, e.target.value, old)
                 }}
-                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  // Enter goes on into the note's text; leaving the title saves a rename (onBlur).
+                  const body = document.querySelector<HTMLElement>('.note-editor .ProseMirror, .ProseMirror')
+                  if (body) body.focus(); else (e.target as HTMLInputElement).blur()
+                }} />
               <p className="note-dates">
                 Planted {day(current.createdAt)} · Last tended {day(current.updatedAt)}
                 {current.publishedAt ? (
