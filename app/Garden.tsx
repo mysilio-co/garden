@@ -32,7 +32,7 @@ const PENDING = 'garden:pending-publish'
 
 type Pub =
   | { step: 'ask-scope'; note: Note }
-  | { step: 'confirm'; note: Note; pubs: Publication[]; site: string }
+  | { step: 'confirm'; note: Note; pubs: Publication[]; site: string; keepLinks: boolean }
   | { step: 'working'; note: Note }
   | { step: 'done'; note: Note; uri: string }
   | { step: 'unpublished'; note: Note }
@@ -183,7 +183,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     let pubs: Publication[] = []
     try { pubs = await listPublications(session) } catch {}
     const site = n.publishedSite ?? pubs[0]?.uri ?? (handle ? `https://${handle}` : '')
-    setPub({ step: 'confirm', note: n, pubs, site })
+    setPub({ step: 'confirm', note: n, pubs, site, keepLinks: false })
   }
 
   function askScope(n: Note) {
@@ -191,11 +191,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     requestPublishScope()
   }
 
-  async function doPublish(n: Note, site: string) {
+  async function doPublish(n: Note, site: string, keepLinks: boolean) {
     setPub({ step: 'working', note: n })
     try {
       const latest = notesRef.current.find((x) => x.key === n.key) ?? n
-      const r = await publish(session, latest, site)
+      // Links to notes that aren't published become plain text, unless the person chose to keep them.
+      const unlink = new Set(keepLinks ? [] : outgoing(latest).filter((u) => { const t = byUri.get(u); return !t || !t.publishedAt }))
+      const r = await publish(session, latest, site, unlink)
       const next = { ...latest, publishedAt: latest.publishedAt ?? r.at, publishedSite: site, publishedUpdatedAt: latest.updatedAt }
       replace([next]); putNote(next)
       setPub({ step: 'done', note: next, uri: r.uri })
@@ -349,16 +351,17 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           onClose={() => setPub(null)}
           onAskScope={() => askScope(pub.note)}
           onSite={(site) => pub.step === 'confirm' && setPub({ ...pub, site })}
-          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.site)}
+          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.site, pub.keepLinks)}
+          onKeepLinks={(keep) => pub.step === 'confirm' && setPub({ ...pub, keepLinks: keep })}
         />
       ) : null}
     </div>
   )
 }
 
-function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onSite, onPublish }: {
+function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onSite, onPublish, onKeepLinks }: {
   pub: Pub; handle: string; unpublishedLinks: Note[]; onClose: () => void; onAskScope: () => void
-  onSite: (s: string) => void; onPublish: () => void
+  onSite: (s: string) => void; onPublish: () => void; onKeepLinks: (keep: boolean) => void
 }) {
   const title = pub.note.title || 'Untitled'
   return (
@@ -391,11 +394,15 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onS
               </label>
             </fieldset>
             {unpublishedLinks.length ? (
-              <p className="dialog-warn">It links to notes that aren&apos;t published: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}. Readers see the link text, and the links lead nowhere until those notes are published.</p>
+              <fieldset className="dialog-sites dialog-warn">
+                <legend>It links to notes that aren&apos;t published: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}</legend>
+                <label><input type="radio" name="links" checked={!pub.keepLinks} onChange={() => onKeepLinks(false)} /> Publish those links as plain text: the words stay, with no address</label>
+                <label><input type="radio" name="links" checked={pub.keepLinks} onChange={() => onKeepLinks(true)} /> Keep them as links. The public record names each note&apos;s address, and the link works once that note is published</label>
+              </fieldset>
             ) : null}
             <div className="dialog-actions">
-              <button type="button" className="btn-publish" autoFocus disabled={!/^(https:\/\/|at:\/\/)\S+$/.test(pub.site)} onClick={onPublish}>Publish</button>
-              <button type="button" className="btn-link" onClick={onClose}>Cancel</button>
+              <button type="button" className="btn-publish" disabled={!/^(https:\/\/|at:\/\/)\S+$/.test(pub.site)} onClick={onPublish}>Publish</button>
+              <button type="button" className="btn-link" autoFocus onClick={onClose}>Cancel</button>
             </div>
           </>
         ) : null}
