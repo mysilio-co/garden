@@ -61,11 +61,15 @@ test('a New note left with no title and no text is not kept', async () => {
 })
 
 // Found in a play test, fixed in e707f63: at phone width the note list was 65 px tall.
-test('at 390 px the note list shows several notes', async () => {
+test('at 390 px the drawer shows several notes', async () => {
   const { page, context } = await open({ width: 390, height: 844 })
   for (let i = 0; i < 8; i++) { await newNote(page, `Note ${i}`); await page.waitForTimeout(50) }
-  const h = await page.locator('.side-list').evaluate((el) => el.clientHeight)
-  assert.ok(h >= 200, `note list is ${h} px tall`)
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  const drawer = page.getByRole('dialog')
+  await drawer.waitFor()
+  await page.waitForTimeout(400) // legacy's slide-in takes 300 ms
+  const visible = await drawer.locator('.side-link').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }).length)
+  assert.ok(visible >= 5, `${visible} notes visible in the drawer`)
   await context.close()
 })
 
@@ -346,14 +350,16 @@ test('a publication made or edited in Publications is written only on Create or 
   await context.close()
 })
 
-test('the three sections fit and work at the five sizes', async () => {
+test('the three sections fit and work at the five sizes, through the drawer', async () => {
   for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 466, height: 678 }, { width: 626, height: 890 }, { width: 890, height: 626 }]) {
     const { page, context } = await open(viewport)
     for (const name of ['Gardens', 'Publications', 'Automations']) {
-      const b = await section(page, name).boundingBox()
-      assert.ok(b.x >= 0 && b.x + b.width <= viewport.width && b.height <= 44, `${name} at ${viewport.width}: ${JSON.stringify(b)}`)
-      await section(page, name).click()
-      await page.waitForTimeout(100)
+      if (!(await page.getByRole('dialog').isVisible().catch(() => false))) { await page.getByRole('button', { name: 'Open sidebar' }).click(); await page.waitForTimeout(400) } // legacy's slide-in takes 300 ms
+      const item = page.getByRole('dialog').getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
+      const b = await item.boundingBox()
+      assert.ok(b.x >= 0 && b.x + b.width <= viewport.width && b.height <= 48, `${name} at ${viewport.width}: ${JSON.stringify(b)}`)
+      await item.click()
+      await page.waitForTimeout(400) // the drawer closes after a pick, sliding out over 300 ms
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width)
     }
     await context.close()
@@ -362,14 +368,17 @@ test('the three sections fit and work at the five sizes', async () => {
 
 // The mobile UI (2026-12-10): on the open iPhone Duo held upright (about 626 px wide) the note list stays
 // beside the note; below 600 px the two stack.
-test('from 600 px the note list sits beside the note; below 600 px they stack', async () => {
-  for (const [width, height, beside] of [[626, 890, true], [600, 800, true], [599, 800, false], [466, 678, false]]) {
+test("from 1024 px the sidebar sits beside the page, as legacy's lg; below, it's a drawer opened from the header", async () => {
+  for (const [width, height, beside] of [[1360, 768, true], [1024, 768, true], [1023, 768, false], [890, 626, false], [626, 890, false], [320, 700, false]]) {
     const { page, context } = await open({ width, height })
-    await newNote(page, 'Moss')
-    const side = await page.locator('.garden-side').boundingBox()
-    const main = await page.locator('.garden-main').boundingBox()
-    if (beside) assert.ok(side.x + side.width <= main.x + 1 && Math.abs(side.y - main.y) < 2, `at ${width}: side ${JSON.stringify(side)}, main ${JSON.stringify(main)}`)
-    else assert.ok(main.y >= side.y + side.height - 1, `at ${width} the note sits below the list`)
+    const sideShown = await page.locator('.garden-side').isVisible()
+    assert.equal(sideShown, beside, `at ${width} the sidebar is ${sideShown ? 'shown' : 'hidden'}`)
+    assert.equal(await page.getByRole('button', { name: 'Open sidebar' }).isVisible(), !beside, `at ${width} the menu button`)
+    if (beside) {
+      const side = await page.locator('.garden-side').boundingBox()
+      const main = await page.locator('.garden-main').boundingBox()
+      assert.ok(side.x + side.width <= main.x + 1, `at ${width}: side ${JSON.stringify(side)}, main ${JSON.stringify(main)}`)
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     await context.close()
   }
@@ -377,12 +386,14 @@ test('from 600 px the note list sits beside the note; below 600 px they stack', 
 
 // Found checking for the iPhone Duo, fixed in f6d098e: at 320 px the handle wrapped mid-word and
 // Sign out broke onto two lines.
-test('at 320 px the header stays on one line', async () => {
+test('at 320 px the header stays on one line, with the menu button, the title and New inside the screen', async () => {
   const { page, context } = await open({ width: 320, height: 700 })
   const bar = await page.locator('.garden-bar').boundingBox()
-  const out = await page.getByRole('button', { name: 'Sign out' }).boundingBox()
   assert.ok(bar.height <= 60, `header is ${bar.height} px tall`)
-  assert.ok(out.height <= 40, `Sign out is ${out.height} px tall`)
+  for (const name of ['Open sidebar', 'New note']) {
+    const b = await page.getByRole('button', { name }).boundingBox()
+    assert.ok(b.x >= 0 && b.x + b.width <= 320 && b.y >= bar.y && b.y + b.height <= bar.y + bar.height + 1, `${name}: ${JSON.stringify(b)}`)
+  }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
   await context.close()
 })
