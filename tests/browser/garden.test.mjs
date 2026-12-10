@@ -474,3 +474,116 @@ test("a post's address comes from its title at first publish and stays the same 
   assert.deepEqual(await docPuts(), ['/moss-on-the-oak', '/moss-on-the-oak'])
   await context.close()
 })
+
+// The default garden: a private space made at first sign-in, which holds every note, so the notes follow the
+// person to another browser and nothing is lost when two browsers edit the same note.
+const MAIN = 'at:space/did:plc:harnessharnessharnessxx/garden.mysilio.space.garden/main'
+const COMPOST = 'at:space/did:plc:harnessharnessharnessxx/garden.mysilio.space.garden/compost'
+const inSpace = (page, space) => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].map((r) => ({ rkey: r.rkey, collection: r.collection, title: r.value?.title, site: r.value?.site })), space)
+const creates = (page) => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('space.createSpace')).length)
+// Forget everything this browser keeps for Garden, as a second browser would start, but keep the made-up server.
+async function asSecondBrowser(page) {
+  await page.evaluate(async () => {
+    const keepServer = sessionStorage.getItem('harness:server')
+    localStorage.clear(); sessionStorage.clear()
+    if (keepServer) sessionStorage.setItem('harness:server', keepServer)
+    for (const db of (await indexedDB.databases?.()) ?? []) if (db.name) indexedDB.deleteDatabase(db.name)
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+}
+
+test('the private garden is made at first sign-in, once', async () => {
+  const { page, context } = await open()
+  await page.waitForTimeout(1500)
+  assert.ok(await page.evaluate((s) => window.harnessSpaces.has(s), MAIN), 'no garden after sign-in, before any note is written')
+  assert.equal(await creates(page), 1)
+  await page.reload()
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await page.waitForTimeout(500)
+  assert.equal(await page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('space.createSpace')).length), 0, 'a reload made the garden again')
+  await context.close()
+})
+
+test('a note goes into the private garden as a draft whose site is the garden, once however often the page reloads', async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Moss')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('On the north side.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Moss'), MAIN, { timeout: 5000 })
+  for (let i = 0; i < 2; i++) { await page.reload(); await page.getByRole('button', { name: 'New note' }).waitFor(); await page.waitForTimeout(400) }
+  const moss = (await inSpace(page, MAIN)).filter((r) => r.title === 'Moss')
+  assert.equal(moss.length, 1, `${moss.length} copies of Moss in the garden`)
+  assert.equal(moss[0].collection, 'site.standard.document')
+  assert.equal(moss[0].site, MAIN)
+  assert.equal((await page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('com.atproto.repo.putRecord')).length)), 0, 'a draft was written to the public repo')
+  await context.close()
+})
+
+test('another browser signed in as the same person sees the same notes', async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Fern')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Fronds unrolling.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Fern'), MAIN, { timeout: 5000 })
+  await asSecondBrowser(page)
+  const nav = page.getByRole('navigation', { name: 'Notes' })
+  await nav.getByRole('button', { name: /^Fern/ }).waitFor({ timeout: 5000 })
+  await nav.getByRole('button', { name: /^Fern/ }).click()
+  assert.match(await body(page).innerText(), /Fronds unrolling\./)
+  await context.close()
+})
+
+test('a note moved to the compost leaves the garden for the compost space', async () => {
+  const { page, context } = await open()
+  page.on('dialog', (d) => d.accept())
+  await newNote(page, 'Lichen')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('A partnership.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Lichen'), MAIN, { timeout: 5000 })
+  await page.getByRole('button', { name: 'Move to compost' }).click()
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Lichen'), COMPOST, { timeout: 5000 })
+  assert.ok(!(await inSpace(page, MAIN)).some((r) => r.title === 'Lichen'), 'Lichen is still in the garden')
+  await context.close()
+})
+
+test('the sidebar says notes live in the private garden, not only in this browser', async () => {
+  const { page, context } = await open()
+  const side = await page.locator('.side-note').first().innerText()
+  assert.match(side, /private garden/)
+  assert.doesNotMatch(side, /kept in this browser only/)
+  await context.close()
+})
+
+// When another browser has changed a note since this browser last read it, this browser's save must not
+// overwrite it: the other version stays as the note, this browser's goes beside it as a copy, and Garden says so.
+test("an edit made elsewhere isn't overwritten: both versions are kept, and Garden says so", async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Oak')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('First words.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Oak'), MAIN, { timeout: 5000 })
+  // Another browser changes the note on the server.
+  await page.evaluate((s) => {
+    const space = window.harnessSpaces.get(s)
+    const rec = [...space.values()].find((r) => r.value?.title === 'Oak')
+    const value = JSON.parse(JSON.stringify(rec.value))
+    value.content.pages[0].blocks[0].block.plaintext = 'Words from the other browser.'
+    value.textContent = 'Words from the other browser.'
+    value.updatedAt = new Date(Date.now() + 1000).toISOString()
+    space.set(rec.rkey, { ...rec, value })
+    window.harnessKeep()
+  }, MAIN)
+  // This browser, not having reloaded, edits the same note.
+  await body(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' More from this browser.')
+  await page.waitForTimeout(1500)
+  const titles = (await inSpace(page, MAIN)).map((r) => r.title)
+  assert.ok(titles.includes('Oak'), 'the other version is gone')
+  assert.ok(titles.includes("Oak (this browser's version)"), `no copy of this browser's version; titles: ${titles.join(', ')}`)
+  assert.match(await page.locator('body').innerText(), /this browser's version/)
+  await context.close()
+})
+
+test('offline edits are kept and saved to the garden when the browser is back online', { skip: 'needs the harness to take the network away' }, () => {})
