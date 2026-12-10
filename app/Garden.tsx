@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
+import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
+import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import { AutomationsView, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
@@ -433,73 +435,80 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     })
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
-  return (
-    <div className="garden">
-      <header className="garden-bar">
-        <a className="garden-wordmark" href="#/" onClick={(e) => { e.preventDefault(); go({ kind: 'home' }) }}>mysilio</a>
-        <span className="garden-who" title={`@${handle ?? did}`}>@{handle ?? did}</span>
-        <button type="button" className="btn-glass" onClick={onSignOut}>Sign out</button>
-      </header>
-      <div className="garden-body">
-        <div className="garden-side">
-          <nav className="side-sections" aria-label="Sections">
-            {([['garden', 'Gardens', { kind: 'home' }], ['publications', 'Publications', { kind: 'publications' }], ['automations', 'Automations', { kind: 'automations' }]] as [Section, string, View][]).map(([s, label, v]) => (
-              <button key={s} type="button" className={section === s ? 'side-section active' : 'side-section'} aria-current={section === s ? 'page' : undefined} onClick={() => go(v)}>{label}</button>
+  const pageTitle =
+    view.kind === 'note' ? (current?.title || 'Untitled')
+      : view.kind === 'compost' ? 'Compost'
+      : view.kind === 'publications' ? 'Publications'
+      : view.kind === 'publication' ? (pubs?.find((p) => rkeyOf(p.uri) === view.rkey)?.name || 'Publication')
+      : view.kind === 'automations' ? 'Automations'
+      : 'Today'
+  const navigation: NavItem[] = [
+    { name: 'Gardens', icon: HomeIcon, current: section === 'garden', onClick: () => go({ kind: 'home' }) },
+    { name: 'Publications', icon: BookOpenIcon, current: section === 'publications', onClick: () => go({ kind: 'publications' }) },
+    { name: 'Automations', icon: LightningBoltIcon, current: section === 'automations', onClick: () => go({ kind: 'automations' }) },
+  ]
+  const sideNote = 'side-note text-xs text-gray-200 mt-3'
+  const below = (
+    <>
+      {section === 'garden' ? (
+        <nav className="side-garden" aria-label="Notes">
+          <label className="sr-only" htmlFor="search">Search notes</label>
+          <input id="search" className="side-search block w-full rounded-md border-gray-300 text-sm text-gray-900" type="search" placeholder="Search, or #tag" value={query}
+            onChange={(e) => setQuery(e.target.value)} />
+          <ul className="side-list mt-2 space-y-1">
+            <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'home' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'home' })}>Today</button></li>
+            {listed.map((n) => (
+              <li key={n.key}>
+                <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${current?.key === n.key ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`}
+                  onClick={() => go({ kind: 'note', rkey: n.rkey })}>
+                  <span className="truncate">{n.title || <span className="untitled italic">Untitled</span>}</span>
+                  {isEmpty(n) && n.title.trim() ? <span className="side-badge text-xs text-gray-300 whitespace-nowrap">to write</span> : null}
+                </button>
+              </li>
             ))}
-          </nav>
-          {section === 'garden' ? (
-            <nav className="side-garden" aria-label="Notes">
-              <button type="button" className="btn-primary" onClick={() => go({ kind: 'note', rkey: create().rkey })}>New note</button>
-              <label className="visually-hidden" htmlFor="search">Search notes</label>
-              <input id="search" className="ipt side-search" type="search" placeholder="Search, or #tag" value={query}
-                onChange={(e) => setQuery(e.target.value)} />
-              <ul className="side-list">
-                <li><button type="button" className={view.kind === 'home' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'home' })}>Today</button></li>
-                {listed.map((n) => (
-                  <li key={n.key}>
-                    <button type="button" className={current?.key === n.key ? 'side-link active' : 'side-link'}
-                      onClick={() => go({ kind: 'note', rkey: n.rkey })}>
-                      {n.title || <span className="untitled">Untitled</span>}
-                      {isEmpty(n) && n.title.trim() ? <span className="side-badge">to write</span> : null}
-                    </button>
-                  </li>
-                ))}
-                {notes && q && listed.length === 0 ? <li className="side-none">No notes match.</li> : null}
-              </ul>
-              <button type="button" className={view.kind === 'compost' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'compost' })}>
-                Compost ({compost.length})
-              </button>
-              <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
-              <p className="side-note">{gardenOffered && sync.state !== 'browser-only'
-                ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'
-                : 'Notes are kept in this browser. Only Publish puts a note in public.'}</p>
-              <SyncLine sync={sync} grant={requestGardenScope} />
-              {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
-                <div className="side-note held-line">
-                  <p>{held.length === 1 ? '1 note is' : `${held.length} notes are`} kept only in this browser, from before your garden. Moving puts a copy of {held.length === 1 ? 'it' : 'each'} in your private garden on your server, readable by you alone. Nothing moves until you press the button.</p>
-                  <button type="button" className="btn-link" onClick={moveHeld}>Move {held.length === 1 ? 'it' : 'them'} to your garden</button>
-                </div>
-              ) : null}
-              {clash ? <p className="side-note clash-line" role="alert">{clash} <button type="button" className="btn-link" onClick={() => setClash(null)}>OK</button></p> : null}
-            </nav>
+            {notes && q && listed.length === 0 ? <li className="side-none px-2 py-1 text-sm text-gray-200">No notes match.</li> : null}
+          </ul>
+          <div className="mt-2 space-y-1">
+            <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'compost' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'compost' })}>
+              Compost ({compost.length})
+            </button>
+            <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${false ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
+          </div>
+          <p className={sideNote}>{gardenOffered && sync.state !== 'browser-only'
+            ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'
+            : 'Notes are kept in this browser. Only Publish puts a note in public.'}</p>
+          <SyncLine sync={sync} grant={requestGardenScope} />
+          {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
+            <div className={`${sideNote} held-line`}>
+              <p className="text-xs">{held.length === 1 ? '1 note is' : `${held.length} notes are`} kept only in this browser, from before your garden. Moving puts a copy of {held.length === 1 ? 'it' : 'each'} in your private garden on your server, readable by you alone. Nothing moves until you press the button.</p>
+              <button type="button" className="underline text-white" onClick={moveHeld}>Move {held.length === 1 ? 'it' : 'them'} to your garden</button>
+            </div>
           ) : null}
-          {section === 'publications' ? (
-            <nav className="side-garden" aria-label="Publications">
-              <ul className="side-list">
-                <li><button type="button" className={view.kind === 'publications' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'publications' })}>All publications</button></li>
-                {(pubs ?? []).map((p) => (
-                  <li key={p.uri}><button type="button" className={view.kind === 'publication' && view.rkey === rkeyOf(p.uri) ? 'side-link active' : 'side-link'}
-                    onClick={() => go({ kind: 'publication', rkey: rkeyOf(p.uri) })}>{p.name || p.url}</button></li>
-                ))}
-              </ul>
-              <p className="side-note">Publications live on your account. Garden writes one only when you press Create, Save or Publish.</p>
-            </nav>
-          ) : null}
-          {section === 'automations' ? (
-            <p className="side-note">Automations will run the flows your publications set up. Nothing runs yet.</p>
-          ) : null}
-        </div>
-        <main className="garden-main">
+          {clash ? <p className={`${sideNote} clash-line`} role="alert">{clash} <button type="button" className="underline text-white" onClick={() => setClash(null)}>OK</button></p> : null}
+        </nav>
+      ) : null}
+      {section === 'publications' ? (
+        <nav className="side-garden" aria-label="Publications">
+          <ul className="side-list space-y-1">
+            <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'publications' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'publications' })}>All publications</button></li>
+            {(pubs ?? []).map((p) => (
+              <li key={p.uri}><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'publication' && view.rkey === rkeyOf(p.uri) ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`}
+                onClick={() => go({ kind: 'publication', rkey: rkeyOf(p.uri) })}>{p.name || p.url}</button></li>
+            ))}
+          </ul>
+          <p className={sideNote}>Publications live on your account. Garden writes one only when you press Create, Save or Publish.</p>
+        </nav>
+      ) : null}
+      {section === 'automations' ? (
+        <p className={sideNote}>Automations will run the flows your publications set up. Nothing runs yet.</p>
+      ) : null}
+    </>
+  )
+
+  return (
+    <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
+      onHome={() => go({ kind: 'home' })}
+      actions={<NewButton onClick={() => go({ kind: 'note', rkey: create().rkey })} />}>
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
             <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>
@@ -577,8 +586,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
               ) : null}
             </article>
           ) : null}
-        </main>
-      </div>
       {pub ? (
         <PublishDialog
           pub={pub}
@@ -592,7 +599,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           onKeepLinks={(keep) => pub.step === 'confirm' && setPub({ ...pub, keepLinks: keep })}
         />
       ) : null}
-    </div>
+    </LeftNavLayout>
   )
 }
 
@@ -817,9 +824,9 @@ function SyncLine({ sync, grant }: { sync: { state: SyncState; message?: string 
     'browser-only': "Your server doesn't offer private gardens yet, so your notes are kept in this browser.",
   }
   return (
-    <p className="side-note sync-line" role="status">
+    <p className="side-note sync-line text-xs text-gray-200 mt-2" role="status">
       {text[sync.state]}
-      {sync.state === 'needs-grant' ? <> <button type="button" className="btn-link" onClick={grant}>Continue to your server</button></> : null}
+      {sync.state === 'needs-grant' ? <> <button type="button" className="underline text-white" onClick={grant}>Continue to your server</button></> : null}
     </p>
   )
 }
