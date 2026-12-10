@@ -69,3 +69,17 @@ test("the site loads no script and nothing from another address", () => {
     assert.doesNotMatch(text, /<script|<iframe|<img|@import|url\(|src=/i, path)
   }
 })
+
+// From Leaflet's 28 block lexicons (2026-12-10): a members-only delimiter marks where members-only
+// content begins, and an html block is page HTML Leaflet draws only in a sandboxed frame.
+test('a public site stops at the members-only delimiter and leaves out page HTML', () => {
+  const b = (block: object) => ({ $type: 'pub.leaflet.pages.linearDocument#block', block })
+  const html = contentToHtml({ $type: 'pub.leaflet.content', pages: [{ $type: 'pub.leaflet.pages.linearDocument', blocks: [
+    b({ $type: 'pub.leaflet.blocks.text', plaintext: 'For everyone.' }),
+    b({ $type: 'pub.leaflet.blocks.html', html: '<script>alert(1)</script><p>Framed</p>' }),
+    b({ $type: 'pub.leaflet.blocks.iframe', url: 'https://example.test', html: '<b>old</b>' }),
+    b({ $type: 'pub.leaflet.blocks.membersOnlyDelimiter' }),
+    b({ $type: 'pub.leaflet.blocks.text', plaintext: 'For members only.' }),
+  ] }] } as never, () => null)
+  assert.equal(html, '<p>For everyone.</p>')
+})

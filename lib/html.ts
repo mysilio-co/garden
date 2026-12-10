@@ -65,9 +65,21 @@ function nodeToHtml(n: JSONContent, noteHref: NoteHref): string {
   }
 }
 
-/** A note's Leaflet content as HTML: its first page's blocks, in order. */
+const LEAFLET_BLOCK = 'pub.leaflet.blocks.'
+// Page HTML that Leaflet draws only inside a sandboxed frame. A static site with no scripts leaves it out.
+const LEFT_OUT = new Set(['html', 'iframe'].map((t) => LEAFLET_BLOCK + t))
+
+/** A note's Leaflet content as HTML: its first page's blocks, in order. Everything after a members-only
+ * delimiter is for members, so a public site stops there. */
 export function contentToHtml(content: Content, noteHref: NoteHref): string {
   const page = content.pages?.[0] as Obj | undefined
   const blocks = Array.isArray(page?.blocks) ? (page!.blocks as Obj[]) : []
-  return blocks.map((b) => nodeToHtml(blockToNode(b), noteHref)).join('\n')
+  const out: string[] = []
+  for (const b of blocks) {
+    const type = String((b.block as Obj | undefined)?.$type ?? '')
+    if (type === LEAFLET_BLOCK + 'membersOnlyDelimiter') break
+    if (LEFT_OUT.has(type)) continue
+    out.push(nodeToHtml(blockToNode(b), noteHref))
+  }
+  return out.filter(Boolean).join('\n')
 }
