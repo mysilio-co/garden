@@ -647,3 +647,35 @@ test("two clashes on one note make two numbered copies of this browser's version
   assert.deepEqual(titles, ['Elm', "Elm (this browser's version 2)", "Elm (this browser's version)"])
   await context.close()
 })
+
+// Notes kept in the browser from before the garden stay there until the person moves them: nothing is copied to
+// their server without their click.
+test('a note from before the garden stays in the browser until the person presses Move', async () => {
+  const { page, context } = await open()
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open('mysilio-garden', 1)
+    req.onsuccess = () => {
+      const did = 'did:plc:harnessharnessharnessxx', rkey = '3oldoldoldold', now = '2026-12-01T10:00:00.000Z'
+      const t = req.result.transaction('notes', 'readwrite')
+      t.objectStore('notes').put({ key: `${did}/${rkey}`, did, rkey, title: 'Old note', tags: [], createdAt: now, updatedAt: now,
+        content: { $type: 'pub.leaflet.content', pages: [{ $type: 'pub.leaflet.pages.linearDocument', blocks: [
+          { $type: 'pub.leaflet.pages.linearDocument#block', block: { $type: 'pub.leaflet.blocks.text', plaintext: 'Written before the garden.' } }] }] } })
+      t.oncomplete = () => resolve(); t.onerror = () => reject(t.error)
+    }
+    req.onerror = () => reject(req.error)
+  }))
+  await page.reload()
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await page.getByText('1 note is kept only in this browser').waitFor({ timeout: 5000 })
+  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Old note/ }).waitFor()
+  await page.waitForTimeout(1000)
+  const inGarden = () => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Old note'), MAIN)
+  assert.equal(await inGarden(), false, 'the old note was copied to the garden before the click')
+  await page.getByRole('button', { name: 'Move it to your garden' }).click()
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Old note'), MAIN, { timeout: 5000 })
+  await page.reload()
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await page.waitForTimeout(800)
+  assert.equal(await page.getByText('kept only in this browser').count(), 0, 'the line came back after the move')
+  await context.close()
+})
