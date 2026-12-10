@@ -157,7 +157,7 @@ function Toolbar({ editor }: { editor: Editor }) {
     const idx = n++
     return (
       <button type="button" data-tool aria-label={label} title={label} aria-pressed={isActive}
-        className={`tool slate-ToolbarButton flex justify-center items-center select-none cursor-pointer align-middle h-8 w-8 rounded ${isActive ? 'slate-ToolbarButton-active bg-gray-100' : 'text-gray-700 hover:text-ocean'}`}
+        className={`tool slate-ToolbarButton flex justify-center items-center select-none cursor-pointer align-middle h-8 w-8 rounded ${isActive ? 'slate-ToolbarButton-active' : 'text-gray-700 hover:text-ocean'}`}
         tabIndex={idx === focusIdx ? 0 : -1} onFocus={() => setFocusIdx(idx)}
         onMouseDown={(e) => e.preventDefault()} onClick={run}>{icon}</button>
     )
