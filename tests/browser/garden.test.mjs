@@ -586,7 +586,44 @@ test("an edit made elsewhere isn't overwritten: both versions are kept, and Gard
   await context.close()
 })
 
-test('offline edits are kept and saved to the garden when the browser is back online', { skip: 'needs the harness to take the network away' }, () => {})
+const oakText = (page) => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].find((r) => r.value?.title === 'Oak')?.value?.textContent ?? '', MAIN)
+async function oakInGarden(page) {
+  const { page: p, context } = await open()
+  await newNote(p, 'Oak')
+  await p.keyboard.press('Enter')
+  await p.keyboard.type('First words.')
+  await p.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Oak'), MAIN, { timeout: 5000 })
+  return { page: p, context }
+}
+
+test('an edit made offline says Offline, then reaches the garden when the browser is back online, with no click', async () => {
+  const { page, context } = await oakInGarden()
+  await page.evaluate(() => window.harnessOffline(true))
+  await body(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Written offline.')
+  await page.waitForTimeout(1800)
+  assert.match(await page.locator('.sync-line').innerText(), /Offline/)
+  assert.doesNotMatch(await oakText(page), /Written offline/, 'the garden got the edit while offline')
+  await page.evaluate(() => window.harnessOffline(false))
+  await page.waitForFunction((s) => /Written offline/.test([...(window.harnessSpaces.get(s)?.values() ?? [])].find((r) => r.value?.title === 'Oak')?.value?.textContent ?? ''), MAIN, { timeout: 5000 })
+  await page.getByText('Saved to your garden.').waitFor({ timeout: 5000 })
+  await context.close()
+})
+
+test('an edit made offline is still there after a reload', async () => {
+  const { page, context } = await oakInGarden()
+  await page.evaluate(() => window.harnessOffline(true))
+  await body(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Written offline.')
+  await page.waitForTimeout(1800)
+  await page.reload()
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Oak/ }).click()
+  assert.match(await body(page).innerText(), /First words\. Written offline\./)
+  await context.close()
+})
 
 // Change a note on the made-up server as another browser would.
 async function editElsewhere(page, title, words) {
