@@ -7,11 +7,12 @@ import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import Search from './legacy/Search'
 import Modal from './legacy/Modal'
 import Cards from './legacy/Cards'
+import { ConnectionsPanel, WithConnections } from './legacy/Connections'
 import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
-import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
+import { backlinkIndex, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { ChangedElsewhere, ensureGarden, listGarden, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
@@ -83,6 +84,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const [notes, setNotes] = useState<Note[] | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
   const [query, setQuery] = useState('')
+  const [panelOpen, setPanelOpen] = useState(false) // the note's connections panel, closed on each note as legacy's
   const notesRef = useRef<Note[]>([])
   notesRef.current = notes ?? []
   const saveTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
@@ -263,6 +265,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const back = useMemo(() => backlinkIndex(notes ?? []), [notes])
   const byUri = useMemo(() => new Map((notes ?? []).map((n) => [uriOf(n), n])), [notes])
   const current = view.kind === 'note' ? (notes ?? []).find((n) => n.rkey === view.rkey) : undefined
+  // Each note opens with its connections panel closed, as legacy's note page did.
+  useEffect(() => { setPanelOpen(false) }, [current?.key])
 
   function create(title = ''): Note {
     // A note made while the garden is on belongs in it from the start.
@@ -512,7 +516,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
-      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home'}
+      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || (view.kind === 'note' && panelOpen)}
       actions={<>
         <Search search={query} setSearch={setQuery} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled' })) : []}
           onSelect={(r) => { const n = listed.find((x) => x.key === r.key); if (n) { setQuery(''); go({ kind: 'note', rkey: n.rkey }) } }} />
@@ -549,12 +553,20 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           ) : null}
           {notes && view.kind === 'note' && !current ? <p>That note isn&apos;t in this browser.</p> : null}
           {current ? (
+            <WithConnections panelOpen={panelOpen} setPanelOpen={setPanelOpen} panel={
+              <ConnectionsPanel className="w-full md:w-auto shrink-0" title={current.title || 'Untitled'}
+                linksFrom={outgoing(current).map((u) => byUri.get(u)).filter((n): n is Note => !!n && n.key !== current.key)}
+                linksTo={back.get(uriOf(current)) ?? []} tags={current.tags}
+                open={(n) => go({ kind: 'note', rkey: n.rkey })}
+                openTag={(tag) => { setQuery(`#${tag}`); setTimeout(() => document.getElementById('search')?.focus(), 0) }}
+                onClose={() => setPanelOpen(false)} />
+            }>
             <article className="note" key={`${current.key}:${outside[current.key] ?? 0}`}>
               {current.compostedAt ? (
                 <p className="note-banner">This note is in the compost. <button type="button" className={inlineLink} onClick={() => restore(current)}>Restore it</button></p>
               ) : null}
               <label className="visually-hidden" htmlFor="title">Title</label>
-              <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
+              <input id="title" className="note-title pr-12" placeholder="Untitled" defaultValue={current.title}
                 onFocus={() => { titleAtFocus.current = current.title }}
                 onChange={(e) => typeTitle(current.key, e.target.value)}
                 onBlur={(e) => {
@@ -584,12 +596,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 onChange={(c) => onContent(current.key, c)}
                 onOpenLink={openUri}
               />
-              <Links
-                uri={uriOf(current)}
-                incoming={back.get(uriOf(current)) ?? []}
-                outgoingNotes={outgoing(current).map((u) => byUri.get(u)).filter((n): n is Note => !!n && n.key !== current.key)}
-                open={(n) => go({ kind: 'note', rkey: n.rkey })}
-              />
               {!current.compostedAt ? (
                 <div className="note-actions flex flex-row flex-wrap items-center gap-1 mt-6">
                   <button type="button" className={btn('primary')} onClick={() => startPublish(current)}>
@@ -600,6 +606,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 </div>
               ) : null}
             </article>
+            </WithConnections>
           ) : null}
       {pub ? (
         <PublishDialog
@@ -697,33 +704,6 @@ function Tags({ note, onChange }: { note: Note; onChange: (tags: string[]) => vo
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function Links({ uri, incoming, outgoingNotes, open }: { uri: string; incoming: Note[]; outgoingNotes: Note[]; open: (n: Note) => void }) {
-  return (
-    <section className="note-links" aria-label="Links">
-      <div>
-        <h2>Linked from</h2>
-        {incoming.length ? (
-          <ul>{incoming.map((n) => {
-            const ctx = linkContext(n, uri)
-            return (
-              <li key={n.key}>
-                <button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button>
-                {ctx ? <span className="link-context">{ctx}</span> : null}
-              </li>
-            )
-          })}</ul>
-        ) : <p className="muted">No note links here yet.</p>}
-      </div>
-      <div>
-        <h2>Links to</h2>
-        {outgoingNotes.length ? (
-          <ul>{outgoingNotes.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
-        ) : <p className="muted">This note links to no other note. Type [[ in the text to add one.</p>}
-      </div>
-    </section>
-  )
 }
 
 function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void; create: () => void }) {
