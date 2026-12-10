@@ -50,6 +50,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const saveTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
   const [pub, setPub] = useState<Pub | null>(null)
+  const [storeError, setStoreError] = useState<string | null>(null)
 
   useEffect(() => {
     listNotes(did).then((ns) => {
@@ -59,7 +60,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       try { pending = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING) } catch {}
       const n = pending ? ns.find((x) => x.rkey === pending) : undefined
       if (n) { setView({ kind: 'note', rkey: n.rkey }); window.location.hash = `#/note/${n.rkey}`; startPublish(n) }
-    })
+    }).catch((e: unknown) => setStoreError(e instanceof Error ? e.message : String(e)))
     const onHash = () => setView(readHash())
     onHash()
     window.addEventListener('hashchange', onHash)
@@ -277,10 +278,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             Compost ({compost.length})
           </button>
           <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
-          <p className="side-note">Notes are kept in this browser only, for now. Nothing is written to your account. Export keeps a copy you can open in Obsidian.</p>
+          <p className="side-note">Notes are kept in this browser only, for now. Only Publish writes to your account, one note at a time. Export keeps a copy you can open in Obsidian.</p>
         </nav>
         <main className="garden-main">
-          {notes === null ? <p>Opening your garden…</p> : null}
+          {notes === null && !storeError ? <p>Opening your garden…</p> : null}
+          {storeError ? (
+            <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>
+          ) : null}
           {notes && view.kind === 'home' ? (
             <Home notes={live} open={(n) => go({ kind: 'note', rkey: n.rkey })} create={() => go({ kind: 'note', rkey: create().rkey })} />
           ) : null}
@@ -464,6 +468,17 @@ function Links({ uri, incoming, outgoingNotes, open }: { uri: string; incoming: 
 }
 
 function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void; create: () => void }) {
+  if (!notes.length) {
+    return (
+      <section className="home">
+        <h1 id="view-heading" tabIndex={-1}>Your garden</h1>
+        <p>Nothing planted yet. A note can be a thought, a quote, a question; it can stay rough.</p>
+        <p>Type <code>[[</code> in a note to link another, by title. A title that doesn&apos;t exist yet becomes a note waiting to be written, and every note lists the notes that link to it.</p>
+        <p>When a note is ready, Publish puts it on your own account, where apps like leaflet.pub can show it.</p>
+        <p><button type="button" className="btn-publish" onClick={create}>Plant the first note</button></p>
+      </section>
+    )
+  }
   const toWrite = notes.filter((n) => isEmpty(n) && n.title.trim()).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const touched = notes.filter((n) => !isEmpty(n) && n.updatedAt.slice(0, 10) === today())
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))

@@ -70,6 +70,8 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .home h1 { font-size: 32px; line-height: 40px; font-weight: 700; margin-bottom: var(--space-4); }
 .home h2 { font-size: 18px; font-weight: 700; margin: var(--space-6) 0 var(--space-2); }
 .home ul { margin: 0; padding-left: 20px; }
+.home p { margin-bottom: var(--space-4); max-width: 36rem; }
+.home code { font-family: var(--font-mono); background: var(--gray-100); padding: 1px 4px; border-radius: 4px; font-size: 0.9em; }
 .home-end { margin-top: var(--space-12); color: var(--gray-600); }
 .compost-list li { display: flex; gap: var(--space-4); align-items: baseline; }
 .compost-list li span { flex: 1; }
