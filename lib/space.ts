@@ -1,0 +1,129 @@
+// The person's garden on their own PDS: a private space of type garden.mysilio.space.garden. The default
+// garden has the key `main` and is made at first sign-in; the compost is the space keyed `compost`. Each
+// note is a site.standard.document in the space with Leaflet content, under the note's own record key.
+// The browser keeps a copy (lib/store.ts) so the garden opens offline; this module only talks to the PDS.
+import { contentText, type Content } from './leaflet'
+import type { OAuthSession } from './oauth'
+import { SPACE_TYPE } from './scopes'
+import type { Note } from './store'
+
+export type GardenKey = 'main' | 'compost'
+export const DOCUMENT = 'site.standard.document'
+
+/** A space's address, as the PDS writes it: at:space/<owner>/<type>/<key>. */
+export const spaceRef = (did: string, key: string) => `at:space/${did}/${SPACE_TYPE}/${key}`
+
+export class SpaceError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message) }
+}
+
+async function call<T>(session: OAuthSession, method: string, params?: Record<string, string>, body?: unknown): Promise<T> {
+  const path = `/xrpc/${method}${params ? `?${new URLSearchParams(params)}` : ''}`
+  const res = await session.fetchHandler(path, body === undefined ? { method: 'GET' } : {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  })
+  const text = await res.text()
+  let json: Record<string, unknown> = {}
+  try { json = text ? JSON.parse(text) : {} } catch {}
+  if (!res.ok) throw new SpaceError(res.status, String(json.error ?? ''), String(json.message ?? json.error ?? text))
+  return json as T
+}
+
+// Spaces known to exist, so each is checked once per page load, not at every save.
+const known = new Set<string>()
+
+/** Makes the space if it isn't there yet, private to its owner (the personal policy). */
+export async function ensureGarden(session: OAuthSession, key: GardenKey): Promise<string> {
+  const space = spaceRef(session.did, key)
+  if (known.has(space)) return space
+  try {
+    await call(session, 'com.atproto.space.getSpace', { space })
+    known.add(space)
+    return space
+  } catch (e) {
+    if (!(e instanceof SpaceError) || e.status >= 500 || e.code === 'ScopeMissingError' || e.status === 401) throw e
+  }
+  try {
+    await call(session, 'com.atproto.space.createSpace', undefined, {
+      spaceType: SPACE_TYPE, skey: key, policy: { $type: 'com.atproto.personalspace.policy' },
+    })
+  } catch (e) {
+    if (!(e instanceof SpaceError && e.code === 'SpaceAlreadyExists')) throw e
+  }
+  known.add(space)
+  return space
+}
+
+/** A note as a record in its garden. A draft's `site` is the garden itself; `publishedAt`, which the
+ * lexicon requires, is when it was written. */
+export function noteRecord(note: Note, space: string): Record<string, unknown> {
+  const record: Record<string, unknown> = {
+    $type: DOCUMENT,
+    site: space,
+    title: note.title,
+    publishedAt: note.createdAt,
+    updatedAt: note.updatedAt,
+    content: note.content,
+    textContent: contentText(note.content),
+  }
+  if (note.tags.length) record.tags = note.tags
+  return record
+}
+
+export function recordNote(did: string, rkey: string, value: Record<string, unknown>, key: GardenKey): Note | null {
+  const content = value.content as Content | undefined
+  if (!content || content.$type !== 'pub.leaflet.content') return null
+  const createdAt = String(value.publishedAt ?? value.updatedAt ?? new Date(0).toISOString())
+  const updatedAt = String(value.updatedAt ?? createdAt)
+  const note: Note = {
+    key: `${did}/${rkey}`, did, rkey,
+    title: typeof value.title === 'string' ? value.title : '',
+    content,
+    tags: Array.isArray(value.tags) ? value.tags.filter((t): t is string => typeof t === 'string') : [],
+    createdAt, updatedAt,
+    garden: key, syncedAt: updatedAt,
+  }
+  if (key === 'compost') note.compostedAt = updatedAt
+  return note
+}
+
+/** Every note in one of the person's gardens. */
+export async function listGarden(session: OAuthSession, key: GardenKey): Promise<Note[]> {
+  const space = spaceRef(session.did, key)
+  const notes: Note[] = []
+  let cursor: string | undefined
+  do {
+    const page = await call<{ cursor?: string; records: { rkey?: string; uri?: string; collection?: string; value: Record<string, unknown> }[] }>(
+      session, 'com.atproto.space.listRecords',
+      { space, repo: session.did, collection: DOCUMENT, limit: '100', ...(cursor ? { cursor } : {}) })
+    for (const r of page.records) {
+      const rkey = r.rkey ?? r.uri?.split('/').pop()
+      if (!rkey) continue
+      const n = recordNote(session.did, rkey, r.value, key)
+      if (n) notes.push(n)
+    }
+    cursor = page.cursor
+  } while (cursor)
+  return notes
+}
+
+/** Writes a note into the garden it belongs to (the compost if composted), and removes it from the
+ * other one if it was there. */
+export async function saveToGarden(session: OAuthSession, note: Note): Promise<GardenKey> {
+  const key: GardenKey = note.compostedAt ? 'compost' : 'main'
+  const space = await ensureGarden(session, key)
+  await call(session, 'com.atproto.space.putRecord', undefined, {
+    space, repo: session.did, collection: DOCUMENT, rkey: note.rkey, validate: false, record: noteRecord(note, space),
+  })
+  if (note.garden && note.garden !== key) await removeFromGarden(session, note.rkey, note.garden)
+  return key
+}
+
+export async function removeFromGarden(session: OAuthSession, rkey: string, key: GardenKey): Promise<void> {
+  try {
+    await call(session, 'com.atproto.space.deleteRecord', undefined, { space: spaceRef(session.did, key), repo: session.did, collection: DOCUMENT, rkey })
+  } catch (e) {
+    // A record that isn't there is already removed.
+    if (!(e instanceof SpaceError && (e.status === 400 || e.status === 404))) throw e
+  }
+}

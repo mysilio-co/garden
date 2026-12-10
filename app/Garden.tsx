@@ -6,6 +6,8 @@ import { AutomationsView, PublicationView, PublicationsView } from './Publicatio
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
+import { listGarden, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
+import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
 import { zip } from '@/lib/zip'
@@ -59,8 +61,12 @@ type Pub =
   | { step: 'unpublished'; note: Note }
   | { step: 'error'; note: Note; message: string }
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope }: {
+// Where the garden's copy on the PDS stands, for the line under the sidebar.
+type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error'
+
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
+  requestGardenScope: () => void
 }) {
   const did = session.did
   const [notes, setNotes] = useState<Note[] | null>(null)
@@ -84,9 +90,67 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (back) window.location.hash = back
   }, [session, loadPubs])
 
+  const [sync, setSync] = useState<{ state: SyncState; message?: string }>({ state: 'reading' })
+  const pushTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const failed = (e: unknown) => {
+    if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) setSync({ state: 'needs-grant' })
+    else if (e instanceof TypeError) setSync({ state: 'offline' })
+    else setSync({ state: 'error', message: e instanceof Error ? e.message : String(e) })
+  }
+
+  // Writes one note to the garden on the PDS and records that it did.
+  const pushNote = useCallback(async (n: Note) => {
+    setSync({ state: 'saving' })
+    const key = await saveToGarden(session, n)
+    const latest = notesRef.current.find((x) => x.key === n.key)
+    if (latest) {
+      const next = { ...latest, garden: key, syncedAt: latest.updatedAt === n.updatedAt ? n.updatedAt : latest.syncedAt }
+      setNotes((prev) => (prev ?? []).map((x) => (x.key === n.key ? next : x)))
+      putNote(next)
+    }
+    setSync({ state: 'saved' })
+  }, [session])
+
+  // A moment after a change, so typing makes one write, not one per key.
+  const pushSoon = useCallback((n: Note) => {
+    clearTimeout(pushTimer.current[n.key])
+    pushTimer.current[n.key] = setTimeout(() => {
+      const latest = notesRef.current.find((x) => x.key === n.key)
+      if (latest) pushNote(latest).catch(failed)
+    }, 1200)
+  }, [pushNote])
+
+  // Reads the garden and the public repo, merges them with this browser's copy, and writes back what changed here.
+  const syncAll = useCallback(async () => {
+    setSync({ state: 'reading' })
+    try {
+      const [main, compost] = await Promise.all([
+        listGarden(session, 'main').catch((e) => { if (e instanceof SpaceError && e.status === 400 && e.code !== 'ScopeMissingError') return []; throw e }),
+        listGarden(session, 'compost').catch((e) => { if (e instanceof SpaceError && e.status === 400 && e.code !== 'ScopeMissingError') return []; throw e }),
+      ])
+      const published = await readPublished(session).catch(() => null)
+      const local = await listNotes(did)
+      const m = mergeNotes(local, [...main, ...compost], published)
+      for (const d of m.dropped) deleteNote(d.key)
+      putNotes(m.notes)
+      setNotes(m.notes)
+      for (const n of m.push) await pushNote(n)
+      setSync({ state: 'saved' })
+    } catch (e) {
+      failed(e)
+    }
+  }, [session, did, pushNote])
+
+  useEffect(() => {
+    const back = () => { syncAll() }
+    window.addEventListener('online', back)
+    return () => window.removeEventListener('online', back)
+  }, [syncAll])
+
   useEffect(() => {
     listNotes(did).then((ns) => {
       setNotes(ns)
+      syncAll()
       // Back from the server after granting write access: reopen the dialog; nothing is written until Publish.
       let pending: string | null = null
       try { pending = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING) } catch {}
@@ -106,6 +170,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (leaving && !leaving.title.trim() && isEmpty(leaving) && !leaving.publishedAt && !(v.kind === 'note' && v.rkey === leaving.rkey)) {
       setNotes((prev) => (prev ?? []).filter((x) => x.key !== leaving.key))
       deleteNote(leaving.key)
+      if (leaving.garden) removeFromGarden(session, leaving.rkey, leaving.garden).catch(failed)
     }
     focusAfter.current = true
     window.location.hash = hashOf(v)
@@ -147,6 +212,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     clearTimeout(saveTimer.current[n.key])
     if (now) putNote(next)
     else saveTimer.current[n.key] = setTimeout(() => putNote(next), 300)
+    pushSoon(next)
     return next
   }
 
@@ -173,7 +239,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const c = renameLinkText(other.content, uri, old, title)
       if (c) changed.push({ ...other, content: c, updatedAt: new Date().toISOString() })
     }
-    if (changed.length) { replace(changed); putNotes(changed) }
+    if (changed.length) { replace(changed); putNotes(changed); changed.forEach(pushSoon) }
   }
 
   function linkItems(q: string): LinkItem[] {
@@ -280,6 +346,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   function destroy(n: Note) {
     setNotes((prev) => (prev ?? []).filter((x) => x.key !== n.key))
     deleteNote(n.key)
+    clearTimeout(pushTimer.current[n.key])
+    removeFromGarden(session, n.rkey, n.garden ?? 'compost').catch(failed)
     setTimeout(() => document.getElementById('view-heading')?.focus(), 0)
   }
 
@@ -336,7 +404,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 Compost ({compost.length})
               </button>
               <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
-              <p className="side-note">Notes are kept in this browser only, for now. Only Publish writes to your account, one note at a time. Export keeps a copy you can open in Obsidian.</p>
+              <p className="side-note">Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.</p>
+              <SyncLine sync={sync} grant={requestGardenScope} />
             </nav>
           ) : null}
           {section === 'publications' ? (
@@ -640,5 +709,41 @@ function Compost({ notes, restore, destroy }: { notes: Note[]; restore: (n: Note
         </ul>
       ) : <p className="muted">The compost is empty.</p>}
     </section>
+  )
+}
+
+// What the public repo says about each published note: when, in which publication, at which address.
+async function readPublished(session: OAuthSession): Promise<Map<string, PublishedState>> {
+  const out = new Map<string, PublishedState>()
+  let cursor: string | undefined
+  do {
+    const q = new URLSearchParams({ repo: session.did, collection: 'site.standard.document', limit: '100', ...(cursor ? { cursor } : {}) })
+    const res = await session.fetchHandler(`/xrpc/com.atproto.repo.listRecords?${q}`, { method: 'GET' })
+    if (!res.ok) throw new Error(`listRecords: ${res.status}`)
+    const page = (await res.json()) as { cursor?: string; records: { uri: string; value: Record<string, unknown> }[] }
+    for (const r of page.records) {
+      const v = r.value
+      if (typeof v.publishedAt === 'string' && typeof v.site === 'string')
+        out.set(r.uri.split('/').pop()!, { publishedAt: v.publishedAt, site: v.site, ...(typeof v.path === 'string' ? { path: v.path } : {}) })
+    }
+    cursor = page.cursor
+  } while (cursor)
+  return out
+}
+
+function SyncLine({ sync, grant }: { sync: { state: SyncState; message?: string }; grant: () => void }) {
+  const text: Record<SyncState, string> = {
+    reading: 'Opening your garden…',
+    saving: 'Saving to your garden…',
+    saved: 'Saved to your garden.',
+    offline: 'Offline. Changes are kept in this browser and saved to your garden when you are back online.',
+    'needs-grant': 'Your server needs to let Garden keep your notes in your private garden.',
+    error: `Couldn't reach your garden${sync.message ? `: ${sync.message}` : ''}. Changes are kept in this browser.`,
+  }
+  return (
+    <p className="side-note sync-line" role="status">
+      {text[sync.state]}
+      {sync.state === 'needs-grant' ? <> <button type="button" className="btn-link" onClick={grant}>Continue to your server</button></> : null}
+    </p>
   )
 }

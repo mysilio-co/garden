@@ -77,12 +77,12 @@ export default function Home() {
     }
   }
 
-  async function requestPublishScope(session: OAuthSession, handle: string | null) {
+  // The same sign-in, asking for a wider scope: Publish's, or the garden's for a session from an earlier build.
+  async function requestScope(session: OAuthSession, handle: string | null, scope: string) {
     const c = client.current
     if (!c) return
     const who = handle ?? session.did
-    // The same sign-in, asking this time for write access to site.standard.document as well.
-    await c.signIn(who, { state: who, scope: PUBLISH_SCOPE })
+    await c.signIn(who, { state: who, scope })
   }
 
   if (state.kind === 'signed-in') {
@@ -91,7 +91,13 @@ export default function Home() {
         session={state.session}
         handle={state.handle}
         onSignOut={() => signOut(state.session)}
-        requestPublishScope={() => requestPublishScope(state.session, state.handle)}
+        requestPublishScope={() => requestScope(state.session, state.handle, PUBLISH_SCOPE)}
+        requestGardenScope={async () => {
+          // Keep Publish's grant if the session has it: ask for the wider of the two.
+          const info = await state.session.getTokenInfo(false).catch(() => null)
+          const hasPublish = String(info?.scope ?? '').includes('repo:site.standard.document')
+          await requestScope(state.session, state.handle, hasPublish ? PUBLISH_SCOPE : SIGN_IN_SCOPE)
+        }}
       />
     )
   }

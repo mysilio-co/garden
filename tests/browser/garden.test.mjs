@@ -149,7 +149,7 @@ test('Publish opens on Cancel, and by default links to unpublished notes go out 
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Cancel')
   await namePublication(page, 'Field notes', 'https://alice.test')
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
-  const isNote = (c) => c.path.includes('putRecord') && c.body.collection === 'site.standard.document'
+  const isNote = (c) => c.path.includes('com.atproto.repo.putRecord') && c.body.collection === 'site.standard.document'
   await page.waitForFunction(`window.harnessCalls.some(${isNote})`)
   const put = await page.evaluate(`window.harnessCalls.find(${isNote}).body`)
   const json = JSON.stringify(put.record)
@@ -162,7 +162,8 @@ async function namePublication(page, name, url) {
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Web address').fill(url)
 }
-const writes = (page) => page.evaluate(() => window.harnessCalls.filter((c) => !c.path.includes('listRecords')))
+// Writes to the person's public repo. Saves to their private garden (com.atproto.space.*) are not counted here.
+const writes = (page) => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('com.atproto.repo.') && !c.path.includes('listRecords')))
 
 // The publishing rule (2026-12-10): the first Publish makes a publication, by the person's own action, and no note
 // is published as a bare document. The earlier build offered a web address as a note's site instead.
@@ -220,7 +221,13 @@ test('a note an earlier build published as a bare document goes into a publicati
   await page.keyboard.type('Fronds.')
   await page.waitForTimeout(400)
   const rkey = page.url().split('/').pop()
-  // Mark it as the earlier build left it: published, with a web address as its site.
+  // Mark it as the earlier build left it: published, with a web address as its site, in the browser and in the
+  // public repo, where a second browser reads published state from.
+  await page.evaluate((rkey) => {
+    const uri = `at://did:plc:harnessharnessharnessxx/site.standard.document/${rkey}`
+    window.harnessRepo.set(uri, { uri, value: { $type: 'site.standard.document', site: 'https://alice.test', path: `/${rkey}`, title: 'Fern', publishedAt: new Date().toISOString() } })
+    window.harnessKeep()
+  }, rkey)
   await page.evaluate((rkey) => new Promise((done, fail) => {
     const req = indexedDB.open('mysilio-garden')
     req.onerror = fail
@@ -456,7 +463,7 @@ test("a post's address comes from its title at first publish and stays the same 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await page.getByText('Published in').waitFor()
   await page.getByRole('button', { name: 'Done' }).click()
-  const docPuts = () => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('putRecord') && c.body.collection === 'site.standard.document').map((c) => c.body.record.path))
+  const docPuts = () => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('com.atproto.repo.putRecord') && c.body.collection === 'site.standard.document').map((c) => c.body.record.path))
   assert.deepEqual(await docPuts(), ['/moss-on-the-oak'])
   await page.locator('#title').fill('Moss')
   await page.keyboard.press('Enter')

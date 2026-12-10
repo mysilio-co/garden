@@ -16,6 +16,8 @@ export interface Note {
   publishedSite?: string
   publishedUpdatedAt?: string // updatedAt of the version last published
   publishedPath?: string // the post's address in its publication, set at first publish and kept after renames
+  garden?: 'main' | 'compost' // the garden space this note was last written to
+  syncedAt?: string // updatedAt of the version last written to the garden
 }
 
 const DB = 'mysilio-garden'
