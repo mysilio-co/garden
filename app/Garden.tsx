@@ -9,7 +9,7 @@ import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
 import { zip } from '@/lib/zip'
-import { canPublish, checkPublication, createPublication, listPublications, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
+import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
@@ -236,8 +236,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const latest = notesRef.current.find((x) => x.key === n.key) ?? n
       // Links to notes that aren't published become plain text, unless the person chose to keep them.
       const unlink = new Set(keepLinks ? [] : outgoing(latest).filter((u) => { const t = byUri.get(u); return !t || !t.publishedAt }))
-      const r = await publish(session, latest, site, unlink)
-      const next = { ...latest, publishedAt: latest.publishedAt ?? r.at, publishedSite: site, publishedUpdatedAt: latest.updatedAt }
+      // A post's address comes from its title at first publish, and stays through renames.
+      const taken = new Set(notesRef.current.filter((x) => x.key !== latest.key && x.publishedSite === site && x.publishedPath).map((x) => x.publishedPath!))
+      const addressed = { ...latest, publishedPath: postPath(latest, taken) }
+      const r = await publish(session, addressed, site, unlink)
+      const next = { ...addressed, publishedAt: latest.publishedAt ?? r.at, publishedSite: site, publishedUpdatedAt: latest.updatedAt }
       replace([next]); putNote(next)
       setPub({ step: 'done', note: next, uri: r.uri, publication: name })
       if (publication) loadPubs()

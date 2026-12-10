@@ -122,11 +122,25 @@ export function withoutLinksTo(content: Content, uris: Set<string>): Content {
   return walk(content as unknown as Json) as unknown as Content
 }
 
+/** A post's address from its title: lowercase, each run of other characters one hyphen. */
+export const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+/** A note's address in a publication: the one it has; for a note published before addresses came from
+ * titles, its record key; otherwise one made from its title now, with -2, -3 and so on if `taken` has it. */
+export function postPath(note: Note, taken: Set<string>): string {
+  if (note.publishedPath) return note.publishedPath
+  if (note.publishedAt) return `/${note.rkey}`
+  const base = `/${slugOf(note.title) || note.rkey}`
+  let path = base
+  for (let i = 2; taken.has(path); i++) path = `${base}-${i}`
+  return path
+}
+
 export function recordFor(note: Note, site: string, now: string, unlink: Set<string> = new Set()) {
   const record: Record<string, unknown> = {
     $type: COLLECTION,
     site,
-    path: `/${note.rkey}`,
+    path: note.publishedPath ?? `/${note.rkey}`,
     title: note.title || 'Untitled',
     publishedAt: note.publishedAt ?? now,
     updatedAt: now,

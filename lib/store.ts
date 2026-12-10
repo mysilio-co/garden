@@ -15,6 +15,7 @@ export interface Note {
   publishedAt?: string // first published to the person's PDS
   publishedSite?: string
   publishedUpdatedAt?: string // updatedAt of the version last published
+  publishedPath?: string // the post's address in its publication, set at first publish and kept after renames
 }
 
 const DB = 'mysilio-garden'
