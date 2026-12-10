@@ -394,3 +394,51 @@ test('Enter in a title moves into the text, and the words typed next are kept', 
   assert.equal((await body(page).innerText()).trim(), 'Body words here.')
   await context.close()
 })
+
+// Found in a play test of 48afdef at 320 x 700: the Publish dialog opened scrolled, because focus started on
+// Cancel at the bottom, so its heading was half hidden above the top edge.
+test('at 320 x 700 the Publish dialog opens at its top, heading in view, with Cancel focused', async () => {
+  const { page, context } = await open({ width: 320, height: 700 })
+  await newNote(page, 'Lichen')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('See [[Symbiosis')
+  await page.locator('.link-picker').waitFor()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  await page.getByRole('button', { name: 'Publish', exact: true }).waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Cancel')
+  assert.equal(await page.locator('.dialog').evaluate((d) => d.scrollTop), 0, 'the dialog is scrolled')
+  const dialog = await page.locator('.dialog').boundingBox()
+  const heading = await page.locator('#pub-title').boundingBox()
+  assert.ok(heading.y >= dialog.y, `heading top ${Math.round(heading.y)} is above the dialog's top ${Math.round(dialog.y)}`)
+  await context.close()
+})
+
+// Found in a play test of 48afdef: the dialog after Unpublish was headed "Publish" above "Removed from your account."
+test('after Unpublish the dialog is headed Unpublish', async () => {
+  const { page, context } = await open()
+  page.on('dialog', (d) => d.accept())
+  await newNote(page, 'Moss')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('On the oak.')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  await namePublication(page, 'Field notes', 'https://alice.test')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await page.getByText('Published in').waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Unpublish' }).click()
+  await page.getByText('Removed from your account').waitFor()
+  const heading = (await page.locator('#pub-title').innerText()).trim()
+  assert.match(heading, /^Unpublish/, `the heading reads "${heading}"`)
+  await context.close()
+})
+
+// Found in a play test of 48afdef at 320 px: the handle is cut to a few letters and nothing showed the rest.
+test('the handle in the header carries its full text as a title', async () => {
+  const { page, context } = await open({ width: 320, height: 700 })
+  assert.equal(await page.locator('.garden-who').getAttribute('title'), '@alice.test')
+  await context.close()
+})
