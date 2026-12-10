@@ -42,7 +42,8 @@ commit fixed it.
   server, built only with `GARDEN_HARNESS=1` into `out-harness/`) and runs `tests/browser/` in Chromium through
   `playwright-core`. Install the browser once with `npx playwright-core install chromium`, or point `CHROMIUM` at one.
   Vercel's build doesn't run these; run them before every push.
-- `.github/workflows/test.yml` runs both on every push and pull request.
+- `npm run test:site` builds a publication's site (`SITE_PUBLICATION`) and runs `tests/site/` against a stand-in PDS; its rig test runs only when `RIG_PLC`, `RIG_PUBLICATION` and `TEST_PASSWORD` are set.
+- `.github/workflows/test.yml` runs all three on every push and pull request.
 
 Pushing: push this branch only when the work is ready for review: complete for what was asked, built locally with
 the same commands Vercel runs (`npm ci --ignore-scripts`, then `npm run build`, which runs the tests first), the
