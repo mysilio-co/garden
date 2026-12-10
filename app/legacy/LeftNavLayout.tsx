@@ -155,13 +155,22 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
       </div>
 
       <div className="h-full flex flex-col min-w-0 flex-1 overflow-y-scroll">
-        {/* legacy DefaultHeader, with GardenHeader's actions on the right */}
+        {/* legacy DefaultHeader's title, laid out as legacy GardenHeader lays out its actions: one row from sm,
+            and below sm the title row (with the menu button) above the actions. The menu button shows up to lg,
+            where the sidebar appears (legacy hid it from sm, which left no way to the sidebar from sm to lg). */}
         <div className="garden-bar">
-          <div className="min-h-12 flex justify-between items-center bg-header-gradient px-6 py-1.5">
-            <div className="text-white text-2xl font-black truncate">{pageTitle}</div>
-            <div className="flex flex-row items-center gap-2">
+          <div className="min-h-12 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-header-gradient px-6 py-1.5">
+            <div className="flex justify-between items-center min-w-0">
+              <div className="text-white text-2xl font-black truncate">{pageTitle}</div>
+              <button type="button" className="sm:hidden flex-shrink-0 -mr-3 h-12 w-12 inline-flex items-center justify-center rounded-md text-gray-200 hover:text-white"
+                onClick={() => setSidebarOpen(true)}>
+                <span className="sr-only">Open sidebar</span>
+                <MenuIcon className="h-6 w-6" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex flex-row items-center gap-2 pb-1.5 sm:pb-0">
               {actions}
-              <button type="button" className="lg:hidden -mr-3 h-12 w-12 inline-flex items-center justify-center rounded-md text-gray-200 hover:text-white"
+              <button type="button" className="hidden sm:inline-flex lg:hidden flex-shrink-0 -mr-3 h-12 w-12 items-center justify-center rounded-md text-gray-200 hover:text-white"
                 onClick={() => setSidebarOpen(true)}>
                 <span className="sr-only">Open sidebar</span>
                 <MenuIcon className="h-6 w-6" aria-hidden="true" />

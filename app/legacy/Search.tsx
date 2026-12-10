@@ -1,0 +1,54 @@
+'use client'
+
+// The legacy app's header search (legacy/components/Search.jsx), with its markup and classes. Its results
+// are this garden's notes matching what's typed (titles, text and tags, as the note list filters them);
+// choosing one opens it. Headless UI 2's names stand in for 1's.
+import { Fragment } from 'react'
+import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Transition } from '@headlessui/react'
+
+const SearchIcon = ({ className = '' }: { className?: string }) => (
+  <svg className={`${className}`} fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path
+      fill="currentColor"
+      d="M11.5 21.75c-5.65 0-10.25-4.6-10.25-10.25S5.85 1.25 11.5 1.25s10.25 4.6 10.25 10.25-4.6 10.25-10.25 10.25zm0-19c-4.83 0-8.75 3.93-8.75 8.75s3.92 8.75 8.75 8.75 8.75-3.93 8.75-8.75-3.92-8.75-8.75-8.75zM22 22.75c-.19 0-.38-.07-.53-.22l-2-2a.754.754 0 0 1 0-1.06c.29-.29.77-.29 1.06 0l2 2c.29.29.29.77 0 1.06-.15.15-.34.22-.53.22z"
+    />
+  </svg>
+)
+
+export interface SearchResult { key: string; title: string }
+
+export default function Search({ search, setSearch, results, onSelect }: {
+  search: string; setSearch: (s: string) => void; results: SearchResult[]; onSelect: (r: SearchResult) => void
+}) {
+  return (
+    <div className="flex flex-row self-center">
+      <div className="relative overflow-y-visible">
+        <Combobox value={null as SearchResult | null} onChange={(r: SearchResult | null) => { if (r) onSelect(r) }}>
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <SearchIcon className="ipt-header-search-icon" />
+            </div>
+            <ComboboxInput type="search" name="search" id="search" aria-label="Search notes" placeholder="Search"
+              className="pl-12 ipt ipt-header-search" displayValue={() => search}
+              onChange={(event) => setSearch(event.target.value)} />
+          </div>
+          {search.trim() ? (
+            <Transition as={Fragment} enter="transition ease-out duration-100" enterFrom="transform opacity-0 scale-95" enterTo="transform opacity-100 scale-100"
+              leave="transition ease-in duration-75" leaveFrom="transform opacity-100 scale-100" leaveTo="transform opacity-0 scale-95">
+              <ComboboxOptions className="origin-top-left absolute right-0 mt-2 w-64 rounded-lg overflow-hidden shadow-menu text-xs bg-white focus:outline-none z-40">
+                {results.length ? <div className="uppercase text-gray-300 text-xs mt-2.5 px-4">Notes</div> : null}
+                {results.map((r) => (
+                  <ComboboxOption key={r.key} value={r} as={Fragment}>
+                    {({ focus }) => (
+                      <button type="button" className={`${focus ? 'bg-gray-100 text-gray-900' : 'text-gray-700'} menu-item`}>{r.title}</button>
+                    )}
+                  </ComboboxOption>
+                ))}
+              </ComboboxOptions>
+            </Transition>
+          ) : null}
+        </Combobox>
+      </div>
+    </div>
+  )
+}

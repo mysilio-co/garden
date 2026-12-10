@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
 import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
+import Search from './legacy/Search'
 import { AutomationsView, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
@@ -452,10 +453,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     <>
       {section === 'garden' ? (
         <nav className="side-garden" aria-label="Notes">
-          <label className="sr-only" htmlFor="search">Search notes</label>
-          <input id="search" className="side-search block w-full rounded-md border-gray-300 text-sm text-gray-900" type="search" placeholder="Search, or #tag" value={query}
-            onChange={(e) => setQuery(e.target.value)} />
-          <ul className="side-list mt-2 space-y-1">
+          <ul className="side-list space-y-1">
             <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'home' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'home' })}>Today</button></li>
             {listed.map((n) => (
               <li key={n.key}>
@@ -508,7 +506,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
       onHome={() => go({ kind: 'home' })}
-      actions={<NewButton onClick={() => go({ kind: 'note', rkey: create().rkey })} />}>
+      actions={<>
+        <Search search={query} setSearch={setQuery} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled' })) : []}
+          onSelect={(r) => { const n = listed.find((x) => x.key === r.key); if (n) { setQuery(''); go({ kind: 'note', rkey: n.rkey }) } }} />
+        <NewButton onClick={() => go({ kind: 'note', rkey: create().rkey })} />
+      </>}>
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
             <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>

@@ -10,9 +10,6 @@ button { cursor: pointer; background: none; }
 button:disabled { cursor: progress; opacity: 0.8; }
 :focus-visible { outline: 3px solid var(--my-yellow); outline-offset: 2px; }
 
-.ipt { border-radius: var(--rounded-lg); border-width: 0; box-shadow: 0 0 0 1px var(--gray-300); padding: var(--space-2\.5) var(--space-4); font-size: 14px; line-height: 20px; color: var(--gray-800); }
-.ipt::placeholder { color: var(--gray-400); }
-.ipt:focus { outline: 2px solid transparent; outline-offset: 2px; box-shadow: 0 0 0 1px var(--gray-300), var(--shadow-ipt-focus); }
 
 .login { display: grid; grid-template-columns: 664fr 696fr; min-height: 100%; }
 .login-panel { position: relative; overflow: hidden; background: var(--gradient-login); color: var(--white); padding: 152px var(--space-18) var(--space-12); }
