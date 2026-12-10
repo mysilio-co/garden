@@ -2,9 +2,15 @@ import type { NextConfig } from 'next'
 // @ts-expect-error: a plain ES module shared with the build scripts
 import { siteOrigin } from './scripts/site-origin.mjs'
 
+// GARDEN_HARNESS=1 builds the browser tests' page (app/harness/page.harness.tsx) into out-harness/.
+// Without it that page isn't built, so it never ships.
+const harness = process.env.GARDEN_HARNESS === '1'
+
 const config: NextConfig = {
   // Everything runs in the browser and talks to the PDS directly, so the app is static files.
   output: 'export',
+  pageExtensions: harness ? ['harness.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],
+  ...(harness ? { distDir: 'out-harness' } : {}),
   images: { unoptimized: true },
   env: {
     NEXT_PUBLIC_SITE_ORIGIN: siteOrigin(),

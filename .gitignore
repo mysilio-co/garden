@@ -13,6 +13,7 @@ yalc.lock
 # next.js
 /.next/
 /out/
+/out-harness/
 
 # production
 /build

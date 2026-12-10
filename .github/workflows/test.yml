@@ -1,0 +1,20 @@
+# Garden's tests on every push and pull request: the unit tests (which also run before every
+# Vercel build, as `prebuild`) and the browser tests (a real Chromium on a test-only build).
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:browser
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'

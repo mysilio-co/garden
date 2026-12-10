@@ -7,11 +7,12 @@
     "node": "24.x"
   },
   "scripts": {
-    "prebuild": "node scripts/licence-check.mjs && node scripts/client-metadata.mjs",
+    "prebuild": "npm test && node scripts/licence-check.mjs && node scripts/client-metadata.mjs",
     "build": "next build",
     "dev": "next dev --hostname 127.0.0.1",
     "check": "tsc --noEmit",
-    "test": "node --no-warnings scripts/roundtrip.mjs"
+    "test": "node --test --import ./tests/register.mjs 'tests/unit/*.test.ts' && node --no-warnings scripts/roundtrip.mjs",
+    "test:browser": "GARDEN_HARNESS=1 next build && node --test 'tests/browser/*.test.mjs'"
   },
   "dependencies": {
     "@atproto/oauth-client-browser": "0.5.18",
@@ -31,6 +32,7 @@
     "@types/node": "24.19.2",
     "@types/react": "19.3.1",
     "@types/react-dom": "19.3.0",
+    "playwright-core": "1.64.1",
     "typescript": "6.0.3"
   }
 }

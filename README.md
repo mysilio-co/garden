@@ -18,8 +18,6 @@ only signing in.
   it from other notes resolve once both are published. Signing in asks only for `atproto`; the first Publish asks the
   server once more for `repo:site.standard.document`, and nothing else. Unpublish deletes the record.
 - Export as markdown (`lib/markdown.ts`, `lib/zip.ts`): every note as a file in a zip, links as `[[Title]]`.
-- `npm test` runs `scripts/roundtrip.mjs`: Leaflet content through the editor and back, for every mapped block and
-  facet, with a control that must catch a change. Pass more `pub.leaflet.content` JSON files to check them too.
 - `app/tokens.css` holds the Mysilio Garden design system's tokens this app uses, with the 2023 app's values.
 
 Build settings: `HANDLE_RESOLVER` (default `https://bsky.social`, which sees the handle and the visitor's address; a
@@ -29,6 +27,22 @@ PDS you run can take its place). `PLC_DIRECTORY` and `ALLOW_HTTP=1` are for a lo
 npm ci --ignore-scripts
 npm run build      # static files in out/
 ```
+
+## Tests
+
+Every bug or issue found in Garden gets a test that would have caught it, written with the fix and committed with it.
+The test fails on the code before the fix and passes after. A comment above each test says what went wrong and which
+commit fixed it.
+
+- `npm test` runs the unit tests in `tests/unit/` (Node's own test runner; `tests/register.mjs` lets it load the
+  app's TypeScript) and `scripts/roundtrip.mjs`, which sends Leaflet content through the editor and back for every
+  mapped block and facet. Pass `pub.leaflet.content` JSON files to `scripts/roundtrip.mjs` to check them too.
+- `npm run build` runs `npm test` first, so a failing test stops every build, Vercel's included.
+- `npm run test:browser` builds a test-only page (`app/harness/page.harness.tsx`, Garden signed in to a made-up
+  server, built only with `GARDEN_HARNESS=1` into `out-harness/`) and runs `tests/browser/` in Chromium through
+  `playwright-core`. Install the browser once with `npx playwright-core install chromium`, or point `CHROMIUM` at one.
+  Vercel's build doesn't run these; run them before every push.
+- `.github/workflows/test.yml` runs both on every push and pull request.
 
 Deploying: Vercel's settings for this app are kept in `vercel.json` and `package.json`, never changed in Vercel's
 dashboard. `vercel.json` sets the framework preset to Other (`null`), the install and build commands, and `out/` as
