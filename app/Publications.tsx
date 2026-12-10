@@ -1,8 +1,8 @@
 'use client'
 
 // Publications and Automations, the garden's other two sections. A publication is a set of the person's
-// published notes, with the web address where its site will be. Its site, and the flow that publishes it,
-// come later: these pages say so and run nothing. A publication is written to the account only when the
+// published notes, with the web address where its site will be; the site lives in its own repo. Automations
+// runs nothing yet. A publication is written to the account only when the
 // person presses Create or Save.
 import { useState } from 'react'
 import { checkPublication, rkeyOf, type NewPublication, type Publication } from '@/lib/publish'
@@ -76,7 +76,7 @@ export function AutomationsView({ pubs }: { pubs: Publication[] | null }) {
   return (
     <section className="home">
       <h1 id="view-heading" tabIndex={-1}>Automations</h1>
-      <p>Each publication&apos;s site will have a flow here that builds and publishes it. None is set up yet, and nothing here runs.</p>
+      <p>Flows you set up will show here. None is set up yet, and nothing here runs.</p>
       {pubs && pubs.length ? (
         <ul className="flow-list">
           {pubs.map((p) => (
