@@ -66,7 +66,7 @@ export function PublicationView({ pub, notes, openNote, save, writer }: {
         <ul>{notes.map((n) => <li key={n.key}><button type="button" className="btn-link" onClick={() => openNote(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
       ) : <p className="muted">None from this garden yet. Publish a note and choose this publication.</p>}
       <h2>Its site</h2>
-      <p className="muted">Not set up yet. When it is, Garden builds a website at {pub.url} from the notes in {pub.name || 'this publication'}, and the flow that publishes it appears under Automations.</p>
+      <p className="muted">A site at {pub.url} can show the notes in {pub.name || 'this publication'}. Garden publishes them to your account; the site itself lives in its own repo.</p>
     </section>
   )
 }
@@ -82,7 +82,7 @@ export function AutomationsView({ pubs }: { pubs: Publication[] | null }) {
             <li key={p.uri}>
               <strong>Publish the site for {p.name || p.url}</strong>
               <span className="flow-state">Not running</span>
-              <p className="muted">Builds the site at {p.url} from the notes in {p.name || 'this publication'}. It is set up from the publication&apos;s page, once sites arrive.</p>
+              <p className="muted">Not set up. A site&apos;s own repo can publish it when its design changes.</p>
             </li>
           ))}
         </ul>
