@@ -815,3 +815,21 @@ test('Publications and Automations say the site lives in its own repo, and nothi
   assert.doesNotMatch(auto, builds)
   await context.close()
 })
+
+// Found in a play test of aa1a340: below 1024 px, choosing a note, Today or the compost in the sidebar drawer left
+// the drawer open over the page; only the three sections closed it.
+test('below 1024 px any choice in the drawer closes it: a note, Today, the compost', async () => {
+  const { page, context } = await open({ width: 390, height: 844 })
+  await newNote(page, 'Moss')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Green.')
+  await page.waitForTimeout(300)
+  for (const name of [/^Moss/, /^Today$/, /^Compost/]) {
+    await page.getByRole('button', { name: 'Open sidebar' }).click()
+    await page.waitForTimeout(400)
+    await page.getByRole('dialog').getByRole('button', { name }).first().click()
+    await page.waitForTimeout(500)
+    assert.equal(await page.getByRole('dialog').isVisible().catch(() => false), false, `the drawer stayed open after choosing ${name}`)
+  }
+  await context.close()
+})
