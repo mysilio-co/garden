@@ -701,3 +701,31 @@ test('a note from before the garden stays in the browser until the person presse
   assert.equal(await page.getByText('kept only in this browser').count(), 0, 'the line came back after the move')
   await context.close()
 })
+
+// Editing a note held from before the garden doesn't move it: only the person's click does.
+test('editing a note from before the garden keeps it in the browser until Move', async () => {
+  const { page, context } = await open()
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open('mysilio-garden', 1)
+    req.onsuccess = () => {
+      const did = 'did:plc:harnessharnessharnessxx', rkey = '3heldheldheld', now = '2026-12-01T10:00:00.000Z'
+      const t = req.result.transaction('notes', 'readwrite')
+      t.objectStore('notes').put({ key: `${did}/${rkey}`, did, rkey, title: 'Held note', tags: [], createdAt: now, updatedAt: now,
+        content: { $type: 'pub.leaflet.content', pages: [{ $type: 'pub.leaflet.pages.linearDocument', blocks: [
+          { $type: 'pub.leaflet.pages.linearDocument#block', block: { $type: 'pub.leaflet.blocks.text', plaintext: 'Written before the garden.' } }] }] } })
+      t.oncomplete = () => resolve(); t.onerror = () => reject(t.error)
+    }
+    req.onerror = () => reject(req.error)
+  }))
+  await page.reload()
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await page.getByText('1 note is kept only in this browser').waitFor({ timeout: 5000 })
+  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Held note/ }).click()
+  await body(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Edited while held.')
+  await page.waitForTimeout(1500)
+  const titles = await page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].map((r) => r.value?.title), MAIN)
+  assert.ok(!titles.includes('Held note'), 'editing a held note copied it to the garden')
+  await context.close()
+})
