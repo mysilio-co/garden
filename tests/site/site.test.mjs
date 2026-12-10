@@ -102,3 +102,15 @@ test('against the rig: a post published through the PDS shows on the running sit
     assert.equal((await fetch(live.url + '/')).headers.get('x-site-build'), b0)
   } finally { live.stop() }
 })
+
+// A publication with more posts than one listRecords page: every post is on the site, not only the first page.
+test('a publication whose posts span several listRecords pages lists every post', async () => {
+  const docs = ['Ash', 'Birch', 'Cedar', 'Dogwood', 'Elm'].map((t, i) => doc(`3p${i}aaaaaaaaaa`, t, `/${t.toLowerCase()}`, `2026-11-0${i + 1}T10:00:00.000Z`))
+  const paged = await fakePds({ publication, documents: docs, pageSize: 2 })
+  const s = await startSite({ publication: PUB, plcDirectory: paged.url, revalidate: REVALIDATE })
+  try {
+    const text = await (await fetch(s.url + '/')).text()
+    for (const t of ['Ash', 'Birch', 'Cedar', 'Dogwood', 'Elm']) assert.match(text, new RegExp(t), `${t} is missing from the index`)
+    assert.ok(paged.state.requests.filter((p) => p.endsWith('listRecords')).length >= 3, 'the pages were not followed')
+  } finally { s.stop(); paged.close() }
+})
