@@ -10,7 +10,7 @@ import { PUBLISH_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 const DID = 'did:plc:harnessharnessharnessxx'
 
 type Call = { path: string; body: unknown }
-declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
+declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
 
 // A record's version, from its content, as a real server's cid is: any change to the record changes it.
 function cidOf(value: unknown): string {
@@ -33,12 +33,21 @@ function fakeSession(): OAuthSession {
   window.harnessSpaces = spaces
   window.harnessRepo = repo
   window.harnessKeep = keep
+  // A test takes the network away with harnessOffline(true) and brings it back with harnessOffline(false),
+  // which fires the browser's online event, as a real reconnection does.
+  let offline = false
+  window.harnessOffline = (on: boolean) => {
+    offline = on
+    window.dispatchEvent(new Event(on ? 'offline' : 'online'))
+  }
   const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   return {
     did: DID,
     async getTokenInfo() { return { scope: PUBLISH_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       const body = init?.body ? JSON.parse(String(init.body)) : null
+      // harnessOffline(true): the network is gone, and every call fails as fetch does offline.
+      if (offline) throw new TypeError('Failed to fetch')
       window.harnessCalls.push({ path, body })
       queueMicrotask(keep)
       // The garden's spaces, kept by space address and record key.
