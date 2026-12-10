@@ -271,6 +271,88 @@ test('on a short screen the Publish dialog fits, and scrolls inside to its Publi
   }
 })
 
+// The left nav (2026-12-10): Garden, Publications and Automations. Publications holds each publication and
+// its notes; Automations shows the site flow each publication will set up, and runs nothing.
+const section = (page, name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
+
+test('the left nav has Garden, Publications and Automations, and each opens with focus on its heading', async () => {
+  const { page, context } = await open()
+  for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Garden', 'Your garden']]) {
+    await section(page, name).click()
+    await page.waitForTimeout(100)
+    assert.equal(await section(page, name).getAttribute('aria-current'), 'page')
+    assert.equal(await active(page), 'view-heading')
+    assert.equal(await page.locator('#view-heading').innerText(), heading)
+  }
+  await context.close()
+})
+
+test('Publications lists a publication made by Publish, with its note; Automations shows its flow, not running, and writes nothing', async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Moss')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Green.')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Publish…' }).click()
+  await namePublication(page, 'Mysilience', 'https://example.test/blog')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await page.getByText('Published in').waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
+  const before = (await writes(page)).length
+  await section(page, 'Publications').click()
+  await page.getByRole('button', { name: 'Mysilience' }).first().click()
+  await page.waitForTimeout(200)
+  assert.equal(await page.locator('#view-heading').innerText(), 'Mysilience')
+  assert.match(await page.locator('main').innerText(), /https:\/\/example\.test\/blog[\s\S]*Notes in it[\s\S]*Moss[\s\S]*Its site[\s\S]*Not set up yet/)
+  await section(page, 'Automations').click()
+  await page.waitForTimeout(200)
+  const flows = page.locator('.flow-list li')
+  assert.equal(await flows.count(), 1)
+  assert.match(await flows.first().innerText(), /Publish the site for Mysilience[\s\S]*Not running/)
+  assert.equal((await writes(page)).length, before, 'visiting Publications and Automations writes nothing')
+  await context.close()
+})
+
+test('a publication made or edited in Publications is written only on Create or Save, under the same key when edited', async () => {
+  const { page, context } = await open()
+  await section(page, 'Publications').click()
+  await page.getByRole('button', { name: 'New publication' }).click()
+  const create = page.getByRole('button', { name: 'Create' })
+  assert.ok(await create.isDisabled())
+  await page.getByLabel('Name', { exact: true }).fill('Field notes')
+  await page.getByLabel('Web address').fill('https://alice.test')
+  assert.deepEqual(await writes(page), [], 'nothing is written before Create')
+  await create.click()
+  await page.waitForFunction(() => document.getElementById('view-heading')?.textContent === 'Field notes')
+  let w = await writes(page)
+  assert.deepEqual(w.map((c) => c.body.collection), ['site.standard.publication'])
+  const rkey = w[0].body.rkey
+  await page.getByRole('button', { name: 'Edit name, address or description' }).click()
+  await page.getByLabel('Description, if you like').fill('What grows on the fence.')
+  assert.equal((await writes(page)).length, 1, 'nothing is written before Save')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByText('What grows on the fence.').waitFor()
+  w = await writes(page)
+  assert.equal(w.length, 2)
+  assert.equal(w[1].body.rkey, rkey)
+  assert.deepEqual(w[1].body.record, { $type: 'site.standard.publication', name: 'Field notes', url: 'https://alice.test', description: 'What grows on the fence.' })
+  await context.close()
+})
+
+test('the three sections fit and work at the five sizes', async () => {
+  for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 466, height: 678 }, { width: 626, height: 890 }, { width: 890, height: 626 }]) {
+    const { page, context } = await open(viewport)
+    for (const name of ['Garden', 'Publications', 'Automations']) {
+      const b = await section(page, name).boundingBox()
+      assert.ok(b.x >= 0 && b.x + b.width <= viewport.width && b.height <= 44, `${name} at ${viewport.width}: ${JSON.stringify(b)}`)
+      await section(page, name).click()
+      await page.waitForTimeout(100)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width)
+    }
+    await context.close()
+  }
+})
+
 // Found checking for the iPhone Duo, fixed in f6d098e: at 320 px the handle wrapped mid-word and
 // Sign out broke onto two lines.
 test('at 320 px the header stays on one line', async () => {

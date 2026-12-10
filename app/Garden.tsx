@@ -2,33 +2,53 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
+import { AutomationsView, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
 import { zip } from '@/lib/zip'
-import { canPublish, checkPublication, createPublication, listPublications, publicationUri, publish, unpublish, type NewPublication, type Publication } from '@/lib/publish'
+import { canPublish, checkPublication, createPublication, listPublications, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
 type View = { kind: 'home' } | { kind: 'note'; rkey: string } | { kind: 'compost' }
+  | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
+
+// The left nav's three sections: the garden itself, the publications, and the automations.
+type Section = 'garden' | 'publications' | 'automations'
+const sectionOf = (v: View): Section =>
+  v.kind === 'publications' || v.kind === 'publication' ? 'publications' : v.kind === 'automations' ? 'automations' : 'garden'
 
 function readHash(): View {
   const h = typeof window === 'undefined' ? '' : window.location.hash
   const m = /^#\/note\/([a-z2-7]{13})$/.exec(h)
   if (m) return { kind: 'note', rkey: m[1] }
+  const p = /^#\/publications\/([A-Za-z0-9._:~-]{1,512})$/.exec(h)
+  if (p) return { kind: 'publication', rkey: p[1] }
   if (h === '#/compost') return { kind: 'compost' }
+  if (h === '#/publications') return { kind: 'publications' }
+  if (h === '#/automations') return { kind: 'automations' }
   return { kind: 'home' }
 }
 function hashOf(v: View): string {
-  return v.kind === 'note' ? `#/note/${v.rkey}` : v.kind === 'compost' ? '#/compost' : '#/'
+  switch (v.kind) {
+    case 'note': return `#/note/${v.rkey}`
+    case 'compost': return '#/compost'
+    case 'publications': return '#/publications'
+    case 'publication': return `#/publications/${v.rkey}`
+    case 'automations': return '#/automations'
+    default: return '#/'
+  }
 }
 
 const isEmpty = (n: Note) => contentText(n.content).trim() === ''
 const today = () => new Date().toISOString().slice(0, 10)
 
 const PENDING = 'garden:pending-publish'
+// A page to return to after the server grants write access from Publications.
+const PENDING_VIEW = 'garden:pending-view'
 
 type Pub =
   | { step: 'ask-scope'; note: Note }
@@ -52,6 +72,17 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   const [pub, setPub] = useState<Pub | null>(null)
   const [storeError, setStoreError] = useState<string | null>(null)
+  const [pubs, setPubs] = useState<Publication[] | null>(null)
+  const [canWrite, setCanWrite] = useState<boolean | null>(null)
+
+  const loadPubs = useCallback(() => listPublications(session).then(setPubs).catch(() => setPubs([])), [session])
+  useEffect(() => {
+    loadPubs()
+    canPublish(session).then(setCanWrite)
+    let back: string | null = null
+    try { back = sessionStorage.getItem(PENDING_VIEW); sessionStorage.removeItem(PENDING_VIEW) } catch {}
+    if (back) window.location.hash = back
+  }, [session, loadPubs])
 
   useEffect(() => {
     listNotes(did).then((ns) => {
@@ -209,6 +240,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const next = { ...latest, publishedAt: latest.publishedAt ?? r.at, publishedSite: site, publishedUpdatedAt: latest.updatedAt }
       replace([next]); putNote(next)
       setPub({ step: 'done', note: next, uri: r.uri, publication: name })
+      if (publication) loadPubs()
     } catch (e) {
       setPub({ step: 'error', note: n, message: e instanceof Error ? e.message : String(e) })
     }
@@ -248,6 +280,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     setTimeout(() => document.getElementById('view-heading')?.focus(), 0)
   }
 
+  const notesIn = (p: Publication) => live.filter((n) => n.publishedAt && n.publishedSite === p.uri)
+  const writer = {
+    allowed: canWrite,
+    ask: () => { try { sessionStorage.setItem(PENDING_VIEW, window.location.hash) } catch {} requestPublishScope() },
+  }
+  const section = sectionOf(view)
   const q = query.trim().toLowerCase()
   const listed = live
     .filter((n) => {
@@ -266,30 +304,54 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
         <button type="button" className="btn-glass" onClick={onSignOut}>Sign out</button>
       </header>
       <div className="garden-body">
-        <nav className="garden-side" aria-label="Notes">
-          <button type="button" className="btn-primary" onClick={() => go({ kind: 'note', rkey: create().rkey })}>New note</button>
-          <label className="visually-hidden" htmlFor="search">Search notes</label>
-          <input id="search" className="ipt side-search" type="search" placeholder="Search, or #tag" value={query}
-            onChange={(e) => setQuery(e.target.value)} />
-          <ul className="side-list">
-            <li><button type="button" className={view.kind === 'home' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'home' })}>Today</button></li>
-            {listed.map((n) => (
-              <li key={n.key}>
-                <button type="button" className={current?.key === n.key ? 'side-link active' : 'side-link'}
-                  onClick={() => go({ kind: 'note', rkey: n.rkey })}>
-                  {n.title || <span className="untitled">Untitled</span>}
-                  {isEmpty(n) && n.title.trim() ? <span className="side-badge">to write</span> : null}
-                </button>
-              </li>
+        <div className="garden-side">
+          <nav className="side-sections" aria-label="Sections">
+            {([['garden', 'Garden', { kind: 'home' }], ['publications', 'Publications', { kind: 'publications' }], ['automations', 'Automations', { kind: 'automations' }]] as [Section, string, View][]).map(([s, label, v]) => (
+              <button key={s} type="button" className={section === s ? 'side-section active' : 'side-section'} aria-current={section === s ? 'page' : undefined} onClick={() => go(v)}>{label}</button>
             ))}
-            {notes && q && listed.length === 0 ? <li className="side-none">No notes match.</li> : null}
-          </ul>
-          <button type="button" className={view.kind === 'compost' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'compost' })}>
-            Compost ({compost.length})
-          </button>
-          <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
-          <p className="side-note">Notes are kept in this browser only, for now. Only Publish writes to your account, one note at a time. Export keeps a copy you can open in Obsidian.</p>
-        </nav>
+          </nav>
+          {section === 'garden' ? (
+            <nav className="side-garden" aria-label="Notes">
+              <button type="button" className="btn-primary" onClick={() => go({ kind: 'note', rkey: create().rkey })}>New note</button>
+              <label className="visually-hidden" htmlFor="search">Search notes</label>
+              <input id="search" className="ipt side-search" type="search" placeholder="Search, or #tag" value={query}
+                onChange={(e) => setQuery(e.target.value)} />
+              <ul className="side-list">
+                <li><button type="button" className={view.kind === 'home' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'home' })}>Today</button></li>
+                {listed.map((n) => (
+                  <li key={n.key}>
+                    <button type="button" className={current?.key === n.key ? 'side-link active' : 'side-link'}
+                      onClick={() => go({ kind: 'note', rkey: n.rkey })}>
+                      {n.title || <span className="untitled">Untitled</span>}
+                      {isEmpty(n) && n.title.trim() ? <span className="side-badge">to write</span> : null}
+                    </button>
+                  </li>
+                ))}
+                {notes && q && listed.length === 0 ? <li className="side-none">No notes match.</li> : null}
+              </ul>
+              <button type="button" className={view.kind === 'compost' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'compost' })}>
+                Compost ({compost.length})
+              </button>
+              <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
+              <p className="side-note">Notes are kept in this browser only, for now. Only Publish writes to your account, one note at a time. Export keeps a copy you can open in Obsidian.</p>
+            </nav>
+          ) : null}
+          {section === 'publications' ? (
+            <nav className="side-garden" aria-label="Publications">
+              <ul className="side-list">
+                <li><button type="button" className={view.kind === 'publications' ? 'side-link active' : 'side-link'} onClick={() => go({ kind: 'publications' })}>All publications</button></li>
+                {(pubs ?? []).map((p) => (
+                  <li key={p.uri}><button type="button" className={view.kind === 'publication' && view.rkey === rkeyOf(p.uri) ? 'side-link active' : 'side-link'}
+                    onClick={() => go({ kind: 'publication', rkey: rkeyOf(p.uri) })}>{p.name || p.url}</button></li>
+                ))}
+              </ul>
+              <p className="side-note">Publications live on your account. Garden writes one only when you press Create, Save or Publish.</p>
+            </nav>
+          ) : null}
+          {section === 'automations' ? (
+            <p className="side-note">Automations will run the flows your publications set up. Nothing runs yet.</p>
+          ) : null}
+        </div>
         <main className="garden-main">
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
@@ -298,6 +360,19 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {notes && view.kind === 'home' ? (
             <Home notes={live} open={(n) => go({ kind: 'note', rkey: n.rkey })} create={() => go({ kind: 'note', rkey: create().rkey })} />
           ) : null}
+          {view.kind === 'publications' ? (
+            <PublicationsView pubs={pubs} notesIn={notesIn} writer={writer} open={(rkey) => go({ kind: 'publication', rkey })}
+              create={async (p) => { const made = await createPublication(session, p); await loadPubs(); go({ kind: 'publication', rkey: rkeyOf(made.uri) }) }} />
+          ) : null}
+          {view.kind === 'publication' ? (() => {
+            const shown = pubs?.find((p) => rkeyOf(p.uri) === view.rkey)
+            return (
+              <PublicationView key={view.rkey} pub={shown} notes={shown ? notesIn(shown) : []} writer={writer}
+                openNote={(n) => go({ kind: 'note', rkey: n.rkey })}
+                save={async (p) => { if (shown) { await updatePublication(session, shown, p); await loadPubs() } }} />
+            )
+          })() : null}
+          {view.kind === 'automations' ? <AutomationsView pubs={pubs} /> : null}
           {notes && view.kind === 'compost' ? (
             <Compost notes={compost} restore={restore} destroy={destroy} />
           ) : null}

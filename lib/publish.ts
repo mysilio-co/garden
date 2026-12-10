@@ -51,7 +51,7 @@ export async function createPublication(session: OAuthSession, p: NewPublication
   const r = await xrpc<{ uri: string }>(session, '/xrpc/com.atproto.repo.putRecord', {
     repo: session.did, collection: PUBLICATION, rkey: nextTid(), record,
   })
-  return { uri: r.uri, name: String(record.name), url: String(record.url) }
+  return { uri: r.uri, name: String(record.name), url: String(record.url), description: record.description as string | undefined, value: record }
 }
 
 async function xrpc<T>(session: OAuthSession, path: string, body?: unknown): Promise<T> {
@@ -67,14 +67,35 @@ async function xrpc<T>(session: OAuthSession, path: string, body?: unknown): Pro
   return (text ? JSON.parse(text) : {}) as T
 }
 
-export interface Publication { uri: string; name: string; url: string }
+export interface Publication { uri: string; name: string; url: string; description?: string; value?: Record<string, unknown> }
 
-/** The person's own publications (site.standard.publication), read from their repo. */
+export const rkeyOf = (uri: string) => uri.split('/').pop() ?? ''
+
+/** The person's own publications (site.standard.publication), read from their repo, with each whole record. */
 export async function listPublications(session: OAuthSession): Promise<Publication[]> {
   const q = new URLSearchParams({ repo: session.did, collection: 'site.standard.publication', limit: '50' })
-  const r = await xrpc<{ records: { uri: string; value: { name?: string; url?: string } }[] }>(
+  const r = await xrpc<{ records: { uri: string; value: Record<string, unknown> }[] }>(
     session, `/xrpc/com.atproto.repo.listRecords?${q}`)
-  return r.records.map((x) => ({ uri: x.uri, name: String(x.value.name ?? ''), url: String(x.value.url ?? '') }))
+  return r.records.map((x) => ({
+    uri: x.uri, name: String(x.value.name ?? ''), url: String(x.value.url ?? ''),
+    description: typeof x.value.description === 'string' ? x.value.description : undefined, value: x.value,
+  }))
+}
+
+/** A publication's record with its name, web address and description changed. Every other field (a theme,
+ * an icon, another app's additions) is kept as it was. */
+export function editedPublicationRecord(value: Record<string, unknown>, p: NewPublication): Record<string, unknown> {
+  const { description: _old, ...rest } = value
+  return { ...rest, ...publicationRecord(p) }
+}
+
+/** Saves a publication's changed fields, on the person's click, under the same record key. */
+export async function updatePublication(session: OAuthSession, pub: Publication, p: NewPublication): Promise<Publication> {
+  const problem = checkPublication(p)
+  if (problem) throw new Error(problem)
+  const record = editedPublicationRecord(pub.value ?? { $type: PUBLICATION }, p)
+  await xrpc(session, '/xrpc/com.atproto.repo.putRecord', { repo: session.did, collection: PUBLICATION, rkey: rkeyOf(pub.uri), record })
+  return { uri: pub.uri, name: String(record.name), url: String(record.url), description: record.description as string | undefined, value: record }
 }
 
 /** A copy of the content in which links to the given notes are plain text: no address, the words kept. */

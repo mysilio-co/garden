@@ -58,6 +58,18 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .garden-body { flex: 1; display: grid; grid-template-columns: 280px 1fr; }
 .garden-side { background: var(--gray-50); border-right: 1px solid var(--gray-200); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; line-height: 20px; }
 .side-search { width: 100%; }
+.side-sections { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px solid var(--gray-200); }
+.side-section { text-align: left; padding: 8px 12px; border-radius: var(--rounded-lg); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--gray-700); white-space: nowrap; }
+.side-section:hover { background: var(--gray-100); }
+.side-section.active { background: var(--my-dark-green); color: var(--white); }
+.side-garden { display: flex; flex-direction: column; gap: var(--space-2); }
+.home .pub-list, .home .flow-list { list-style: none; padding: 0; margin-left: 0; display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
+.pub-name { font-weight: 600; }
+.flow-list li { border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); padding: var(--space-4); background: var(--white); }
+.flow-state { display: inline-block; margin-left: var(--space-2); padding: 0 8px; border-radius: 999px; background: var(--gray-100); color: var(--gray-700); font-size: 13px; }
+.flow-list p { margin: var(--space-2) 0 0; }
+.pub-form { display: grid; gap: var(--space-2); max-width: 480px; margin-bottom: var(--space-4); }
+.pub-form > label { display: grid; gap: 4px; }
 .side-list { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; }
 .side-link { display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; text-align: left; padding: 6px var(--space-2); border-radius: 6px; color: var(--gray-800); font-size: 14px; line-height: 20px; }
 .side-link:hover { background: var(--gray-100); }
@@ -140,6 +152,8 @@ button:disabled { cursor: progress; opacity: 0.8; }
 @media (max-width: 767px) {
   .garden-body { grid-template-columns: 1fr; }
   .garden-bar { padding: var(--space-2) var(--space-4); }
+  .side-sections { flex-direction: row; }
+  .side-section { flex: 1; text-align: center; padding: 8px 4px; font-size: 14px; }
   .dialog { padding: var(--space-4); }
   .dialog-new-pub { margin-left: 0; }
   .garden-side { border-right: 0; border-bottom: 1px solid var(--gray-200); }
