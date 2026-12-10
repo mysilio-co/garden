@@ -17,7 +17,9 @@ const roundTrip = (c: object) => docToContent(contentToDoc(c as never).doc, c as
 
 test('an empty facets list stays, and a missing one stays missing', () => {
   const c = doc(text('With an empty list', { facets: [] }), text('With no list at all'),
-    { $type: 'pub.leaflet.blocks.header', level: 2, facets: [], plaintext: 'A header' })
+    { $type: 'pub.leaflet.blocks.header', level: 2, facets: [], plaintext: 'A header' },
+    // A list item's text takes its own path through the editor; the first version of this test missed it.
+    { $type: 'pub.leaflet.blocks.unorderedList', children: [item('unorderedList', 'one', { content: text('one', { facets: [] }), children: [] })] })
   assert.equal(canon(roundTrip(c)), canon(c))
 })
 
