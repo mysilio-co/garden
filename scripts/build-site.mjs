@@ -25,7 +25,16 @@ do {
 } while (cursor)
 
 const files = buildSite({ publication: { uri: pub.uri, value: pub.value }, documents })
-fs.rmSync(out, { recursive: true, force: true })
+// Clear the folder only if a site build made it (it holds the marker below) or it's empty, so a mistyped
+// --out never deletes anything else.
+const MARK = '.garden-site'
+if (fs.existsSync(out)) {
+  const entries = fs.readdirSync(out)
+  if (entries.length && !entries.includes(MARK)) { console.error(`refusing to clear ${out}: it isn't empty and wasn't made by npm run site`); process.exit(2) }
+  fs.rmSync(out, { recursive: true, force: true })
+}
+fs.mkdirSync(out, { recursive: true })
+fs.writeFileSync(path.join(out, MARK), 'Built by npm run site. This folder is cleared and rebuilt by the next build.\n')
 for (const [p, text] of files) {
   const file = path.join(out, p)
   if (!file.startsWith(out + path.sep)) throw new Error(`refusing a path outside ${out}: ${p}`)
