@@ -33,7 +33,7 @@ function style(theme: Record<string, unknown> | undefined): string {
 main,header,footer{max-width:42rem;margin:0 auto;padding:1.5rem 1rem}header a{color:inherit;text-decoration:none;font-weight:700}
 a{color:var(--accent)}h1,h2,h3,h4{line-height:1.25}blockquote{margin:1rem 0;padding-left:1rem;border-left:3px solid var(--accent)}
 pre{overflow-x:auto;padding:.75rem;background:rgba(127,127,127,.12)}code{font-family:ui-monospace,Menlo,monospace;font-size:.9em}
-mark{background:var(--accent);color:var(--accent-fg)}.muted{opacity:.7;font-size:.9em}ul.notes{list-style:none;padding:0}ul.notes li{margin:0 0 1rem}`
+mark{background:var(--accent);color:var(--accent-fg)}.muted{opacity:.7;font-size:.9em}.tags{font-size:.9em}ul.notes{list-style:none;padding:0}ul.notes li{margin:0 0 1rem}`
 }
 
 function page(o: { title: string; siteName: string; home: string; head: string; body: string; theme?: Record<string, unknown> }) {
@@ -103,7 +103,8 @@ export function buildSite(input: SiteInput): Map<string, string> {
     const header = [
       `<h1>${escapeHtml(title)}</h1>`,
       `<p class="muted">${escapeHtml(name)}${time(d.value.publishedAt) ? ` · Published ${time(d.value.publishedAt)}` : ''}${time(d.value.updatedAt) ? ` · Last tended ${time(d.value.updatedAt)}` : ''}</p>`,
-      tags.length ? `<p class="muted">${tags.map((t) => `<a href="${up}tags/${tagSlug(t)}/">#${escapeHtml(t)}</a>`).join(' ')}</p>` : '',
+      // Not muted: links need their full colour to stay readable (4.5:1) against the page.
+      tags.length ? `<p class="tags">${tags.map((t) => `<a href="${up}tags/${tagSlug(t)}/">#${escapeHtml(t)}</a>`).join(' ')}</p>` : '',
     ].filter(Boolean).join('\n')
     const prev = docs[i - 1], next = docs[i + 1]
     const nav = [
