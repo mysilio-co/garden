@@ -164,7 +164,7 @@ async function namePublication(page, name, url) {
 }
 const writes = (page) => page.evaluate(() => window.harnessCalls.filter((c) => !c.path.includes('listRecords')))
 
-// Ian's rule (2026-12-10): the first Publish makes a publication, by the person's own action, and no note
+// The publishing rule (2026-12-10): the first Publish makes a publication, by the person's own action, and no note
 // is published as a bare document. The earlier build offered a web address as a note's site instead.
 test('the first Publish names a publication; nothing is written before the click; the note goes out in it', async () => {
   const { page, context } = await open()

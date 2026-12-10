@@ -1,5 +1,5 @@
-// Ian's rule (2026-12-10): a publication is made in the first Publish, by the person's own action, and no
-// note is published as a bare document. The build before 62d1054 offered a web address as a note's site,
+// The publishing rule (2026-12-10): a publication is made in the first Publish, by the person's own action, and no
+// note is published as a bare document. The build before aee743b offered a web address as a note's site,
 // and its Publish grant covered documents only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

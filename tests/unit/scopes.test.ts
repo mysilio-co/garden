@@ -1,5 +1,5 @@
-// Ian's rule (2026-12-10): Publish asks the server for the two collections it writes, and nothing else.
-// Before 62d1054 the publish scope named site.standard.document only.
+// The publishing rule (2026-12-10): Publish asks the server for the two collections it writes, and nothing else.
+// Before aee743b the publish scope named site.standard.document only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PUBLISH_SCOPE, SIGN_IN_SCOPE } from '@/lib/scopes'

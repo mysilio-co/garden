@@ -1,4 +1,4 @@
-// Ian's rule (2026-12-10): the person names the publication in the first Publish. Before 62d1054 there
+// The publishing rule (2026-12-10): the person names the publication in the first Publish. Before aee743b there
 // was no such form.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
