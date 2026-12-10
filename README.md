@@ -47,7 +47,8 @@ commit fixed it.
 Pushing: push this branch only when the work is ready for review: complete for what was asked, built locally with
 the same commands Vercel runs (`npm ci --ignore-scripts`, then `npm run build`, which runs the tests first), the
 browser tests passing, and checked by someone other than its author on that local build. Work in progress stays
-local. Nothing here polls GitHub for build status.
+local. Once work is pushed for review, its deploy's status on GitHub may be checked, never more often than once a
+minute.
 
 Deploying: Vercel's settings for this app are kept in `vercel.json` and `package.json`, never changed in Vercel's
 dashboard. `vercel.json` sets the framework preset to Other (`null`), the install and build commands, and `out/` as
