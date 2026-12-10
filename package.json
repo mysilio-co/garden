@@ -12,7 +12,8 @@
     "dev": "next dev --hostname 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "node --test --import ./tests/register.mjs 'tests/unit/*.test.ts' && node --no-warnings scripts/roundtrip.mjs",
-    "test:browser": "GARDEN_HARNESS=1 next build && node --test 'tests/browser/*.test.mjs'"
+    "test:browser": "GARDEN_HARNESS=1 next build && node --test 'tests/browser/*.test.mjs'",
+    "site": "node --no-warnings --import ./tests/register.mjs scripts/build-site.mjs"
   },
   "dependencies": {
     "@atproto/oauth-client-browser": "0.5.18",
