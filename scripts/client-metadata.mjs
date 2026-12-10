@@ -15,7 +15,7 @@ if (!origin) {
     client_name: 'Mysilio Garden',
     client_uri: origin,
     redirect_uris: [`${origin}/`],
-    scope: 'atproto',
+    scope: 'atproto repo:site.standard.document',
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
     token_endpoint_auth_method: 'none',

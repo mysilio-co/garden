@@ -12,6 +12,9 @@ export interface Note {
   createdAt: string
   updatedAt: string
   compostedAt?: string // set when the note is in the compost
+  publishedAt?: string // first published to the person's PDS
+  publishedSite?: string
+  publishedUpdatedAt?: string // updatedAt of the version last published
 }
 
 const DB = 'mysilio-garden'

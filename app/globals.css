@@ -116,7 +116,21 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .note-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--gray-200); font-size: 14px; line-height: 20px; }
 .note-links h2 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-600); margin-bottom: var(--space-2); }
 .note-links ul { margin: 0; padding-left: 18px; }
-.note-actions { margin-top: var(--space-6); font-size: 14px; }
+.note-actions { margin-top: var(--space-6); font-size: 14px; display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+.btn-publish { height: 36px; padding: 0 var(--space-4); border-radius: var(--rounded-lg); background: var(--my-dark-green); color: var(--white); font-size: 14px; font-weight: 500; }
+.btn-publish:disabled { background: var(--gray-400); cursor: not-allowed; }
+.pub-state { color: var(--my-dark-green); }
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(31, 41, 55, 0.5); display: flex; align-items: center; justify-content: center; padding: var(--space-4); z-index: 20; }
+.dialog { background: var(--white); border-radius: var(--rounded-lg); padding: var(--space-6); max-width: 560px; width: 100%; font-size: 16px; line-height: 24px; box-shadow: 0 16px 48px rgba(31, 41, 55, 0.3); }
+.dialog h2 { font-size: 20px; line-height: 28px; font-weight: 700; margin-bottom: var(--space-4); }
+.dialog p { margin-bottom: var(--space-4); }
+.dialog code { font-family: var(--font-mono); font-size: 14px; background: var(--gray-100); padding: 1px 4px; border-radius: 4px; }
+.dialog code.wrap { overflow-wrap: anywhere; }
+.dialog-sites { border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); padding: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; }
+.dialog-sites legend { font-weight: 700; padding: 0 4px; }
+.dialog-sites .ipt { width: 260px; max-width: 100%; }
+.dialog-warn { background: #fdf3d8; border-radius: var(--rounded-lg); padding: var(--space-2) var(--space-4); font-size: 14px; }
+.dialog-actions { display: flex; gap: var(--space-4); align-items: center; }
 
 @media (max-width: 767px) {
   .garden-body { grid-template-columns: 1fr; }

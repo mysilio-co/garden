@@ -5,6 +5,8 @@ import { OAuthCallbackError } from '@atproto/oauth-client-browser'
 import Garden from './Garden'
 import {
   HANDLE_RESOLVER,
+  PUBLISH_SCOPE,
+  SIGN_IN_SCOPE,
   forgetHandle,
   knownHandle,
   makeClient,
@@ -60,7 +62,7 @@ export default function Home() {
     setState({ kind: 'redirecting' })
     try {
       // The handle rides along as OAuth state, so the page can show it on the way back.
-      await c.signIn(handle, { state: handle })
+      await c.signIn(handle, { state: handle, scope: SIGN_IN_SCOPE })
     } catch (err) {
       setState({ kind: 'signed-out', message: `Couldn't start sign-in for ${handle}: ${messageOf(err)}` })
     }
@@ -75,8 +77,23 @@ export default function Home() {
     }
   }
 
+  async function requestPublishScope(session: OAuthSession, handle: string | null) {
+    const c = client.current
+    if (!c) return
+    const who = handle ?? session.did
+    // The same sign-in, asking this time for write access to site.standard.document as well.
+    await c.signIn(who, { state: who, scope: PUBLISH_SCOPE })
+  }
+
   if (state.kind === 'signed-in') {
-    return <Garden session={state.session} handle={state.handle} onSignOut={() => signOut(state.session)} />
+    return (
+      <Garden
+        session={state.session}
+        handle={state.handle}
+        onSignOut={() => signOut(state.session)}
+        requestPublishScope={() => requestPublishScope(state.session, state.handle)}
+      />
+    )
   }
 
   return (

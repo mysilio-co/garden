@@ -13,6 +13,11 @@ only signing in.
   now, keyed by the signed-in DID; nothing is written to the account. The editor is Tiptap, mapped to Leaflet's blocks
   and text facets both ways (`lib/leaflet.ts`); a block it doesn't know is shown as plain text and saved exactly as
   read. `[[` links a note by its AT address, as Leaflet's `atMention` facet, and each note lists what links to it.
+- Publish (`lib/publish.ts`): on the person's click, after a dialog naming what goes public, the note is written to
+  their own PDS as a `site.standard.document` with its Leaflet content, under the note's own record key, so links to
+  it from other notes resolve once both are published. Signing in asks only for `atproto`; the first Publish asks the
+  server once more for `repo:site.standard.document`, and nothing else. Unpublish deletes the record.
+- Export as markdown (`lib/markdown.ts`, `lib/zip.ts`): every note as a file in a zip, links as `[[Title]]`.
 - `npm test` runs `scripts/roundtrip.mjs`: Leaflet content through the editor and back, for every mapped block and
   facet, with a control that must catch a change. Pass more `pub.leaflet.content` JSON files to check them too.
 - `app/tokens.css` holds the Mysilio Garden design system's tokens this app uses, with the 2023 app's values.

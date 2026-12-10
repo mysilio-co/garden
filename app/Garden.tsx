@@ -8,6 +8,7 @@ import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
 import { zip } from '@/lib/zip'
+import { canPublish, listPublications, publish, unpublish, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
@@ -27,7 +28,19 @@ function hashOf(v: View): string {
 const isEmpty = (n: Note) => contentText(n.content).trim() === ''
 const today = () => new Date().toISOString().slice(0, 10)
 
-export default function Garden({ session, handle, onSignOut }: { session: OAuthSession; handle: string | null; onSignOut: () => void }) {
+const PENDING = 'garden:pending-publish'
+
+type Pub =
+  | { step: 'ask-scope'; note: Note }
+  | { step: 'confirm'; note: Note; pubs: Publication[]; site: string }
+  | { step: 'working'; note: Note }
+  | { step: 'done'; note: Note; uri: string }
+  | { step: 'unpublished'; note: Note }
+  | { step: 'error'; note: Note; message: string }
+
+export default function Garden({ session, handle, onSignOut, requestPublishScope }: {
+  session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
+}) {
   const did = session.did
   const [notes, setNotes] = useState<Note[] | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
@@ -36,8 +49,17 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
   notesRef.current = notes ?? []
   const saveTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
+  const [pub, setPub] = useState<Pub | null>(null)
+
   useEffect(() => {
-    listNotes(did).then(setNotes)
+    listNotes(did).then((ns) => {
+      setNotes(ns)
+      // Back from the server after granting write access: reopen the dialog; nothing is written until Publish.
+      let pending: string | null = null
+      try { pending = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING) } catch {}
+      const n = pending ? ns.find((x) => x.rkey === pending) : undefined
+      if (n) { setView({ kind: 'note', rkey: n.rkey }); window.location.hash = `#/note/${n.rkey}`; startPublish(n) }
+    })
     const onHash = () => setView(readHash())
     onHash()
     window.addEventListener('hashchange', onHash)
@@ -132,6 +154,47 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
+  async function startPublish(n: Note) {
+    if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
+    let pubs: Publication[] = []
+    try { pubs = await listPublications(session) } catch {}
+    const site = n.publishedSite ?? pubs[0]?.uri ?? (handle ? `https://${handle}` : '')
+    setPub({ step: 'confirm', note: n, pubs, site })
+  }
+
+  function askScope(n: Note) {
+    try { sessionStorage.setItem(PENDING, n.rkey) } catch {}
+    requestPublishScope()
+  }
+
+  async function doPublish(n: Note, site: string) {
+    setPub({ step: 'working', note: n })
+    try {
+      const latest = notesRef.current.find((x) => x.key === n.key) ?? n
+      const r = await publish(session, latest, site)
+      const next = { ...latest, publishedAt: latest.publishedAt ?? r.at, publishedSite: site, publishedUpdatedAt: latest.updatedAt }
+      replace([next]); putNote(next)
+      setPub({ step: 'done', note: next, uri: r.uri })
+    } catch (e) {
+      setPub({ step: 'error', note: n, message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  async function doUnpublish(n: Note) {
+    if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
+    if (!confirm(`Remove "${n.title || 'Untitled'}" from your account? Copies other apps already made may stay.`)) return
+    setPub({ step: 'working', note: n })
+    try {
+      await unpublish(session, n)
+      const { publishedAt: _a, publishedSite: _b, publishedUpdatedAt: _c, ...rest } = n
+      const next = rest as Note
+      replace([next]); putNote(next)
+      setPub({ step: 'unpublished', note: next })
+    } catch (e) {
+      setPub({ step: 'error', note: n, message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
   function openUri(uri: string) {
     const p = parseNoteUri(uri)
     if (p && p.did === did) go({ kind: 'note', rkey: p.rkey })
@@ -210,7 +273,12 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
               <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
                 onBlur={(e) => { if (e.target.value !== current.title) rename(current, e.target.value) }}
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-              <p className="note-dates">Planted {day(current.createdAt)} · Last tended {day(current.updatedAt)}</p>
+              <p className="note-dates">
+                Planted {day(current.createdAt)} · Last tended {day(current.updatedAt)}
+                {current.publishedAt ? (
+                  <> · <strong className="pub-state">{current.publishedUpdatedAt === current.updatedAt ? 'Published' : 'Published, edited since'}</strong></>
+                ) : null}
+              </p>
               <Tags note={current} onChange={(tags) => save({ ...current, tags })} />
               <NoteEditor
                 noteKey={current.key}
@@ -227,11 +295,95 @@ export default function Garden({ session, handle, onSignOut }: { session: OAuthS
                 open={(n) => go({ kind: 'note', rkey: n.rkey })}
               />
               {!current.compostedAt ? (
-                <p className="note-actions"><button type="button" className="btn-link" onClick={() => toCompost(current)}>Move to compost</button></p>
+                <p className="note-actions">
+                  <button type="button" className="btn-publish" onClick={() => startPublish(current)}>
+                    {current.publishedAt ? 'Publish again' : 'Publish…'}
+                  </button>
+                  {current.publishedAt ? <button type="button" className="btn-link" onClick={() => doUnpublish(current)}>Unpublish</button> : null}
+                  <button type="button" className="btn-link" onClick={() => toCompost(current)}>Move to compost</button>
+                </p>
               ) : null}
             </article>
           ) : null}
         </main>
+      </div>
+      {pub ? (
+        <PublishDialog
+          pub={pub}
+          handle={handle ?? did}
+          unpublishedLinks={outgoing(pub.note).map((u) => byUri.get(u)).filter((n): n is Note => !!n && !n.publishedAt && n.key !== pub.note.key)}
+          onClose={() => setPub(null)}
+          onAskScope={() => askScope(pub.note)}
+          onSite={(site) => pub.step === 'confirm' && setPub({ ...pub, site })}
+          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.site)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onSite, onPublish }: {
+  pub: Pub; handle: string; unpublishedLinks: Note[]; onClose: () => void; onAskScope: () => void
+  onSite: (s: string) => void; onPublish: () => void
+}) {
+  const title = pub.note.title || 'Untitled'
+  return (
+    <div className="dialog-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="pub-title"
+        onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+        <h2 id="pub-title">Publish &ldquo;{title}&rdquo;</h2>
+        {pub.step === 'ask-scope' ? (
+          <>
+            <p>To publish, your server needs to let Garden write one kind of record to your account: public notes (<code>site.standard.document</code>). Nothing else.</p>
+            <p>Your server will ask you. When you come back, this dialog opens again and nothing is published until you press Publish.</p>
+            <div className="dialog-actions">
+              <button type="button" className="btn-publish" autoFocus onClick={onAskScope}>Continue to your server</button>
+              <button type="button" className="btn-link" onClick={onClose}>Cancel</button>
+            </div>
+          </>
+        ) : null}
+        {pub.step === 'confirm' ? (
+          <>
+            <p>This writes the note to <strong>@{handle}</strong> as a public record. Anyone can read it, and apps that read <code>site.standard.document</code>, such as leaflet.pub, can show it.</p>
+            <fieldset className="dialog-sites">
+              <legend>Where it belongs</legend>
+              {pub.pubs.map((p) => (
+                <label key={p.uri}><input type="radio" name="site" checked={pub.site === p.uri} onChange={() => onSite(p.uri)} /> {p.name || p.url} <span className="muted">{p.url}</span></label>
+              ))}
+              <label>
+                <input type="radio" name="site" checked={!pub.pubs.some((p) => p.uri === pub.site)} onChange={() => onSite(`https://${handle}`)} /> A web address:{' '}
+                <input className="ipt" aria-label="Web address" value={pub.pubs.some((p) => p.uri === pub.site) ? '' : pub.site} placeholder={`https://${handle}`}
+                  onChange={(e) => onSite(e.target.value)} />
+              </label>
+            </fieldset>
+            {unpublishedLinks.length ? (
+              <p className="dialog-warn">It links to notes that aren&apos;t published: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}. Readers see the link text, and the links lead nowhere until those notes are published.</p>
+            ) : null}
+            <div className="dialog-actions">
+              <button type="button" className="btn-publish" autoFocus disabled={!/^(https:\/\/|at:\/\/)\S+$/.test(pub.site)} onClick={onPublish}>Publish</button>
+              <button type="button" className="btn-link" onClick={onClose}>Cancel</button>
+            </div>
+          </>
+        ) : null}
+        {pub.step === 'working' ? <p>Writing to your account…</p> : null}
+        {pub.step === 'done' ? (
+          <>
+            <p>Published. The record is <code className="wrap">{pub.uri}</code>.</p>
+            <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Done</button></div>
+          </>
+        ) : null}
+        {pub.step === 'unpublished' ? (
+          <>
+            <p>Removed from your account. The note stays here in your garden.</p>
+            <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Done</button></div>
+          </>
+        ) : null}
+        {pub.step === 'error' ? (
+          <>
+            <p>That didn&apos;t work: {pub.message}</p>
+            <div className="dialog-actions"><button type="button" className="btn-publish" autoFocus onClick={onClose}>Close</button></div>
+          </>
+        ) : null}
       </div>
     </div>
   )
