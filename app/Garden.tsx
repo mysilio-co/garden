@@ -109,7 +109,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   // A note changed both here and elsewhere: the other version stays as the note, and this browser's goes
   // beside it as a new note, so nothing is lost and the person decides. Returns the copy, to be written.
   const keepBoth = useCallback((mine: Note, theirs: Note): Note => {
-    const copy: Note = { ...newNote(did, `${mine.title || 'Untitled'} (this browser's version)`), content: mine.content, tags: mine.tags }
+    // Numbered from the second: "<title> (this browser's version)", then "... version 2)", and so on.
+    const taken = new Set(notesRef.current.map((x) => x.title))
+    const base = mine.title || 'Untitled'
+    let title = `${base} (this browser's version)`
+    for (let i = 2; taken.has(title); i++) title = `${base} (this browser's version ${i})`
+    const copy: Note = { ...newNote(did, title), content: mine.content, tags: mine.tags }
     setNotes((prev) => [...(prev ?? []).map((x) => (x.key === theirs.key ? { ...x, ...theirs } : x)), copy])
     putNotes([theirs, copy])
     setClash(`"${theirs.title || 'Untitled'}" was changed elsewhere. Both versions are kept: this browser's is "${copy.title}".`)
