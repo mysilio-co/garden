@@ -587,3 +587,63 @@ test("an edit made elsewhere isn't overwritten: both versions are kept, and Gard
 })
 
 test('offline edits are kept and saved to the garden when the browser is back online', { skip: 'needs the harness to take the network away' }, () => {})
+
+// Change a note on the made-up server as another browser would.
+async function editElsewhere(page, title, words) {
+  await page.evaluate(({ s, title, words }) => {
+    const space = window.harnessSpaces.get(s)
+    const rec = [...space.values()].find((r) => r.value?.title === title)
+    const value = JSON.parse(JSON.stringify(rec.value))
+    value.content.pages[0].blocks[0].block.plaintext = words
+    value.textContent = words
+    value.updatedAt = new Date(Date.now() + 1000).toISOString()
+    space.set(rec.rkey, { ...rec, value })
+    window.harnessKeep()
+  }, { s: MAIN, title, words })
+}
+const garden = (page) => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].map((r) => ({ title: r.value?.title, text: r.value?.textContent })), MAIN)
+
+// Found in a play test of 5201c5c: after a clash the open editor kept showing this browser's words, so the next
+// keystroke would have saved them over the other browser's version.
+test("after a clash the open note shows the other browser's words, and typing on doesn't overwrite them", async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Oak')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('First words.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Oak'), MAIN, { timeout: 5000 })
+  await editElsewhere(page, 'Oak', 'Words from the other browser.')
+  await body(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' More from this browser.')
+  await page.getByText("this browser's version").first().waitFor({ timeout: 5000 })
+  await page.waitForTimeout(500)
+  assert.equal((await body(page).innerText()).trim(), 'Words from the other browser.')
+  await body(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' And a little more.')
+  await page.waitForTimeout(1500)
+  const oak = (await garden(page)).filter((n) => n.title === 'Oak')
+  assert.equal(oak.length, 1)
+  assert.match(oak[0].text ?? '', /^Words from the other browser\./, `the other browser's words were overwritten: ${oak[0].text}`)
+  await context.close()
+})
+
+// A second clash on the same note must not make two copies with one title.
+test("two clashes on one note make two numbered copies of this browser's version", async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Elm')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('One.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Elm'), MAIN, { timeout: 5000 })
+  for (const [other, mine] of [['Other A.', ' Mine A.'], ['Other B.', ' Mine B.']]) {
+    await editElsewhere(page, 'Elm', other)
+    await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Elm$/ }).click()
+    await body(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(mine)
+    await page.waitForTimeout(1500)
+  }
+  const titles = (await garden(page)).map((n) => n.title).filter((t) => t?.startsWith('Elm')).sort()
+  assert.deepEqual(titles, ['Elm', "Elm (this browser's version 2)", "Elm (this browser's version)"])
+  await context.close()
+})
