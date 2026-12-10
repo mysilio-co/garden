@@ -13,7 +13,7 @@ import {
   wrongOrigin,
   type OAuthSession,
 } from '@/lib/oauth'
-import { signOutHere } from '@/lib/signout'
+import { endSession } from '@/lib/session'
 import { afterSignIn, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
 
 type State =
@@ -85,7 +85,7 @@ export default function Home() {
 
   async function signOut(session: OAuthSession) {
     try {
-      await signOutHere(session)
+      await endSession(session)
     } finally {
       setState({ kind: 'signed-out', message: 'Signed out.' })
     }

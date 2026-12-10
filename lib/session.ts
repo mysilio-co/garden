@@ -4,7 +4,7 @@
 import { forgetHandle } from './handles'
 import { clearServerWithoutSpaces } from './scopes'
 
-export async function signOutHere(session: { did: string; signOut: () => Promise<void> }): Promise<void> {
+export async function endSession(session: { did: string; signOut: () => Promise<void> }): Promise<void> {
   try {
     await session.signOut() // revokes the tokens at the PDS and deletes the local session
   } finally {
