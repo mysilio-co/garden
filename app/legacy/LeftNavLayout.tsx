@@ -134,7 +134,10 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
                 </button>
               </div>
               <div className="flex-1 h-0 pt-5 pb-4 overflow-y-auto">
-                <SidebarBody navigation={navigation.map((i) => ({ ...i, onClick: () => { setSidebarOpen(false); i.onClick?.() } }))} below={below} onHome={() => { setSidebarOpen(false); onHome() }} />
+                {/* Anything chosen in the drawer (a section, a note, compost) closes it, as the nav items do. */}
+                <div onClick={(e) => { if ((e.target as HTMLElement).closest('button, a')) setSidebarOpen(false) }}>
+                  <SidebarBody navigation={navigation} below={below} onHome={onHome} />
+                </div>
               </div>
               <AvatarSection className="z-20" name={name} logout={logout} />
             </div>
