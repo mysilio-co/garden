@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
 import type { OAuthSession } from '@/lib/oauth'
-import { PUBLISH_SCOPE } from '@/lib/scopes'
+import { PUBLISH_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 
 const DID = 'did:plc:harnessharnessharnessxx'
 
@@ -42,6 +42,9 @@ function fakeSession(): OAuthSession {
       window.harnessCalls.push({ path, body })
       queueMicrotask(keep)
       // The garden's spaces, kept by space address and record key.
+      // "?spaces=404": a server with no private gardens, whose space calls don't exist.
+      if (path.includes('com.atproto.space.') && new URLSearchParams(window.location.search).get('spaces') === '404')
+        return new Response(JSON.stringify({ error: 'MethodNotImplemented', message: 'Method Not Implemented' }), { status: 404, headers: { 'content-type': 'application/json' } })
       if (path.includes('com.atproto.space.')) {
         const q = new URL(path, 'http://x').searchParams
         const ref = String(body?.space ?? q.get('space') ?? '')
@@ -83,5 +86,5 @@ export default function Harness() {
   const [session, setSession] = useState<OAuthSession | null>(null)
   useEffect(() => setSession(fakeSession()), [])
   if (!session) return null
-  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} />
+  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()} />
 }

@@ -14,7 +14,7 @@ import {
   wrongOrigin,
   type OAuthSession,
 } from '@/lib/oauth'
-import { grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, serverWithoutSpaces, takeAskedForGarden } from '@/lib/scopes'
+import { afterSignIn, clearServerWithoutSpaces, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
 
 type State =
   | { kind: 'starting' }
@@ -47,7 +47,7 @@ export default function Home() {
         // private gardens yet. Notes stay in the browser, and Garden stops asking.
         if (asked && !serverWithoutSpaces()) {
           const info = await session.getTokenInfo(false).catch(() => null)
-          if (info && !grantsGarden(String(info.scope))) markServerWithoutSpaces()
+          if (info && afterSignIn({ askedForGarden: true, grantedScope: String(info.scope) }).withoutSpaces) markServerWithoutSpaces()
         }
         if (typed) rememberHandle(session.did, typed)
         setState({ kind: 'signed-in', session, handle: typed ?? knownHandle(session.did) })
@@ -55,15 +55,10 @@ export default function Home() {
       .catch((err: unknown) => {
         // A refused consent comes back as an OAuth error on the redirect; no session is stored.
         const error = err instanceof OAuthCallbackError ? err.params.get('error') : null
-        if (error === 'invalid_scope' && !serverWithoutSpaces()) {
-          // The server doesn't offer private gardens yet: from now on, sign in for identity alone.
-          markServerWithoutSpaces()
-          return setState({ kind: 'signed-out', message: "Your server doesn't offer private gardens yet. Sign in again, and Garden will keep your notes in this browser." })
-        }
-        setState({
-          kind: 'signed-out',
-          message: error === 'access_denied' ? 'Sign-in was cancelled. Nothing was saved.' : `Sign-in didn't finish: ${messageOf(err)}`,
-        })
+        const r = afterSignIn({ askedForGarden: !serverWithoutSpaces(), error: error ?? 'error', errorMessage: messageOf(err) })
+        // On invalid_scope the server doesn't offer private gardens yet: from now on, sign in for identity alone.
+        if (r.withoutSpaces) markServerWithoutSpaces()
+        setState({ kind: 'signed-out', message: r.message })
       })
   }, [])
 
@@ -76,12 +71,13 @@ export default function Home() {
     try {
       // The handle rides along as OAuth state, so the page can show it on the way back.
       if (!serverWithoutSpaces()) markAskedForGarden()
-      await c.signIn(handle, { state: handle, scope: serverWithoutSpaces() ? 'atproto' : SIGN_IN_SCOPE })
+      await c.signIn(handle, { state: handle, scope: signInScope(serverWithoutSpaces()) })
     } catch (err) {
       // A server that refuses the garden scope before the redirect: sign in for identity alone.
-      if (!serverWithoutSpaces() && /scope/i.test(messageOf(err))) {
+      const retry = retryScopeAfterStartError(messageOf(err), serverWithoutSpaces())
+      if (retry) {
         markServerWithoutSpaces()
-        try { return await c.signIn(handle, { state: handle, scope: 'atproto' }) } catch (again) { err = again }
+        try { return await c.signIn(handle, { state: handle, scope: retry }) } catch (again) { err = again }
       }
       setState({ kind: 'signed-out', message: `Couldn't start sign-in for ${handle}: ${messageOf(err)}` })
     }
@@ -92,6 +88,8 @@ export default function Home() {
       await session.signOut() // revokes the tokens at the PDS and deletes the local session
     } finally {
       forgetHandle(session.did)
+      // A server that had no private gardens may offer them by the next sign-in: ask again then.
+      clearServerWithoutSpaces()
       setState({ kind: 'signed-out', message: 'Signed out.' })
     }
   }

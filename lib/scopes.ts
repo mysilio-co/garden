@@ -27,3 +27,23 @@ export function takeAskedForGarden(): boolean {
   try { const v = sessionStorage.getItem(ASKED) === '1'; sessionStorage.removeItem(ASKED); return v } catch { return false }
 }
 export const grantsGarden = (scope: string) => scope.split(' ').some((s) => s.startsWith(`space:${SPACE_TYPE}`))
+export const clearServerWithoutSpaces = () => { try { localStorage.removeItem(NO_GARDEN) } catch {} }
+
+/** What sign-in asks for: the garden too, unless this browser has found the server has none. */
+export const signInScope = (withoutSpaces: boolean) => (withoutSpaces ? 'atproto' : SIGN_IN_SCOPE)
+
+/** After the server answers a sign-in: whether it has shown it offers no private gardens, and what to tell
+ * the person. `error` is the OAuth error code on the way back, if any; `grantedScope` the scope granted. */
+export function afterSignIn(o: { askedForGarden: boolean; grantedScope?: string; error?: string | null; errorMessage?: string }): { withoutSpaces: boolean; message?: string } {
+  if (o.error === 'invalid_scope' && o.askedForGarden)
+    return { withoutSpaces: true, message: "Your server doesn't offer private gardens yet. Sign in again, and Garden will keep your notes in this browser." }
+  if (o.error === 'access_denied') return { withoutSpaces: false, message: 'Sign-in was cancelled. Nothing was saved.' }
+  if (o.error) return { withoutSpaces: false, message: `Sign-in didn't finish: ${o.errorMessage ?? o.error}` }
+  if (o.askedForGarden && o.grantedScope !== undefined && !grantsGarden(o.grantedScope)) return { withoutSpaces: true }
+  return { withoutSpaces: false }
+}
+
+/** A sign-in refused before the redirect: the scope to try again with (identity alone) if the garden scope was
+ * the trouble, or null to report the error. */
+export const retryScopeAfterStartError = (message: string, withoutSpaces: boolean): string | null =>
+  !withoutSpaces && /scope/i.test(message) ? 'atproto' : null
