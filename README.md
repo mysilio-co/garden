@@ -44,6 +44,11 @@ commit fixed it.
   Vercel's build doesn't run these; run them before every push.
 - `.github/workflows/test.yml` runs both on every push and pull request.
 
+Pushing: push this branch only when the work is ready for review: complete for what was asked, built locally with
+the same commands Vercel runs (`npm ci --ignore-scripts`, then `npm run build`, which runs the tests first), the
+browser tests passing, and checked by someone other than its author on that local build. Work in progress stays
+local. Nothing here polls GitHub for build status.
+
 Deploying: Vercel's settings for this app are kept in `vercel.json` and `package.json`, never changed in Vercel's
 dashboard. `vercel.json` sets the framework preset to Other (`null`), the install and build commands, and `out/` as
 the output directory; `package.json`'s `engines` sets Node 24. The file can't set the root directory, environment

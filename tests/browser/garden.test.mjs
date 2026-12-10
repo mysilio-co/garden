@@ -271,13 +271,13 @@ test('on a short screen the Publish dialog fits, and scrolls inside to its Publi
   }
 })
 
-// The left nav (2026-12-10): Garden, Publications and Automations. Publications holds each publication and
+// The left nav (2026-12-10): Gardens, Publications and Automations. Publications holds each publication and
 // its notes; Automations shows the site flow each publication will set up, and runs nothing.
 const section = (page, name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
 
 test('the left nav has Garden, Publications and Automations, and each opens with focus on its heading', async () => {
   const { page, context } = await open()
-  for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Garden', 'Your garden']]) {
+  for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Gardens', 'Your garden']]) {
     await section(page, name).click()
     await page.waitForTimeout(100)
     assert.equal(await section(page, name).getAttribute('aria-current'), 'page')
@@ -342,7 +342,7 @@ test('a publication made or edited in Publications is written only on Create or 
 test('the three sections fit and work at the five sizes', async () => {
   for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 466, height: 678 }, { width: 626, height: 890 }, { width: 890, height: 626 }]) {
     const { page, context } = await open(viewport)
-    for (const name of ['Garden', 'Publications', 'Automations']) {
+    for (const name of ['Gardens', 'Publications', 'Automations']) {
       const b = await section(page, name).boundingBox()
       assert.ok(b.x >= 0 && b.x + b.width <= viewport.width && b.height <= 44, `${name} at ${viewport.width}: ${JSON.stringify(b)}`)
       await section(page, name).click()

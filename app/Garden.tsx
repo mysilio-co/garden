@@ -306,7 +306,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       <div className="garden-body">
         <div className="garden-side">
           <nav className="side-sections" aria-label="Sections">
-            {([['garden', 'Garden', { kind: 'home' }], ['publications', 'Publications', { kind: 'publications' }], ['automations', 'Automations', { kind: 'automations' }]] as [Section, string, View][]).map(([s, label, v]) => (
+            {([['garden', 'Gardens', { kind: 'home' }], ['publications', 'Publications', { kind: 'publications' }], ['automations', 'Automations', { kind: 'automations' }]] as [Section, string, View][]).map(([s, label, v]) => (
               <button key={s} type="button" className={section === s ? 'side-section active' : 'side-section'} aria-current={section === s ? 'page' : undefined} onClick={() => go(v)}>{label}</button>
             ))}
           </nav>
