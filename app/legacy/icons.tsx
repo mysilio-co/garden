@@ -17,9 +17,9 @@ export const AvatarIcon = (props: React.SVGProps<SVGSVGElement>) => (
 )
 
 // From components/Avatar.jsx: no picture yet on AT Protocol profiles here, so the icon.
-export function Avatar({ className = '' }: { className?: string }) {
+export function Avatar({ className = '', border = true }: { className?: string; border?: boolean }) {
   return (
-    <span className={`inline-block rounded-full overflow-hidden bg-gray-100 cursor-pointer border-2 border-white ${className}`}>
+    <span className={`inline-block rounded-full overflow-hidden bg-gray-100 cursor-pointer ${border ? 'border-2 border-white' : ''} ${className}`}>
       <AvatarIcon className="h-full w-full text-gray-300" />
     </span>
   )

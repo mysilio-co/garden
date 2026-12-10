@@ -6,6 +6,7 @@ import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outl
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import Search from './legacy/Search'
 import Modal from './legacy/Modal'
+import Cards from './legacy/Cards'
 import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
@@ -22,7 +23,7 @@ import { canPublish, checkPublication, createPublication, listPublications, post
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
-type View = { kind: 'home' } | { kind: 'note'; rkey: string } | { kind: 'compost' }
+type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'compost' }
   | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
 
 // The left nav's three sections: the garden itself, the publications, and the automations.
@@ -37,6 +38,7 @@ function readHash(): View {
   const p = /^#\/publications\/([A-Za-z0-9._:~-]{1,512})$/.exec(h)
   if (p) return { kind: 'publication', rkey: p[1] }
   if (h === '#/compost') return { kind: 'compost' }
+  if (h === '#/today') return { kind: 'today' }
   if (h === '#/publications') return { kind: 'publications' }
   if (h === '#/automations') return { kind: 'automations' }
   return { kind: 'home' }
@@ -45,6 +47,7 @@ function hashOf(v: View): string {
   switch (v.kind) {
     case 'note': return `#/note/${v.rkey}`
     case 'compost': return '#/compost'
+    case 'today': return '#/today'
     case 'publications': return '#/publications'
     case 'publication': return `#/publications/${v.rkey}`
     case 'automations': return '#/automations'
@@ -445,7 +448,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       : view.kind === 'publications' ? 'Publications'
       : view.kind === 'publication' ? (pubs?.find((p) => rkeyOf(p.uri) === view.rkey)?.name || 'Publication')
       : view.kind === 'automations' ? 'Automations'
-      : 'Today'
+      : view.kind === 'today' ? 'Today'
+      : 'Your garden'
   const navigation: NavItem[] = [
     { name: 'Gardens', icon: HomeIcon, current: section === 'garden', onClick: () => go({ kind: 'home' }) },
     { name: 'Publications', icon: BookOpenIcon, current: section === 'publications', onClick: () => go({ kind: 'publications' }) },
@@ -457,7 +461,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       {section === 'garden' ? (
         <nav className="side-garden" aria-label="Notes">
           <ul className="side-list space-y-1">
-            <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'home' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'home' })}>Today</button></li>
+            <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'today' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'today' })}>Today</button></li>
             {listed.map((n) => (
               <li key={n.key}>
                 <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${current?.key === n.key ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`}
@@ -508,7 +512,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
-      onHome={() => go({ kind: 'home' })}
+      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home'}
       actions={<>
         <Search search={query} setSearch={setQuery} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled' })) : []}
           onSelect={(r) => { const n = listed.find((x) => x.key === r.key); if (n) { setQuery(''); go({ kind: 'note', rkey: n.rkey }) } }} />
@@ -519,6 +523,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>
           ) : null}
           {notes && view.kind === 'home' ? (
+            <section className="garden-home">
+              <h1 id="view-heading" tabIndex={-1} className="sr-only">Your garden</h1>
+              <Cards notes={live} handle={`@${handle ?? did}`} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
+            </section>
+          ) : null}
+          {notes && view.kind === 'today' ? (
             <Home notes={live} open={(n) => go({ kind: 'note', rkey: n.rkey })} create={() => go({ kind: 'note', rkey: create().rkey })} />
           ) : null}
           {view.kind === 'publications' ? (
@@ -720,7 +730,7 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
   if (!notes.length) {
     return (
       <section className="home">
-        <h1 id="view-heading" tabIndex={-1}>Your garden</h1>
+        <h1 id="view-heading" tabIndex={-1}>Today</h1>
         <p>Nothing planted yet. A note can be a thought, a quote, a question; it can stay rough.</p>
         <p>Type <code>[[</code> in a note to link another, by title. A title that doesn&apos;t exist yet becomes a note waiting to be written, and every note lists the notes that link to it.</p>
         <p>When a note is ready, Publish puts it on your own account, where apps like leaflet.pub can show it.</p>
