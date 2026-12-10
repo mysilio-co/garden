@@ -8,6 +8,7 @@ import { backlinkIndex, linkContext, outgoing, renameLinkText, uriOf } from '@/l
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { ChangedElsewhere, ensureGarden, listGarden, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
+import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { fileName, noteToMarkdown } from '@/lib/markdown'
 import { zip } from '@/lib/zip'
@@ -62,11 +63,12 @@ type Pub =
   | { step: 'error'; note: Note; message: string }
 
 // Where the garden's copy on the PDS stands, for the line under the sidebar.
-type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error'
+type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope }: {
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
+  gardenOffered?: boolean // false when the person's server refused the garden scope: notes stay in the browser
 }) {
   const did = session.did
   const [notes, setNotes] = useState<Note[] | null>(null)
@@ -90,10 +92,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (back) window.location.hash = back
   }, [session, loadPubs])
 
-  const [sync, setSync] = useState<{ state: SyncState; message?: string }>({ state: 'reading' })
+  const [sync, setSync] = useState<{ state: SyncState; message?: string }>({ state: gardenOffered ? 'reading' : 'browser-only' })
+  // False from the moment the server shows it has no private gardens, without waiting for a reload.
+  const offered = useRef(gardenOffered)
   const pushTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const failed = (e: unknown) => {
-    if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) setSync({ state: 'needs-grant' })
+    // A server without the space calls at all answers 404 (or 501): it doesn't offer private gardens.
+    if (e instanceof SpaceError && (e.status === 404 || e.status === 501 || e.code === 'MethodNotImplemented')) { offered.current = false; markServerWithoutSpaces(); setSync({ state: 'browser-only' }) }
+    else if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) setSync({ state: 'needs-grant' })
     else if (e instanceof TypeError) setSync({ state: 'offline' })
     else setSync({ state: 'error', message: e instanceof Error ? e.message : String(e) })
   }
@@ -152,6 +158,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   // A moment after a change, so typing makes one write, not one per key.
   const pushSoon = useCallback((n: Note) => {
+    if (!offered.current) return
     clearTimeout(pushTimer.current[n.key])
     pushTimer.current[n.key] = setTimeout(() => {
       const latest = notesRef.current.find((x) => x.key === n.key)
@@ -161,6 +168,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   // Reads the garden and the public repo, merges them with this browser's copy, and writes back what changed here.
   const syncAll = useCallback(async () => {
+    if (!offered.current) return
     setSync({ state: 'reading' })
     try {
       // The default garden is made at first sign-in, if it isn't there yet.
@@ -448,7 +456,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 Compost ({compost.length})
               </button>
               <button type="button" className="side-link" onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
-              <p className="side-note">Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.</p>
+              <p className="side-note">{gardenOffered && sync.state !== 'browser-only'
+                ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'
+                : 'Notes are kept in this browser. Only Publish puts a note in public.'}</p>
               <SyncLine sync={sync} grant={requestGardenScope} />
               {clash ? <p className="side-note clash-line" role="alert">{clash} <button type="button" className="btn-link" onClick={() => setClash(null)}>OK</button></p> : null}
             </nav>
@@ -784,6 +794,7 @@ function SyncLine({ sync, grant }: { sync: { state: SyncState; message?: string 
     offline: 'Offline. Changes are kept in this browser and saved to your garden when you are back online.',
     'needs-grant': 'Your server needs to let Garden keep your notes in your private garden.',
     error: `Couldn't reach your garden${sync.message ? `: ${sync.message}` : ''}. Changes are kept in this browser.`,
+    'browser-only': "Your server doesn't offer private gardens yet, so your notes are kept in this browser.",
   }
   return (
     <p className="side-note sync-line" role="status">

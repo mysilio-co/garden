@@ -11,3 +11,19 @@ export const GARDEN_SCOPE = `space:${SPACE_TYPE}?${[...GARDEN_COLLECTIONS.map((c
 export const SIGN_IN_SCOPE = ['atproto', GARDEN_SCOPE].join(' ')
 export const PUBLISH_COLLECTIONS = ['site.standard.publication', 'site.standard.document']
 export const PUBLISH_SCOPE = [SIGN_IN_SCOPE, ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
+
+// For a server that refuses the garden scope (one that doesn't offer spaces yet): Garden signs in for identity
+// alone, keeps notes in the browser, and asks Publish's scope without the garden.
+export const PUBLISH_SCOPE_NO_GARDEN = ['atproto', ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
+const NO_GARDEN = 'garden:server-without-spaces'
+export const serverWithoutSpaces = () => { try { return localStorage.getItem(NO_GARDEN) === '1' } catch { return false } }
+export const markServerWithoutSpaces = () => { try { localStorage.setItem(NO_GARDEN, '1') } catch {} }
+
+// Set just before a sign-in that asks for the garden; read once on the way back. If the grant then lacks the
+// garden scope, the server dropped it: it doesn't offer spaces.
+const ASKED = 'garden:asked-for-garden'
+export const markAskedForGarden = () => { try { sessionStorage.setItem(ASKED, '1') } catch {} }
+export function takeAskedForGarden(): boolean {
+  try { const v = sessionStorage.getItem(ASKED) === '1'; sessionStorage.removeItem(ASKED); return v } catch { return false }
+}
+export const grantsGarden = (scope: string) => scope.split(' ').some((s) => s.startsWith(`space:${SPACE_TYPE}`))

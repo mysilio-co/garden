@@ -14,6 +14,7 @@ import {
   wrongOrigin,
   type OAuthSession,
 } from '@/lib/oauth'
+import { grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, serverWithoutSpaces, takeAskedForGarden } from '@/lib/scopes'
 
 type State =
   | { kind: 'starting' }
@@ -38,18 +39,30 @@ export default function Home() {
     const c = makeClient(() => setState({ kind: 'signed-out', message: 'Your session ended. Sign in again.' }))
     client.current = c
     c.init()
-      .then((result) => {
+      .then(async (result) => {
+        const asked = takeAskedForGarden()
         if (!result) return setState({ kind: 'signed-out' })
         const { session, state: typed } = result
+        // Asked for the garden and granted without it: the server dropped the scope, so it doesn't offer
+        // private gardens yet. Notes stay in the browser, and Garden stops asking.
+        if (asked && !serverWithoutSpaces()) {
+          const info = await session.getTokenInfo(false).catch(() => null)
+          if (info && !grantsGarden(String(info.scope))) markServerWithoutSpaces()
+        }
         if (typed) rememberHandle(session.did, typed)
         setState({ kind: 'signed-in', session, handle: typed ?? knownHandle(session.did) })
       })
       .catch((err: unknown) => {
         // A refused consent comes back as an OAuth error on the redirect; no session is stored.
-        const refused = err instanceof OAuthCallbackError && err.params.get('error') === 'access_denied'
+        const error = err instanceof OAuthCallbackError ? err.params.get('error') : null
+        if (error === 'invalid_scope' && !serverWithoutSpaces()) {
+          // The server doesn't offer private gardens yet: from now on, sign in for identity alone.
+          markServerWithoutSpaces()
+          return setState({ kind: 'signed-out', message: "Your server doesn't offer private gardens yet. Sign in again, and Garden will keep your notes in this browser." })
+        }
         setState({
           kind: 'signed-out',
-          message: refused ? 'Sign-in was cancelled. Nothing was saved.' : `Sign-in didn't finish: ${messageOf(err)}`,
+          message: error === 'access_denied' ? 'Sign-in was cancelled. Nothing was saved.' : `Sign-in didn't finish: ${messageOf(err)}`,
         })
       })
   }, [])
@@ -62,8 +75,14 @@ export default function Home() {
     setState({ kind: 'redirecting' })
     try {
       // The handle rides along as OAuth state, so the page can show it on the way back.
-      await c.signIn(handle, { state: handle, scope: SIGN_IN_SCOPE })
+      if (!serverWithoutSpaces()) markAskedForGarden()
+      await c.signIn(handle, { state: handle, scope: serverWithoutSpaces() ? 'atproto' : SIGN_IN_SCOPE })
     } catch (err) {
+      // A server that refuses the garden scope before the redirect: sign in for identity alone.
+      if (!serverWithoutSpaces() && /scope/i.test(messageOf(err))) {
+        markServerWithoutSpaces()
+        try { return await c.signIn(handle, { state: handle, scope: 'atproto' }) } catch (again) { err = again }
+      }
       setState({ kind: 'signed-out', message: `Couldn't start sign-in for ${handle}: ${messageOf(err)}` })
     }
   }
@@ -82,6 +101,7 @@ export default function Home() {
     const c = client.current
     if (!c) return
     const who = handle ?? session.did
+    if (grantsGarden(scope)) markAskedForGarden()
     await c.signIn(who, { state: who, scope })
   }
 
@@ -91,7 +111,8 @@ export default function Home() {
         session={state.session}
         handle={state.handle}
         onSignOut={() => signOut(state.session)}
-        requestPublishScope={() => requestScope(state.session, state.handle, PUBLISH_SCOPE)}
+        requestPublishScope={() => requestScope(state.session, state.handle, serverWithoutSpaces() ? PUBLISH_SCOPE_NO_GARDEN : PUBLISH_SCOPE)}
+        gardenOffered={!serverWithoutSpaces()}
         requestGardenScope={async () => {
           // Keep Publish's grant if the session has it: ask for the wider of the two.
           const info = await state.session.getTokenInfo(false).catch(() => null)
