@@ -5,8 +5,9 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
 import { contentToDoc, docToContent, type Content } from '@/lib/leaflet'
-import { CodeIcon, MinusIcon } from '@heroicons/react/outline'
+import { CodeIcon, LinkIcon } from '@heroicons/react/outline'
 import { CodeBlock, FormatListBulleted, FormatListNumbered, FormatQuote, HeadingOne, HeadingThree, HeadingTwo, HighlightIcon, Letter } from './legacy/icons'
+import { FloatingLink, useFloatingLink } from './legacy/FloatingLink'
 import { FacetRaw, Highlight, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, type LinkItem, type LinkPickerState } from '@/lib/extensions'
 
 interface Props {
@@ -24,6 +25,8 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
   // The extensions are built once; they reach the latest props and picker state through refs.
   const live = useRef({ linkItems, resolveLink, onChange, onOpenLink, content, picker, active })
   live.current = { linkItems, resolveLink, onChange, onOpenLink, content, picker, active }
+  // Ctrl/Cmd+K and Escape in the text reach the link form and bar (legacy's triggerFloatingLinkHotkeys).
+  const linkKeys = useRef<{ trigger: () => void; escape: () => boolean }>({ trigger: () => {}, escape: () => false })
   const initial = contentToDoc(content)
 
   const editor = useEditor(
@@ -68,6 +71,8 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
           return false
         },
         handleKeyDown: (view, event) => {
+          if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) { event.preventDefault(); linkKeys.current.trigger(); return true }
+          if (event.key === 'Escape' && linkKeys.current.escape()) return true
           // Ctrl/Cmd+Enter on a link opens it, the keyboard path to what a click does.
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             const { $from } = view.state.selection
@@ -86,7 +91,7 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
 
   return (
     <div className="editor">
-      {editor && initial.editable ? <Toolbar editor={editor} /> : null}
+      {editor && initial.editable ? <Links editor={editor} keys={linkKeys} /> : null}
       {!initial.editable ? (
         <p className="editor-readonly">This note's first page isn't a Leaflet linear document, so Garden shows it as it is and doesn't edit it.</p>
       ) : null}
@@ -126,7 +131,19 @@ function pickerStyle(rect: DOMRect | null): React.CSSProperties | undefined {
   return { position: 'fixed', top: rect.bottom + 6, left }
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+// The toolbar and the link form and bar share the link's state.
+function Links({ editor, keys }: { editor: Editor; keys: React.RefObject<{ trigger: () => void; escape: () => boolean }> }) {
+  const { mode, setMode, trigger } = useFloatingLink(editor)
+  keys.current = { trigger, escape: () => { if (mode?.kind !== 'edit' || mode.editing) return false; setMode(null); return true } }
+  return (
+    <>
+      <Toolbar editor={editor} onLink={trigger} />
+      <FloatingLink editor={editor} mode={mode} setMode={setMode} />
+    </>
+  )
+}
+
+function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
   const [, bump] = useState(0)
   const [focusIdx, setFocusIdx] = useState(0)
   const bar = useRef<HTMLDivElement>(null)
@@ -151,13 +168,14 @@ function Toolbar({ editor }: { editor: Editor }) {
     editor.on('transaction', f)
     return () => { editor.off('transaction', f) }
   }, [editor])
-  // legacy's toolbar buttons (Plate's ToolbarButton, with legacy.css's slate-ToolbarButton-active in ocean); "tool" is a hook
+  // legacy's toolbar buttons (Plate 18's ToolbarButton, 28 by 24 with a 20 px icon, with legacy.css's
+  // slate-ToolbarButton-active in ocean), in legacy's order and set; "tool" is a hook
   // for the keyboard and the tests and carries no style
   const b = (label: string, isActive: boolean, run: () => void, icon: React.ReactNode) => {
     const idx = n++
     return (
       <button type="button" data-tool aria-label={label} title={label} aria-pressed={isActive}
-        className={`tool slate-ToolbarButton flex justify-center items-center select-none cursor-pointer align-middle h-8 w-8 rounded ${isActive ? 'slate-ToolbarButton-active' : 'text-gray-700 hover:text-ocean'}`}
+        className={`tool slate-ToolbarButton flex justify-center items-center select-none cursor-pointer align-middle h-6 w-7 rounded ${isActive ? 'slate-ToolbarButton-active' : 'text-gray-700 hover:text-ocean'}`}
         tabIndex={idx === focusIdx ? 0 : -1} onFocus={() => setFocusIdx(idx)}
         onMouseDown={(e) => e.preventDefault()} onClick={run}>{icon}</button>
     )
@@ -175,13 +193,12 @@ function Toolbar({ editor }: { editor: Editor }) {
         {b('Code block', editor.isActive('codeBlock'), () => c().toggleCodeBlock().run(), <CodeBlock className={i} />)}
         {b('Bulleted list', editor.isActive('bulletList'), () => c().toggleBulletList().run(), <FormatListBulleted className={i} />)}
         {b('Numbered list', editor.isActive('orderedList'), () => c().toggleOrderedList().run(), <FormatListNumbered className={i} />)}
-        {b('Divider', false, () => c().setHorizontalRule().run(), <MinusIcon className={i} aria-hidden="true" />)}
+        {b('Link', editor.isActive('link'), onLink, <LinkIcon className={i} aria-hidden="true" />)}
       </div>
       <div className="flex flex-wrap">
         {b('Bold (Ctrl+B)', editor.isActive('bold'), () => c().toggleBold().run(), <Letter className="font-bold text-center">b</Letter>)}
         {b('Italic (Ctrl+I)', editor.isActive('italic'), () => c().toggleItalic().run(), <Letter className="italic text-center">i</Letter>)}
         {b('Underline (Ctrl+U)', editor.isActive('underline'), () => c().toggleUnderline().run(), <Letter className="underline text-center">u</Letter>)}
-        {b('Strikethrough', editor.isActive('strike'), () => c().toggleStrike().run(), <Letter className="line-through text-center">s</Letter>)}
         {b('Inline code', editor.isActive('code'), () => c().toggleCode().run(), <CodeIcon className={i} aria-hidden="true" />)}
         {b('Highlight', editor.isActive('highlight'), () => c().toggleMark('highlight').run(), <HighlightIcon className={i} />)}
       </div>
