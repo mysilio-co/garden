@@ -125,3 +125,20 @@ test('inside a link a bar offers Edit link, Open link in a new tab, and unlinkin
   assert.ok(after >= 1, 'no unlink button after Open link')
   await context.close()
 })
+
+test('after every link a 16 px external-link icon opens it in a new tab', async () => {
+  const { page, context } = await openNote(1366)
+  await linkFormAfterControl(page)
+  await page.keyboard.type('https://oak.example')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(800)
+  const icon = await page.evaluate(() => {
+    const a = [...document.querySelectorAll('[contenteditable] a[href="https://oak.example"]')].find((x) => x.querySelector('svg') && !x.textContent.trim())
+    if (!a) return null
+    const s = a.querySelector('svg').getBoundingClientRect()
+    return { target: a.getAttribute('target'), size: [Math.round(s.width), Math.round(s.height)] }
+  })
+  assert.ok(icon, 'no icon link after the link')
+  assert.deepEqual(icon, { target: '_blank', size: [16, 16] })
+  await context.close()
+})
