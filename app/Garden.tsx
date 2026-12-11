@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
 import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
+import GardenHeader from './legacy/GardenHeader'
 import Search from './legacy/Search'
 import Modal from './legacy/Modal'
 import Cards from './legacy/Cards'
@@ -514,14 +515,20 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     </>
   )
 
+  // legacy's Search and New: as they were in a garden's header (exact), fitted to the default header elsewhere.
+  const headerActions = (exact: boolean) => (
+    <>
+      <Search exact={exact} search={query} setSearch={setQuery} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled' })) : []}
+        onSelect={(r) => { const n = listed.find((x) => x.key === r.key); if (n) { setQuery(''); go({ kind: 'note', rkey: n.rkey }) } }} />
+      <NewButton exact={exact} onClick={() => go({ kind: 'note', rkey: create().rkey })} />
+    </>
+  )
+
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
       onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || (view.kind === 'note' && panelOpen)}
-      actions={<>
-        <Search search={query} setSearch={setQuery} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled' })) : []}
-          onSelect={(r) => { const n = listed.find((x) => x.key === r.key); if (n) { setQuery(''); go({ kind: 'note', rkey: n.rkey }) } }} />
-        <NewButton onClick={() => go({ kind: 'note', rkey: create().rkey })} />
-      </>}>
+      actions={headerActions(false)}
+      header={view.kind === 'home' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} /> : undefined}>
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
             <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>

@@ -103,11 +103,12 @@ function SidebarBody({ navigation, below, onHome }: { navigation: NavItem[]; bel
   )
 }
 
-export default function LeftNavLayout({ navigation, below, pageTitle, actions, name, logout, onHome, wide = false, children }: {
+export default function LeftNavLayout({ navigation, below, pageTitle, actions, header, name, logout, onHome, wide = false, children }: {
   navigation: NavItem[]
   below?: ReactNode // the sidebar's lower part: search, the note list, and so on
   pageTitle: string
   actions?: ReactNode // the header's right side: New note
+  header?: (openSidebar: () => void) => ReactNode // a page's own header in place of the default, as legacy's HeaderComponent
   name: string
   logout: () => void
   onHome: () => void
@@ -164,7 +165,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
         {/* legacy DefaultHeader's title, laid out as legacy GardenHeader lays out its actions: one row from sm,
             and below sm the title row (with the menu button) above the actions. The menu button shows up to lg,
             where the sidebar appears (legacy hid it from sm, which left no way to the sidebar from sm to lg). */}
-        <div className="garden-bar">
+        {header ? header(() => setSidebarOpen(true)) : <div className="garden-bar">
           <div className="min-h-12 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-header-gradient px-6 py-1.5">
             <div className="flex justify-between items-center min-w-0">
               <div className="text-white text-2xl font-black truncate">{pageTitle}</div>
@@ -184,7 +185,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
               </button>
             </div>
           </div>
-        </div>
+        </div>}
         <div className="h-full flex-1 relative z-0 flex">
           <main className={`h-full flex-1 relative z-0 focus:outline-none xl:order-last garden-main${wide ? ' garden-main-wide' : ''}`}>{children}</main>
         </div>
@@ -193,11 +194,12 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
   )
 }
 
-// legacy GardenHeader's "New" button.
-export function NewButton({ onClick }: { onClick: () => void }) {
+// legacy GardenHeader's "New" button. `exact` keeps its classes as they were, for GardenHeader; without it New
+// keeps its size in the default header's stacked row below sm.
+export function NewButton({ onClick, exact = false }: { onClick: () => void; exact?: boolean }) {
   return (
     <button type="button" aria-label="New note" onClick={onClick}
-      className="flex-shrink-0 inline-flex justify-center items-center rounded-full h-10 px-4 py-2 bg-white bg-opacity-10 text-sm font-medium text-white hover:bg-opacity-20 hover:shadow-btn focus:outline-none">
+      className={`${exact ? 'w-full' : 'flex-shrink-0'} inline-flex justify-center items-center rounded-full h-10 px-4 py-2 bg-white bg-opacity-10 text-sm font-medium text-white hover:bg-opacity-20 hover:shadow-btn focus:outline-none`}>
       <span>New</span>
       <AddCircleIconInline />
     </button>
