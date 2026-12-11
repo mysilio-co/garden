@@ -1,24 +1,31 @@
 'use client'
 
 // The legacy app's garden page cards (components/Cards.jsx and cards/Card.jsx), with their markup and
-// classes. A card is a note: no note has a cover picture or a description yet, so each card shows legacy's
-// green cover with its splash (public/note-card-splash.png, from the legacy app), and the author is the
-// person's handle. "garden-cards" and "garden-card" are hooks for the tests and carry no style.
+// classes. A card is a note: its cover image fills the card's top, or, for a note with none, legacy's green
+// cover with its splash (public/note-card-splash.png, from the legacy app); no note has a description yet,
+// and the author is the person's handle. "garden-cards" and "garden-card" are hooks for the tests and carry no style.
 import type { Note } from '@/lib/store'
 import { getRelativeTime } from '@/lib/time'
 import { Avatar } from './icons'
+import { useObjectUrl } from './CoverImage'
 
 function Card({ note, handle, href, onOpen }: { note: Note; handle: string; href: string; onOpen: () => void }) {
+  const depiction = useObjectUrl(note.cover)
   return (
     <li className="garden-card col-span-1 bg-white rounded-lg overflow-hidden shadow-label list-none">
       <a href={href} onClick={(e) => { e.preventDefault(); onOpen() }}>
         <div>
           <div className="h-40 border-b-4 border-gray-300 overflow-hidden">
-            <div className="bg-gradient-to-b from-my-green to-my-dark-green">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="transform scale-150 -translate-x-16 translate-y-6 sm:translate-y-9 xl:-translate-y-2 max-w-full h-auto"
-                src="/note-card-splash.png" width="640" height="472" alt="" />
-            </div>
+            {depiction ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={depiction} className="object-cover w-full" alt="" />
+            ) : (
+              <div className="bg-gradient-to-b from-my-green to-my-dark-green">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="transform scale-150 -translate-x-16 translate-y-6 sm:translate-y-9 xl:-translate-y-2 max-w-full h-auto"
+                  src="/note-card-splash.png" width="640" height="472" alt="" />
+              </div>
+            )}
           </div>
           <div className="h-56 flex flex-col justify-between p-6 pt-2">
             <div>

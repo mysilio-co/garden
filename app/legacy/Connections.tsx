@@ -97,11 +97,12 @@ export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTa
 }
 
 // NotePage.jsx's layout, its markup and classes as they were: the gray-100 column at the page's top right while
-// the panel is closed, and the panel beside the note from sm (above it below sm, flex-col-reverse), sliding in
+// the panel is closed (the cover image button, then the connections), the note's cover under the header, and the panel beside the note from sm (above it below sm, flex-col-reverse), sliding in
 // from the right, with the note in mx-10 grow. From sm to md the panel is w-full and shrink-0, so the note keeps
 // only its content's narrowest width (the toolbar's, 364 px) and the panel runs past the right edge, as legacy's did.
-export function WithConnections({ panelOpen, setPanelOpen, panel, children }: {
-  panelOpen: boolean; setPanelOpen: (open: boolean) => void; panel: React.ReactNode; children: React.ReactNode
+export function WithConnections({ panelOpen, setPanelOpen, panel, coverButton, cover, children }: {
+  panelOpen: boolean; setPanelOpen: (open: boolean) => void; panel: React.ReactNode
+  coverButton?: React.ReactNode; cover?: React.ReactNode; children: React.ReactNode
 }) {
   const slide = {
     enter: 'transform transition ease-in-out duration-500 sm:duration-700', enterFrom: 'translate-x-full', enterTo: 'translate-x-0',
@@ -111,12 +112,14 @@ export function WithConnections({ panelOpen, setPanelOpen, panel, children }: {
     <div className="relative">
       <Transition show={!panelOpen} as={Fragment} {...slide}>
         <div className="absolute top-0 right-0 text-gray-500 bg-gray-100 rounded-bl-lg z-40 flex flex-col">
+          {coverButton}
           <button type="button" aria-label="Show connections" onClick={() => setPanelOpen(true)}
             className="w-10 h-10 flex flex-row items-center justify-center hover:text-gray-400">
             <ShareIcon className="w-6 h-6 pointer-events-none" aria-hidden="true" />
           </button>
         </div>
       </Transition>
+      {cover ? <div>{cover}</div> : null}
       <div className="flex flex-col-reverse sm:flex-row w-full">
         <div className="mx-10 grow">{children}</div>
         <Transition show={panelOpen} as={Fragment} {...slide}>

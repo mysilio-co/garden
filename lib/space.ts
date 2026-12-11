@@ -5,7 +5,7 @@
 import { contentText, type Content } from './leaflet'
 import type { OAuthSession } from './oauth'
 import { SPACE_TYPE } from './scopes'
-import type { Note } from './store'
+import type { BlobRef, Note } from './store'
 
 export type GardenKey = 'main' | 'compost'
 export const DOCUMENT = 'site.standard.document'
@@ -72,7 +72,38 @@ export function noteRecord(note: Note, space: string): Record<string, unknown> {
     textContent: contentText(note.content),
   }
   if (note.tags.length) record.tags = note.tags
+  if (note.coverImage) record.coverImage = note.coverImage
   return record
+}
+
+const isBlobRef = (v: unknown): v is BlobRef => {
+  const b = v as BlobRef | undefined
+  return !!b && b.$type === 'blob' && typeof b.ref?.$link === 'string' && typeof b.mimeType === 'string' && typeof b.size === 'number'
+}
+
+/** Whether the session may upload images: its grant names a blob scope for them. */
+export async function mayUploadImages(session: OAuthSession): Promise<boolean> {
+  try {
+    const { scope } = await session.getTokenInfo()
+    return scope.split(' ').some((s) => s === 'blob:image/*' || s === 'blob:*/*' || s.startsWith('blob:image/'))
+  } catch { return false }
+}
+
+/** Uploads a note's cover image. It stays private: a blob only a garden's record refers to is served only
+ * through the garden (com.atproto.space.getBlob), to those who may read the garden. */
+export async function uploadCover(session: OAuthSession, image: Blob): Promise<BlobRef> {
+  const res = await session.fetchHandler('/xrpc/com.atproto.repo.uploadBlob', { method: 'POST', headers: { 'content-type': image.type }, body: image })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || !isBlobRef(json.blob)) throw new SpaceError(res.status, String(json.error ?? ''), String(json.message ?? json.error ?? 'upload failed'))
+  return json.blob
+}
+
+/** A note's cover image, read from its garden. */
+export async function readCover(session: OAuthSession, key: GardenKey, ref: BlobRef): Promise<Blob> {
+  const params = new URLSearchParams({ space: spaceRef(session.did, key), repo: session.did, cid: ref.ref.$link })
+  const res = await session.fetchHandler(`/xrpc/com.atproto.space.getBlob?${params}`, { method: 'GET' })
+  if (!res.ok) throw new SpaceError(res.status, '', `cover image: ${res.status}`)
+  return new Blob([await res.arrayBuffer()], { type: ref.mimeType })
 }
 
 export function recordNote(did: string, rkey: string, value: Record<string, unknown>, key: GardenKey, cid?: string): Note | null {
@@ -88,6 +119,7 @@ export function recordNote(did: string, rkey: string, value: Record<string, unkn
     createdAt, updatedAt,
     garden: key, syncedAt: updatedAt, inGarden: true,
     ...(cid ? { cid } : {}),
+    ...(isBlobRef(value.coverImage) ? { coverImage: value.coverImage } : {}),
   }
   if (key === 'compost') note.compostedAt = updatedAt
   return note
@@ -131,8 +163,10 @@ export async function readFromGarden(session: OAuthSession, key: GardenKey, rkey
  * `note.cid`), nothing is written and ChangedElsewhere carries the garden's version. Space writes on this PDS
  * take no swapRecord, so the check is a read just before the write: an edit landing in between is not caught.
  */
-export async function saveToGarden(session: OAuthSession, note: Note): Promise<{ garden: GardenKey; cid?: string }> {
+export async function saveToGarden(session: OAuthSession, note: Note): Promise<{ garden: GardenKey; cid?: string; coverImage?: BlobRef }> {
   const key: GardenKey = note.compostedAt ? 'compost' : 'main'
+  // A cover chosen in this browser goes up first, if the session may upload images; if not, it stays here.
+  if (note.cover && !note.coverImage && await mayUploadImages(session)) note = { ...note, coverImage: await uploadCover(session, note.cover) }
   const space = await ensureGarden(session, key)
   if (note.cid && note.garden === key) {
     const now = await readFromGarden(session, key, note.rkey)
@@ -142,7 +176,7 @@ export async function saveToGarden(session: OAuthSession, note: Note): Promise<{
     space, repo: session.did, collection: DOCUMENT, rkey: note.rkey, validate: false, record: noteRecord(note, space),
   })
   if (note.garden && note.garden !== key) await removeFromGarden(session, note.rkey, note.garden)
-  return { garden: key, cid: r.cid }
+  return { garden: key, cid: r.cid, ...(note.coverImage ? { coverImage: note.coverImage } : {}) }
 }
 
 export async function removeFromGarden(session: OAuthSession, rkey: string, key: GardenKey): Promise<void> {

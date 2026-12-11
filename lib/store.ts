@@ -20,7 +20,12 @@ export interface Note {
   syncedAt?: string // updatedAt of the version last written to the garden
   cid?: string // the garden's version of this note as this browser last saw it
   inGarden?: boolean // belongs in the garden: written there, or made while the garden was on. Notes kept in the browser before stay there until the person moves them
+  cover?: Blob // the note's cover image, kept in this browser
+  coverImage?: BlobRef // the cover as the garden holds it: the record's coverImage, once uploaded
 }
+
+/** A blob as a record refers to it. */
+export interface BlobRef { $type: 'blob'; ref: { $link: string }; mimeType: string; size: number }
 
 const DB = 'mysilio-garden'
 const STORE = 'notes'

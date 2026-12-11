@@ -10,13 +10,14 @@ import Search from './legacy/Search'
 import Modal from './legacy/Modal'
 import Cards from './legacy/Cards'
 import { ConnectionsPanel, WithConnections } from './legacy/Connections'
+import { CoverImageButton, useObjectUrl } from './legacy/CoverImage'
 import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
-import { ChangedElsewhere, ensureGarden, listGarden, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
+import { ChangedElsewhere, ensureGarden, listGarden, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
@@ -146,7 +147,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   // Writes one note to the garden on the PDS and records that it did.
   const pushNote = useCallback(async (n: Note) => {
     setSync({ state: 'saving' })
-    let wrote: { garden: 'main' | 'compost'; cid?: string }
+    let wrote: Awaited<ReturnType<typeof saveToGarden>>
     try {
       wrote = await saveToGarden(session, n)
     } catch (e) {
@@ -164,7 +165,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     const latest = notesRef.current.find((x) => x.key === n.key)
     if (latest) {
       const same = latest.updatedAt === n.updatedAt
-      const next = { ...latest, garden: wrote.garden, syncedAt: same ? n.updatedAt : latest.syncedAt, ...(wrote.cid ? { cid: wrote.cid } : {}) }
+      // The cover's place in the garden, once it went up, while the note still has that cover.
+      const coverImage = wrote.coverImage && latest.cover === n.cover ? { coverImage: wrote.coverImage } : {}
+      const next = { ...latest, garden: wrote.garden, syncedAt: same ? n.updatedAt : latest.syncedAt, ...(wrote.cid ? { cid: wrote.cid } : {}), ...coverImage }
       setNotes((prev) => (prev ?? []).map((x) => (x.key === n.key ? next : x)))
       putNote(next)
     }
@@ -202,6 +205,18 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const before = new Map(local.map((n) => [n.key, n.updatedAt]))
       bump(m.notes.filter((n) => before.has(n.key) && before.get(n.key) !== n.updatedAt).map((n) => n.key))
       setHeld(m.held.map((n) => n.key))
+      // Covers the garden names that this browser doesn't hold yet.
+      for (const n of m.notes) {
+        const ref = n.coverImage
+        if (!ref || n.cover) continue
+        readCover(session, n.garden ?? 'main', ref).then((cover) => {
+          const latest = notesRef.current.find((x) => x.key === n.key)
+          if (!latest || latest.cover || latest.coverImage?.ref.$link !== ref.ref.$link) return
+          const next = { ...latest, cover }
+          setNotes((prev) => (prev ?? []).map((x) => (x.key === next.key ? next : x)))
+          putNote(next)
+        }).catch(() => {})
+      }
       for (const { mine, theirs } of m.clashes) await pushNote(keepBoth(mine, theirs))
       for (const n of m.push) await pushNote(n)
       setSync({ state: 'saved' })
@@ -286,6 +301,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     else saveTimer.current[n.key] = setTimeout(() => putNote(next), 300)
     pushSoon(next)
     return next
+  }
+
+  // A new cover replaces the note's cover, in this browser and then in the garden.
+  function setCover(key: string, cover: Blob) {
+    const n = notesRef.current.find((x) => x.key === key)
+    if (!n) return
+    const { coverImage: _old, ...rest } = n
+    save({ ...rest, cover })
   }
 
   function onContent(key: string, content: Content) {
@@ -573,7 +596,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           ) : null}
           {notes && view.kind === 'note' && !current ? <p>That note isn&apos;t in this browser.</p> : null}
           {current ? (
-            <WithConnections panelOpen={panelOpen} setPanelOpen={setPanelOpen} panel={
+            <WithConnections panelOpen={panelOpen} setPanelOpen={setPanelOpen}
+              coverButton={<CoverImageButton onSave={(image) => setCover(current.key, image)} />}
+              cover={current.cover ? <Cover image={current.cover} alt={current.title} /> : null}
+              panel={
               <ConnectionsPanel className="w-full md:w-auto shrink-0" title={current.title || 'Untitled'}
                 linksFrom={outgoing(current).map((u) => byUri.get(u)).filter((n): n is Note => !!n && n.key !== current.key)}
                 linksTo={back.get(uriOf(current)) ?? []} tags={current.tags}
@@ -695,6 +721,13 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
       {pub.step === 'error' ? <p>That didn&apos;t work: {pub.message}</p> : null}
     </Modal>
   )
+}
+
+// legacy NotePage.jsx's cover: PodImage, w-full, under the header.
+function Cover({ image, alt }: { image: Blob; alt: string }) {
+  const src = useObjectUrl(image)
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img className="w-full" src={src} alt={alt} /> : null
 }
 
 function Tags({ note, onChange }: { note: Note; onChange: (tags: string[]) => void }) {
