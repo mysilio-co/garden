@@ -36,18 +36,20 @@ function NoteHeaderPublishDropdown({ heading, items }: { heading: string; items:
   )
 }
 
-export default function NoteHeader({ title, author, createdAt, updatedAt, saving = false, onTrash, gardens, currentGarden, onMove, publishHeading, publishItems, openSidebar }: {
+// With no note (a [[title]] link to a title with none), legacy's header had no title, its Created and Last
+// Edit with nothing after them, the trash, and no garden picker or Publish.
+export default function NoteHeader({ title, author, createdAt, updatedAt, saving = false, onTrash, gardens, currentGarden, onMove = () => {}, publishHeading = '', publishItems = [], openSidebar }: {
   title: string
   author: string
-  createdAt: string
-  updatedAt: string
+  createdAt?: string
+  updatedAt?: string
   saving?: boolean
   onTrash?: () => void // absent for a note already in the compost
-  gardens: GardenChoice[]
-  currentGarden: GardenChoice
-  onMove: (id: string) => void
-  publishHeading: string
-  publishItems: PublishItem[]
+  gardens?: GardenChoice[]
+  currentGarden?: GardenChoice
+  onMove?: (id: string) => void
+  publishHeading?: string
+  publishItems?: PublishItem[]
   openSidebar: () => void
 }) {
   return (
@@ -69,7 +71,7 @@ export default function NoteHeader({ title, author, createdAt, updatedAt, saving
             </div>
             <div className="ml-2 opacity-50 flex flex-col sm:flex-row sm:gap-2 items-center">
               <b>Created</b>
-              <span>{getRelativeTime(new Date(createdAt))}</span>
+              <span>{createdAt ? getRelativeTime(new Date(createdAt)) : null}</span>
             </div>
             <div className="ml-2 opacity-50 flex flex-col sm:flex-row sm:gap-2 items-center">
               {saving ? (
@@ -77,7 +79,7 @@ export default function NoteHeader({ title, author, createdAt, updatedAt, saving
               ) : (
                 <>
                   <b>Last Edit</b>
-                  <span> {getRelativeTime(new Date(updatedAt))}</span>
+                  <span>{updatedAt ? ` ${getRelativeTime(new Date(updatedAt))}` : null}</span>
                 </>
               )}
             </div>
@@ -90,8 +92,12 @@ export default function NoteHeader({ title, author, createdAt, updatedAt, saving
                 <Trashcan className="h-6 w-6 text-white" />
               </button>
             ) : null}
-            <GardenPicker gardens={gardens} currentGarden={currentGarden} onChange={onMove} />
-            <NoteHeaderPublishDropdown heading={publishHeading} items={publishItems} />
+            {gardens && currentGarden ? (
+              <>
+                <GardenPicker gardens={gardens} currentGarden={currentGarden} onChange={onMove} />
+                <NoteHeaderPublishDropdown heading={publishHeading} items={publishItems} />
+              </>
+            ) : null}
             <button type="button" onClick={openSidebar}
               className="hidden md:inline-flex lg:hidden -mr-3 h-12 w-12 items-center justify-center rounded-md text-gray-200 hover:text-white">
               <span className="sr-only">Open sidebar</span>

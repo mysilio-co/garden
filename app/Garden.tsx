@@ -27,7 +27,7 @@ import { canPublish, checkPublication, createPublication, listPublications, post
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
 
-type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'compost' }
+type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'title'; name: string } | { kind: 'compost' }
   | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
 
 // The left nav's three sections: the garden itself, the publications, and the automations.
@@ -39,6 +39,9 @@ function readHash(): View {
   const h = typeof window === 'undefined' ? '' : window.location.hash
   const m = /^#\/note\/([a-z2-7]{13})$/.exec(h)
   if (m) return { kind: 'note', rkey: m[1] }
+  // A typed [[title]] link's address, as the legacy app's was the title: its note, or an empty note page.
+  const t = /^#\/title\/(.+)$/.exec(h)
+  if (t) { try { return { kind: 'title', name: decodeURIComponent(t[1]) } } catch {} }
   const p = /^#\/publications\/([A-Za-z0-9._:~-]{1,512})$/.exec(h)
   if (p) return { kind: 'publication', rkey: p[1] }
   if (h === '#/compost') return { kind: 'compost' }
@@ -50,6 +53,7 @@ function readHash(): View {
 function hashOf(v: View): string {
   switch (v.kind) {
     case 'note': return `#/note/${v.rkey}`
+    case 'title': return `#/title/${encodeURIComponent(v.name)}`
     case 'compost': return '#/compost'
     case 'today': return '#/today'
     case 'publications': return '#/publications'
@@ -268,7 +272,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   useEffect(() => {
     if (!focusAfter.current) return
     focusAfter.current = false
-    const el = document.getElementById(view.kind === 'note' ? 'title' : 'view-heading')
+    const el = document.getElementById(view.kind === 'note' || view.kind === 'title' ? 'title' : 'view-heading')
     el?.focus()
   }, [view, notes === null])
 
@@ -300,7 +304,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     for (const n of notes ?? []) if (!n.compostedAt) for (const t of conceptNames(n)) m.set(t, [...(m.get(t) ?? []), n])
     return m
   }, [notes])
-  const current = view.kind === 'note' ? (notes ?? []).find((n) => n.rkey === view.rkey) : undefined
+  const current = view.kind === 'note' ? (notes ?? []).find((n) => n.rkey === view.rkey)
+    : view.kind === 'title' ? byTitle.get(view.name)?.[0] : undefined
+  // A [[title]] link to a title with no note: legacy's note page with nothing in it, and no note made.
+  const missing = !!notes && view.kind === 'title' && !current
   // Each note opens with its connections panel closed, as legacy's note page did.
   useEffect(() => { setPanelOpen(false) }, [current?.key])
 
@@ -444,12 +451,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     }
   }
 
-  // A typed [[title]] link's note: the latest edited of that title, or, for a title with no note yet, a new
-  // note of that title, as a new title in the [[ picker makes one.
-  const conceptHref = (name: string) => { const n = byTitleRef.current.get(name)?.[0]; return n ? `#/note/${n.rkey}` : '#/' }
+  // A typed [[title]] link's note: the latest edited of that title, or, for a title with no note, legacy's empty
+  // note page at the title's address, which makes no note.
+  const conceptHref = (name: string) => { const n = byTitleRef.current.get(name)?.[0]; return n ? `#/note/${n.rkey}` : hashOf({ kind: 'title', name }) }
   function openConcept(name: string) {
-    const n = byTitleRef.current.get(name)?.[0] ?? create(name)
-    go({ kind: 'note', rkey: n.rkey })
+    const n = byTitleRef.current.get(name)?.[0]
+    go(n ? { kind: 'note', rkey: n.rkey } : { kind: 'title', name })
   }
 
   function openUri(uri: string) {
@@ -500,6 +507,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   const pageTitle =
     view.kind === 'note' ? (current?.title || 'Untitled')
+      : view.kind === 'title' ? (current ? current.title || 'Untitled' : '')
       : view.kind === 'compost' ? 'Compost'
       : view.kind === 'publications' ? 'Publications'
       : view.kind === 'publication' ? (pubs?.find((p) => rkeyOf(p.uri) === view.rkey)?.name || 'Publication')
@@ -579,9 +587,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
-      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home'} bare={view.kind === 'note' && !!current}
+      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home'} bare={!!current || missing}
       actions={headerActions(false)}
       header={view.kind === 'home' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
+        : missing ? (openSidebar) => <NoteHeader title="" author={`@${handle ?? did}`} onTrash={() => {}} openSidebar={openSidebar} />
         : current ? (openSidebar) => (
           <NoteHeader title={current.title || 'Untitled'} author={`@${handle ?? did}`} createdAt={current.createdAt} updatedAt={current.updatedAt}
             onTrash={current.compostedAt ? undefined : () => toCompost(current)}
@@ -622,6 +631,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <Compost notes={compost} restore={restore} destroy={destroy} />
           ) : null}
           {notes && view.kind === 'note' && !current ? <p>That note isn&apos;t in this browser.</p> : null}
+          {missing ? (
+            <WithConnections panelOpen={panelOpen} setPanelOpen={setPanelOpen}
+              coverButton={<CoverImageButton onSave={() => {}} />}
+              panel={<ConnectionsPanel className="w-full md:w-auto shrink-0" title="" linksFrom={[]} linksTo={[]} tags={[]}
+                open={(n) => go({ kind: 'note', rkey: n.rkey })} openTag={() => {}} onClose={() => setPanelOpen(false)} />}>
+              {null}
+            </WithConnections>
+          ) : null}
           {current ? (
             <WithConnections panelOpen={panelOpen} setPanelOpen={setPanelOpen}
               coverButton={<CoverImageButton onSave={(image) => setCover(current.key, image)} />}

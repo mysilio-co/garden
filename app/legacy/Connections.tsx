@@ -58,7 +58,7 @@ const NoteLink = ({ note, open }: { note: Note; open: (n: Note) => void }) => (
 export function ConnectionsPanel({ title, linksFrom, namesFrom = [], linksTo, tags, open, openName = () => {}, openTag, onClose, className = '', ref }: {
   ref?: React.Ref<HTMLElement>
   title: string; linksFrom: Note[]; linksTo: Note[]; tags: string[]
-  namesFrom?: string[] // [[title]] links to titles with no note yet, a pill each, as legacy's LinkToItem by name
+  namesFrom?: string[] // [[title]] links to titles with no note, a pill each to the title's address, as legacy's LinkToItem
   open: (n: Note) => void; openName?: (name: string) => void; openTag: (tag: string) => void; onClose: () => void; className?: string
 }) {
   const [activeTab, setActiveTab] = useState<Tab>('links')
@@ -79,7 +79,7 @@ export function ConnectionsPanel({ title, linksFrom, namesFrom = [], linksTo, ta
           <div className="flex flex-row flex-wrap gap-3">
             {linksFrom.map((n) => <NoteLink key={n.key} note={n} open={open} />)}
             {namesFrom.map((name) => (
-              <a key={`name:${name}`} href="#/" onClick={(e) => { e.preventDefault(); openName(name) }}><Label>{name}</Label></a>
+              <a key={`name:${name}`} href={`#/title/${encodeURIComponent(name)}`} onClick={(e) => { e.preventDefault(); openName(name) }}><Label>{name}</Label></a>
             ))}
           </div>
           <h4 className="text-lg mt-4 mb-2">links to {title}</h4>
