@@ -57,8 +57,20 @@ const cards = (page) => page.evaluate(() => {
   })
 })
 
-test("a garden's notes are cards, newest first, each 384 px tall with a rounded shadowed edge", async () => {
+async function editSoItBecomesLastEdited(page, name) {
+  await page.locator('h3', { hasText: new RegExp(`^${name}$`) }).first().click()
+  await page.waitForTimeout(LEGACY ? 4000 : 800)
+  await page.locator('[contenteditable="true"]').last().click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' ')
+  await page.waitForTimeout(LEGACY ? 4000 : 800)
+  if (LEGACY) { await page.getByText(process.env.GARDEN_PARITY_LEGACY_GARDEN, { exact: true }).first().click(); await page.waitForTimeout(3500) }
+  else await toGardens(page)
+}
+
+test("a garden's notes are cards, the last edited first, each 384 px tall with a rounded shadowed edge", async () => {
   const { page, context } = await gardenWithNotes(1366)
+  for (const name of NOTES) await editSoItBecomesLastEdited(page, name)
   const cs = await cards(page)
   assert.deepEqual(cs.map((c) => c.title), ['Fern', 'Lichen', 'Moss'])
   for (const c of cs) {
