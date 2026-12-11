@@ -63,8 +63,9 @@ export function mergeNotes(local: Note[], remote: Note[], published: Map<string,
 // The garden's version, with what only this browser knows about the note kept.
 function keepLocal(r: Note, l: Note): Note {
   const { publishedAt, publishedSite, publishedPath, publishedUpdatedAt } = l
-  // The cover image this browser holds, while it is the one the garden's version names.
-  const cover = l.cover && l.coverImage && r.coverImage?.ref.$link === l.coverImage.ref.$link ? { cover: l.cover } : {}
+  // The cover image this browser holds: one uploaded, while the garden's version names it; one kept only here,
+  // until the garden's version names a cover of its own.
+  const cover = l.cover && (l.coverImage ? r.coverImage?.ref.$link === l.coverImage.ref.$link : !r.coverImage) ? { cover: l.cover } : {}
   return { ...r, ...cover, ...(publishedAt ? { publishedAt, publishedSite, publishedUpdatedAt } : {}), ...(publishedPath ? { publishedPath } : {}) }
 }
 
