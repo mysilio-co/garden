@@ -104,3 +104,15 @@ test("closing the connections brings the column back", async () => {
   assert.ok(column, 'the column did not come back')
   await context.close()
 })
+
+test('from 640 to 767 px with the connections open, the editor keeps its toolbar width and the panel starts beside it', async () => {
+  for (const width of [640, 700, 767]) {
+    const { page, context } = await openNote(width)
+    await openConnections(page)
+    const { panel } = await layout(page)
+    const editor = await page.locator('[contenteditable="true"]').last().boundingBox()
+    assert.ok(panel, `no panel at ${width}`)
+    assert.deepEqual([Math.round(editor.x), Math.round(editor.width), panel.box[0]], [40, 364, 444], `the editor's x and width and the panel's left edge at ${width}`)
+    await context.close()
+  }
+})
