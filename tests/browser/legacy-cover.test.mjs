@@ -218,3 +218,15 @@ test('"cancel" leaves the dialog open, at the first step and in the cropper', as
   assert.ok(d && d.cropper, 'the cropper closed')
   await context.close()
 })
+
+const THE_OLD_APP_LEFT_THE_COVER_BUTTON_UNNAMED = LEGACY && "the old app's cover button has no name, a gap the rebuild closes"
+const THE_NAME_COMES_WITH_THE_COVER_UPLOAD_PIECE = !LEGACY && 'the name comes with the cover-upload piece'
+
+test('the cover button is named "Cover image" for a screen reader', { skip: THE_OLD_APP_LEFT_THE_COVER_BUTTON_UNNAMED, todo: THE_NAME_COMES_WITH_THE_COVER_UPLOAD_PIECE }, async () => {
+  const { page, context } = await openNote(1366)
+  const { buttons } = await notePage(page)
+  const named = await page.getByRole('button', { name: 'Cover image', exact: true }).boundingBox()
+  assert.ok(named, 'no button named Cover image')
+  assert.deepEqual([named.x, named.y].map(Math.round), buttons[0].slice(0, 2), 'the named button is not the column\'s first')
+  await context.close()
+})
