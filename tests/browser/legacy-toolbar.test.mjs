@@ -66,3 +66,62 @@ test('the eighth control makes a link: with words selected it asks for the addre
   assert.ok(asks, 'no prompt or field for the address')
   await context.close()
 })
+
+// The link control's form and bar, as the old app's (Plate's floating link form).
+async function linkFormAfterControl(page) {
+  const editor = page.locator('[contenteditable="true"]').last()
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('Grows on oak')
+  await page.keyboard.press('Shift+Home')
+  const [x, y, w, h] = (await controls(page))[7]
+  await page.mouse.click(x + w / 2, y + h / 2)
+  await page.waitForTimeout(800)
+}
+const visibleInput = (page, placeholder) => page.locator(`input[placeholder="${placeholder}"]`).filter({ visible: true })
+
+test("the link control opens a floating form: 'Paste link' focused, then 'Text to display', each 288 by 32", async () => {
+  const { page, context } = await openNote(1366)
+  await linkFormAfterControl(page)
+  for (const ph of ['Paste link', 'Text to display']) {
+    const b = await visibleInput(page, ph).boundingBox()
+    assert.ok(b, `no '${ph}' field`)
+    assert.deepEqual([Math.round(b.width), Math.round(b.height)], [288, 32], `'${ph}' is ${b.width} by ${b.height}`)
+  }
+  assert.equal(await visibleInput(page, 'Paste link').evaluate((e) => e === document.activeElement), true, "'Paste link' isn't focused")
+  await context.close()
+})
+
+test('an address and Enter make a link to it, underlined in my-purple', async () => {
+  const { page, context } = await openNote(1366)
+  await linkFormAfterControl(page)
+  await page.keyboard.type('https://oak.example')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(800)
+  const link = page.locator('[contenteditable] a[href="https://oak.example"]').first()
+  assert.equal(await link.count(), 1, 'no link to the address')
+  assert.deepEqual(await link.evaluate((a) => [getComputedStyle(a).color, getComputedStyle(a).textDecorationLine]), ['rgb(148, 76, 125)', 'underline'])
+  await context.close()
+})
+
+test('inside a link a bar offers Edit link, Open link in a new tab, and unlinking', async () => {
+  const { page, context } = await openNote(1366)
+  await linkFormAfterControl(page)
+  await page.keyboard.type('https://oak.example')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(800)
+  await page.locator('[contenteditable] a[href="https://oak.example"]').first().click()
+  await page.waitForTimeout(800)
+  assert.equal(await page.getByRole('button', { name: 'Edit link' }).filter({ visible: true }).count(), 1, 'no Edit link')
+  const open = page.getByRole('link', { name: 'Open link in a new tab' }).filter({ visible: true })
+  assert.equal(await open.count(), 1, 'no Open link in a new tab')
+  assert.equal(await open.getAttribute('target'), '_blank')
+  // The old unlink button is an icon beside the open link.
+  const after = await page.evaluate(() => {
+    const o = [...document.querySelectorAll('a')].find((a) => a.textContent.includes('Open link in a new tab') || a.getAttribute('aria-label') === 'Open link in a new tab' || a.title === 'Open link in a new tab')
+    const n = o && o.parentElement && [...o.parentElement.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().x > o.getBoundingClientRect().x)
+    return n ? n.length : 0
+  })
+  assert.ok(after >= 1, 'no unlink button after Open link')
+  await context.close()
+})
