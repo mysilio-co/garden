@@ -15,8 +15,18 @@ async function open(viewport = { width: 1360, height: 768 }) {
   await ready(page)
   return { page, context, errors }
 }
+async function openTheGardensPage(page) {
+  const entry = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Your garden', exact: true })
+  if (await entry.isVisible().catch(() => false)) await entry.click()
+  else {
+    await page.getByRole('button', { name: 'Open sidebar' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Your garden', exact: true }).click()
+  }
+  await page.waitForTimeout(300)
+}
+
 async function noteCard(page, title) {
-  await toGardens(page)
+  await openTheGardensPage(page)
   const card = page.locator('h3', { hasText: title }).first()
   await card.waitFor({ timeout: 5000 })
   return card
