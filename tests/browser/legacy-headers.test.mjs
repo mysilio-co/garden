@@ -139,3 +139,79 @@ test('from 1024 px there is no menu button, and the bar is 72 px tall with New a
     await context.close()
   }
 })
+
+// A note's page uses the old NoteHeader. In the old app the note is made by the garden header's New,
+// named in its dialog; here, by New note and its title.
+async function openNotePage(width) {
+  const { page, context } = await openGardenPage(1366)
+  if (LEGACY) {
+    const card = page.getByText('Moss', { exact: true })
+    if (await card.count()) await card.first().click()
+    else {
+      await page.getByRole('button', { name: /^New/ }).first().click()
+      await page.locator('#name').fill('Moss')
+      await page.getByRole('button', { name: 'Create' }).click()
+      await page.waitForTimeout(3000)
+      await page.getByText('Moss', { exact: true }).first().click()
+    }
+    await page.waitForTimeout(4000)
+  } else {
+    await page.getByRole('button', { name: 'New note' }).click()
+    await page.locator('#title').waitFor()
+    await page.keyboard.type('Moss')
+    await page.waitForTimeout(400)
+  }
+  await page.setViewportSize({ width, height: 844 })
+  await page.waitForTimeout(600)
+  return { page, context }
+}
+
+const measureNote = (page) => page.evaluate(() => {
+  const vis = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+  const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round) }
+  const publish = [...document.querySelectorAll('button')].filter(vis).find((b) => b.textContent.trim().startsWith('Publish'))
+  let bar = publish
+  while (bar && bar !== document.body) {
+    const s = getComputedStyle(bar)
+    if ((s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none') && bar.getBoundingClientRect().width >= window.innerWidth - 256) break
+    bar = bar.parentElement
+  }
+  const texts = bar ? [...bar.querySelectorAll('*')].filter((e) => vis(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) : []
+  const title = texts.sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0]
+  return {
+    bar: bar && { box: box(bar), image: getComputedStyle(bar).backgroundImage.slice(0, 15) },
+    title: title && { x: Math.round(title.getBoundingClientRect().x), y: Math.round(title.getBoundingClientRect().y), size: getComputedStyle(title).fontSize, weight: getComputedStyle(title).fontWeight },
+    opener: box([...document.querySelectorAll('button')].filter(vis).find((b) => /Open sidebar/.test(b.textContent))),
+    publish: box(publish),
+  }
+})
+
+test("a note's header is the gradient bar: 160 px tall below 768 px, 96 px from 768, with a 36 px black title at 16, 16", async () => {
+  for (const [width, height, x] of [[390, 160, 16], [890, 96, 16], [1366, 96, 272]]) {
+    const { page, context } = await openNotePage(width)
+    const m = await measureNote(page)
+    assert.ok(m.bar, `no header bar holding Publish at ${width}`)
+    assert.equal(m.bar.image, 'linear-gradient', `the bar at ${width}`)
+    assert.equal(m.bar.box[3], height, `the bar's height at ${width}`)
+    assert.deepEqual(m.title, { x, y: 16, size: '36px', weight: '900' }, `the title at ${width}`)
+    await context.close()
+  }
+})
+
+test("a note's menu button: in the title row below 768 px, at the right of the actions from 768 to 1023, gone from 1024", async () => {
+  for (const [width, opener, publish] of [
+    [390, [326, 16, 48, 48], [190, 104, 104, 40]],
+    [767, [703, 16, 48, 48], [190, 104, 104, 40]],
+    [768, [716, 12, 48, 48], [596, 16, 104, 40]],
+    [890, [838, 12, 48, 48], [718, 16, 104, 40]],
+    [1024, null, [904, 16, 104, 40]],
+    [1366, null, [1246, 16, 104, 40]],
+  ]) {
+    const { page, context } = await openNotePage(width)
+    const m = await measureNote(page)
+    if (opener) near(m.opener, opener, `the menu button at ${width}`)
+    else assert.equal(m.opener, null, `a menu button shows at ${width}`)
+    near(m.publish, publish, `Publish at ${width}`)
+    await context.close()
+  }
+})
