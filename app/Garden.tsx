@@ -5,6 +5,7 @@ import NoteEditor from './NoteEditor'
 import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import GardenHeader from './legacy/GardenHeader'
+import NoteHeader from './legacy/NoteHeader'
 import Search from './legacy/Search'
 import Modal from './legacy/Modal'
 import Cards from './legacy/Cards'
@@ -515,6 +516,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     </>
   )
 
+  // The one garden a note lives in here, as legacy's garden picker names it; there is nowhere else to move it yet.
+  const theGarden = { id: 'garden', title: 'Your garden' }
   // legacy's Search and New: as they were in a garden's header (exact), fitted to the default header elsewhere.
   const headerActions = (exact: boolean) => (
     <>
@@ -528,7 +531,17 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
       onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || (view.kind === 'note' && panelOpen)}
       actions={headerActions(false)}
-      header={view.kind === 'home' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} /> : undefined}>
+      header={view.kind === 'home' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
+        : current ? (openSidebar) => (
+          <NoteHeader title={current.title || 'Untitled'} author={`@${handle ?? did}`} createdAt={current.createdAt} updatedAt={current.updatedAt}
+            onTrash={current.compostedAt ? undefined : () => toCompost(current)}
+            gardens={[theGarden]} currentGarden={theGarden} onMove={() => {}}
+            publishHeading={current.publishedAt ? 'Published' : 'Publish to'}
+            publishItems={current.compostedAt ? [] : current.publishedAt
+              ? [{ label: 'Publish again…', onClick: () => startPublish(current) }, { label: 'Unpublish', onClick: () => doUnpublish(current) }]
+              : [{ label: 'A publication…', onClick: () => startPublish(current) }]}
+            openSidebar={openSidebar} />
+        ) : undefined}>
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
             <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>
@@ -588,12 +601,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                   const body = document.querySelector<HTMLElement>('.note-editor .ProseMirror, .ProseMirror')
                   if (body) body.focus(); else (e.target as HTMLInputElement).blur()
                 }} />
-              <p className="note-dates">
-                Planted {day(current.createdAt)} · Last tended {day(current.updatedAt)}
-                {current.publishedAt ? (
-                  <> · <strong className="pub-state">{current.publishedUpdatedAt === current.updatedAt ? 'Published' : 'Published, edited since'}</strong></>
-                ) : null}
-              </p>
+              {current.publishedAt ? (
+                <p className="note-dates"><strong className="pub-state">{current.publishedUpdatedAt === current.updatedAt ? 'Published' : 'Published, edited since'}</strong></p>
+              ) : null}
               <Tags note={current} onChange={(tags) => save({ ...current, tags })} />
               <NoteEditor
                 noteKey={current.key}
@@ -603,15 +613,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 onChange={(c) => onContent(current.key, c)}
                 onOpenLink={openUri}
               />
-              {!current.compostedAt ? (
-                <div className="note-actions flex flex-row flex-wrap items-center gap-1 mt-6">
-                  <button type="button" className={btn('primary')} onClick={() => startPublish(current)}>
-                    {current.publishedAt ? 'Publish again' : 'Publish…'}
-                  </button>
-                  {current.publishedAt ? <button type="button" className={btn()} onClick={() => doUnpublish(current)}>Unpublish</button> : null}
-                  <button type="button" className={btn()} onClick={() => toCompost(current)}>Move to compost</button>
-                </div>
-              ) : null}
             </article>
             </WithConnections>
           ) : null}
@@ -707,10 +708,6 @@ function Tags({ note, onChange }: { note: Note; onChange: (tags: string[]) => vo
         }} />
     </div>
   )
-}
-
-function day(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void; create: () => void }) {
