@@ -58,12 +58,14 @@ test('at 1024 px and wider the sidebar stays open beside the page: 256 px of gre
   }
 })
 
-test('below 1024 px the sidebar hides behind one menu button, 48 px square, at the right of an 80 px header', async () => {
+// Where the button sits depends on the page's header (the old app has three), so its place is tested with each header.
+test('below 1024 px the sidebar hides behind one menu button, 48 px square, in the header', async () => {
   for (const width of [390, 640, 890, 1023]) {
     const { page, context } = await open(NAV_PAGE, width)
     assert.equal(await staticLogo(page).count(), 0, `the sidebar shows at ${width}`)
     assert.equal(await opener(page).count(), 1, `menu buttons at ${width}`)
-    assert.deepEqual(await box(opener(page)), [width - 64, 16, 48, 48], `the menu button at ${width}`)
+    const [, y, w, h] = await box(opener(page))
+    assert.ok(w === 48 && h === 48 && y + h <= 80, `the menu button at ${width}: ${w} by ${h} at y ${y}`)
     await context.close()
   }
 })
