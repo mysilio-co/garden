@@ -45,9 +45,13 @@ export function launch() {
   return chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 }
 
-/** Back to the Gardens page, where New note is: a note's page has the old NoteHeader, which has no New. */
+/**
+ * Back to the Gardens page, where New note is. It goes by the page's address, since a note's address
+ * shows the garden header for a moment while the notes load.
+ */
 export async function toGardens(page) {
-  if (await page.getByRole('button', { name: 'New note' }).isVisible().catch(() => false)) return
+  const atTheGardensPage = await page.evaluate(() => ['', '#', '#/'].includes(location.hash))
+  if (atTheGardensPage && await page.getByRole('button', { name: 'New note' }).isVisible().catch(() => false)) return
   const inNav = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Gardens', exact: true })
   if (await inNav.isVisible().catch(() => false)) await inNav.click()
   else {

@@ -532,6 +532,29 @@ test('a note goes into the private garden as a draft whose site is the garden, o
   await context.close()
 })
 
+test("a reload onto a note's address never shows the garden header's New or Search before the note", { todo: 'the note page shows the garden header while the notes load; the fix is its own piece' }, async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Fern')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Fronds unrolling.')
+  await page.waitForTimeout(1500)
+  await page.addInitScript(() => {
+    window.gardenHeaderSeenOnANotesAddress = false
+    const look = () => {
+      const onANotesAddress = location.hash.startsWith('#/note/')
+      const newOrSearchShows = [...document.querySelectorAll('button, input')].some((e) => e.offsetParent !== null && /^New note|^Search/.test((e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.textContent || '').trim()))
+      if (onANotesAddress && newOrSearchShows) window.gardenHeaderSeenOnANotesAddress = true
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await page.reload()
+  await body(page).waitFor()
+  await page.waitForTimeout(1000)
+  assert.equal(await page.evaluate(() => window.gardenHeaderSeenOnANotesAddress), false)
+  await context.close()
+})
+
 test('another browser signed in as the same person sees the same notes', async () => {
   const { page, context } = await open()
   await newNote(page, 'Fern')
