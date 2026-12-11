@@ -15,6 +15,17 @@ async function open(viewport = { width: 1360, height: 768 }) {
   await ready(page)
   return { page, context, errors }
 }
+async function noteCard(page, title) {
+  await toGardens(page)
+  const card = page.locator('h3', { hasText: title }).first()
+  await card.waitFor({ timeout: 5000 })
+  return card
+}
+
+async function openNoteFromItsCard(page, title) {
+  await (await noteCard(page, title)).click()
+  await page.locator('#title').waitFor()
+}
 const active = (page) => page.evaluate(() => document.activeElement?.id || String(document.activeElement?.className ?? ''))
 const body = (page) => page.locator('.ProseMirror')
 
@@ -50,19 +61,21 @@ test('a New note left with no title and no text is not kept', async () => {
   await newNote(page)
   await page.getByRole('button', { name: 'Today' }).click()
   await page.waitForTimeout(300)
-  assert.equal(await page.locator('.side-list').getByText('Untitled').count(), 0)
+  await toGardens(page)
+  assert.equal(await page.locator('h3', { hasText: /^Untitled$/ }).count(), 0)
   await context.close()
 })
 
-test('at 390 px the drawer shows several notes', async () => {
+test('at 390 px the drawer shows every garden entry within the screen', async () => {
   const { page, context } = await open({ width: 390, height: 844 })
-  for (let i = 0; i < 8; i++) { await newNote(page, `Note ${i}`); await page.waitForTimeout(50) }
   await page.getByRole('button', { name: 'Open sidebar' }).click()
   const drawer = page.getByRole('dialog')
   await drawer.waitFor()
   await page.waitForTimeout(400)
-  const visible = await drawer.locator('.side-link').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }).length)
-  assert.ok(visible >= 5, `${visible} notes visible in the drawer`)
+  for (const name of [/^Your garden$/, /^Compost/]) {
+    const entry = await drawer.getByRole('button', { name }).first().boundingBox()
+    assert.ok(entry && entry.y >= 0 && entry.y + entry.height <= 844 && entry.x + entry.width <= 390, `${name} is not within the screen`)
+  }
   await context.close()
 })
 
@@ -267,7 +280,8 @@ test('the left nav has Garden, Publications and Automations, and each opens with
   for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Gardens', 'Your garden']]) {
     await section(page, name).click()
     await page.waitForTimeout(100)
-    assert.equal(await section(page, name).getAttribute('aria-current'), 'page')
+    const markedCurrent = name === 'Gardens' ? section(page, 'Your garden') : section(page, name)
+    assert.equal(await markedCurrent.getAttribute('aria-current'), 'page')
     assert.equal(await active(page), 'view-heading')
     assert.equal(await page.locator('#view-heading').innerText(), heading)
   }
@@ -515,9 +529,7 @@ test('another browser signed in as the same person sees the same notes', async (
   await page.keyboard.type('Fronds unrolling.')
   await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Fern'), MAIN, { timeout: 5000 })
   await asSecondBrowser(page)
-  const nav = page.getByRole('navigation', { name: 'Notes' })
-  await nav.getByRole('button', { name: /^Fern/ }).waitFor({ timeout: 5000 })
-  await nav.getByRole('button', { name: /^Fern/ }).click()
+  await openNoteFromItsCard(page, /^Fern/)
   assert.match(await body(page).innerText(), /Fronds unrolling\./)
   await context.close()
 })
@@ -535,11 +547,13 @@ test('a note moved to the compost leaves the garden for the compost space', asyn
   await context.close()
 })
 
-test('the sidebar says notes live in the private garden, not only in this browser', async () => {
+test('the sidebar says nothing about notes living in the private garden', async () => {
   const { page, context } = await open()
-  const side = await page.locator('.side-note').first().innerText()
-  assert.match(side, /private garden/)
-  assert.doesNotMatch(side, /kept in this browser only/)
+  await page.waitForTimeout(800)
+  const sidebarText = await page.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right <= 257 && [...e.children].every((c) => !c.textContent.trim()) })
+    .map((e) => e.textContent).join(' '))
+  assert.doesNotMatch(sidebarText, /private garden/i)
   await context.close()
 })
 
@@ -604,7 +618,7 @@ test('an edit made offline is still there after a reload', async () => {
   await page.waitForTimeout(1800)
   await page.reload()
   await ready(page)
-  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Oak/ }).click()
+  await openNoteFromItsCard(page, /^Oak/)
   assert.match(await body(page).innerText(), /First words\. Written offline\./)
   await context.close()
 })
@@ -654,7 +668,7 @@ test("two clashes on one note make two numbered copies of this browser's version
   await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Elm'), MAIN, { timeout: 5000 })
   for (const [other, mine] of [['Other A.', ' Mine A.'], ['Other B.', ' Mine B.']]) {
     await editElsewhere(page, 'Elm', other)
-    await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Elm$/ }).click()
+    await openNoteFromItsCard(page, /^Elm$/)
     await body(page).click()
     await page.keyboard.press('End')
     await page.keyboard.type(mine)
@@ -681,7 +695,7 @@ test('when the space calls answer 404, notes stay in the browser, Garden says so
   assert.equal(await spaceCalls(), before, 'Garden kept calling a server without spaces')
   assert.equal(await page.evaluate(() => localStorage.getItem('garden:server-without-spaces')), '1')
   await page.reload()
-  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Moss/ }).waitFor({ timeout: 5000 })
+  await noteCard(page, /^Moss/)
   await context.close()
 })
 
@@ -702,7 +716,7 @@ test('a note from before the garden stays in the browser until the person presse
   await page.reload()
   await ready(page)
   await page.getByText('1 note is kept only in this browser').waitFor({ timeout: 5000 })
-  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Old note/ }).waitFor()
+  await noteCard(page, /^Old note/)
   await page.waitForTimeout(1000)
   const inGarden = () => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Old note'), MAIN)
   assert.equal(await inGarden(), false, 'the old note was copied to the garden before the click')
@@ -732,7 +746,7 @@ test('editing a note from before the garden keeps it in the browser until Move',
   await page.reload()
   await ready(page)
   await page.getByText('1 note is kept only in this browser').waitFor({ timeout: 5000 })
-  await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Held note/ }).click()
+  await openNoteFromItsCard(page, /^Held note/)
   await body(page).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' Edited while held.')
@@ -769,13 +783,13 @@ test('Publications and Automations say the site lives in its own repo, and nothi
   await context.close()
 })
 
-test('below 1024 px any choice in the drawer closes it: a note, Today, the compost', async () => {
+test('below 1024 px any choice in the drawer closes it: a garden, Today, the compost', async () => {
   const { page, context } = await open({ width: 390, height: 844 })
   await newNote(page, 'Moss')
   await page.keyboard.press('Enter')
   await page.keyboard.type('Green.')
   await page.waitForTimeout(300)
-  for (const name of [/^Moss/, /^Today$/, /^Compost/]) {
+  for (const name of [/^Your garden$/, /^Today$/, /^Compost/]) {
     await page.getByRole('button', { name: 'Open sidebar' }).click()
     await page.waitForTimeout(400)
     await page.getByRole('dialog').getByRole('button', { name }).first().click()

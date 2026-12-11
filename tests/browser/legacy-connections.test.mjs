@@ -32,9 +32,8 @@ async function threeNotes(page) {
   await ready(page)
 }
 async function openNote(page, title) {
-  const nav = page.getByRole('navigation', { name: 'Notes' })
-  if (await nav.first().isVisible()) await nav.first().getByRole('button', { name: new RegExp(`^${title}`) }).click()
-  else { await page.getByRole('button', { name: 'Open sidebar' }).click(); await page.waitForTimeout(400); await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${title}`) }).click(); await page.waitForTimeout(400) }
+  await toGardens(page)
+  await page.locator('h3', { hasText: new RegExp(`^${title}$`) }).first().click()
   await page.locator('#title').waitFor()
 }
 
