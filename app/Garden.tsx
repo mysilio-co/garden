@@ -67,10 +67,12 @@ const today = () => new Date().toISOString().slice(0, 10)
 const PENDING = 'garden:pending-publish'
 const PENDING_VIEW = 'garden:pending-view'
 
+type ExistingPublicationUri = string
+type PublicationChoice = ExistingPublicationUri | 'new'
+
 type Pub =
   | { step: 'ask-scope'; note: Note }
-  // `choice` is an existing publication's AT address, or 'new' for the one described in `draft`.
-  | { step: 'confirm'; note: Note; pubs: Publication[]; choice: string; draft: NewPublication; keepLinks: boolean }
+  | { step: 'confirm'; note: Note; pubs: Publication[]; choice: PublicationChoice; draftOfNewPublication: NewPublication; keepLinks: boolean }
   | { step: 'working'; note: Note; action?: 'unpublish' }
   | { step: 'done'; note: Note; uri: string; publication: string }
   | { step: 'unpublished'; note: Note }
@@ -359,7 +361,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     try { pubs = await listPublications(session) } catch {}
     const was = n.publishedSite && publicationUri(n.publishedSite)
     const choice = (was && pubs.some((p) => p.uri === was) ? was : pubs[0]?.uri) ?? 'new'
-    setPub({ step: 'confirm', note: n, pubs, choice, draft: { name: '', url: '', description: '' }, keepLinks: false })
+    setPub({ step: 'confirm', note: n, pubs, choice, draftOfNewPublication: { name: '', url: '', description: '' }, keepLinks: false })
   }
 
   function askScope(n: Note) {
@@ -367,7 +369,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     requestPublishScope()
   }
 
-  async function doPublish(n: Note, choice: string, draft: NewPublication, keepLinks: boolean, chosenName = '') {
+  async function doPublish(n: Note, choice: PublicationChoice, draft: NewPublication, keepLinks: boolean, chosenName = '') {
     setPub({ step: 'working', note: n })
     try {
       const publication = choice === 'new' ? await createPublication(session, draft) : null
@@ -643,8 +645,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           onClose={() => setPub(null)}
           onAskScope={() => askScope(pub.note)}
           onChoice={(choice) => pub.step === 'confirm' && setPub({ ...pub, choice })}
-          onDraft={(draft) => pub.step === 'confirm' && setPub({ ...pub, choice: 'new', draft })}
-          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.choice, pub.draft, pub.keepLinks, pub.pubs.find((p) => p.uri === pub.choice)?.name)}
+          onDraft={(draft) => pub.step === 'confirm' && setPub({ ...pub, choice: 'new', draftOfNewPublication: draft })}
+          onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.choice, pub.draftOfNewPublication, pub.keepLinks, pub.pubs.find((p) => p.uri === pub.choice)?.name)}
           onKeepLinks={(keep) => pub.step === 'confirm' && setPub({ ...pub, keepLinks: keep })}
         />
       ) : null}
@@ -656,7 +658,7 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
   pub: Pub; handle: string; unpublishedLinks: Note[]; onClose: () => void; onAskScope: () => void
   onChoice: (uri: string) => void; onDraft: (d: NewPublication) => void; onPublish: () => void; onKeepLinks: (keep: boolean) => void
 }) {
-  const problem = pub.step === 'confirm' && pub.choice === 'new' ? checkPublication(pub.draft) : null
+  const problem = pub.step === 'confirm' && pub.choice === 'new' ? checkPublication(pub.draftOfNewPublication) : null
   const removing = pub.step === 'unpublished' || (pub.step === 'working' && pub.action === 'unpublish')
   const publishOff = pub.step === 'confirm' && (!!problem || (pub.choice !== 'new' && !publicationUri(pub.choice)))
   const title = pub.note.title || 'Untitled'
@@ -690,7 +692,7 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
             <label className="flex items-baseline gap-2"><input type="radio" name="publication" className="text-my-green focus:ring-my-green" checked={pub.choice === 'new'} onChange={() => onChoice('new')} /> {pub.pubs.length ? 'A new publication' : 'Name your publication'}</label>
             {pub.choice === 'new' ? (
               <div className="pl-6">
-                <PublicationFields draft={pub.draft} onDraft={onDraft} urlPlaceholder={`https://${handle}`} />
+                <PublicationFields draft={pub.draftOfNewPublication} onDraft={onDraft} urlPlaceholder={`https://${handle}`} />
                 <p className="text-sm text-gray-500 mt-2">The web address is where the publication&apos;s site will be. Garden writes the publication to your account when you press Publish, not before.</p>
               </div>
             ) : null}
