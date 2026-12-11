@@ -5,7 +5,7 @@
 // picker's own input styles, and the form hands it to the page's sign-in. Legacy's terms line linked a terms
 // page this app doesn't have; a line on where the password is asked stands in its place.
 import type { FormEvent } from 'react'
-import ReactLoader from 'react-loader-spinner'
+import { Loader } from './elements'
 import { Logo } from './logo'
 
 // legacy components/icons.jsx ArrowCircleRight, its fill as it was.
@@ -16,14 +16,6 @@ const ArrowCircleRight = ({ className = '' }: { className?: string }) => (
     <path fill="#0E90A3"
       d="M7.66 10.853a.494.494 0 0 1-.353-.146.503.503 0 0 1 0-.707l2-2-2-2a.503.503 0 0 1 0-.707.503.503 0 0 1 .706 0l2.354 2.354a.503.503 0 0 1 0 .706l-2.354 2.354c-.1.1-.226.146-.353.146z" />
   </svg>
-)
-
-// legacy components/elements.jsx Loader, its colours as they were. React 19 drops defaultProps on function
-// components, so the package's default visible: true is passed here by hand.
-const Loader = ({ className }: { className?: string }) => (
-  <div className={className} role="status" aria-label="Opening your server">
-    <ReactLoader visible type="MutatingDots" color="#0e90a3" secondaryColor="#579f89" height={120} width={120} />
-  </div>
 )
 
 export default function Login({ onSubmit, loggingIn, disabled, message, resolverHost }: {
@@ -51,7 +43,7 @@ export default function Login({ onSubmit, loggingIn, disabled, message, resolver
               </div>
             </div>
             {loggingIn ? (
-              <Loader className="flex flex-row justify-center" />
+              <Loader className="flex flex-row justify-center" label="Opening your server" />
             ) : (
               <button type="submit" disabled={disabled}
                 className="flex flex-row items-center btn-sm p-3 md:btn-md btn-filled btn-square bg-white text-my-green h-10">

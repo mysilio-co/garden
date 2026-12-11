@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OAuthCallbackError } from '@atproto/oauth-client-browser'
 import Garden from './Garden'
 import Login from './legacy/Login'
+import { Loader } from './legacy/elements'
 import {
   HANDLE_RESOLVER,
   PUBLISH_SCOPE,
@@ -116,6 +117,16 @@ export default function Home() {
           await requestScope(state.session, state.handle, hasPublish ? PUBLISH_SCOPE : SIGN_IN_SCOPE)
         }}
       />
+    )
+  }
+
+  // As legacy's index page did while it didn't yet know whether anyone was signed in: the loader, never the
+  // login, until the stored session is restored or found absent. The static export renders this state too.
+  if (state.kind === 'starting') {
+    return (
+      <div className="page" id="page">
+        <Loader className="flex flex-row justify-center mt-36" label="Loading" />
+      </div>
     )
   }
 
