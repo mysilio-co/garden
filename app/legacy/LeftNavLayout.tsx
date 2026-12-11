@@ -31,7 +31,7 @@ function navItemIconClasses(item: NavItem, { hover = false } = {}) {
 function NavigationItem({ item, subItem = false }: { item: NavItem; subItem?: boolean }) {
   return (
     <>
-      <button type="button" className={classNames(navItemClasses(item, { hover: true, subItem }), 'w-full text-left')}
+      <button type="button" className={classNames(navItemClasses(item, { hover: true, subItem }), subItem ? 'text-left' : 'w-full text-left')}
         aria-current={item.current ? 'page' : undefined} onClick={item.onClick}>
         {item.icon ? <item.icon className={navItemIconClasses(item, { hover: true })} aria-hidden="true" /> : null}
         {item.name}
