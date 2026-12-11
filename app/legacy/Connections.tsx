@@ -55,10 +55,11 @@ const NoteLink = ({ note, open }: { note: Note; open: (n: Note) => void }) => (
 )
 
 // It takes the ref the slide's Transition hands it, as legacy's forwardRef did (a plain prop in React 19).
-export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTag, onClose, className = '', ref }: {
+export function ConnectionsPanel({ title, linksFrom, namesFrom = [], linksTo, tags, open, openName = () => {}, openTag, onClose, className = '', ref }: {
   ref?: React.Ref<HTMLElement>
   title: string; linksFrom: Note[]; linksTo: Note[]; tags: string[]
-  open: (n: Note) => void; openTag: (tag: string) => void; onClose: () => void; className?: string
+  namesFrom?: string[] // [[title]] links to titles with no note yet, a pill each, as legacy's LinkToItem by name
+  open: (n: Note) => void; openName?: (name: string) => void; openTag: (tag: string) => void; onClose: () => void; className?: string
 }) {
   const [activeTab, setActiveTab] = useState<Tab>('links')
   return (
@@ -77,6 +78,9 @@ export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTa
           <h4 className="text-lg mb-2">links from {title}</h4>
           <div className="flex flex-row flex-wrap gap-3">
             {linksFrom.map((n) => <NoteLink key={n.key} note={n} open={open} />)}
+            {namesFrom.map((name) => (
+              <a key={`name:${name}`} href="#/" onClick={(e) => { e.preventDefault(); openName(name) }}><Label>{name}</Label></a>
+            ))}
           </div>
           <h4 className="text-lg mt-4 mb-2">links to {title}</h4>
           <div className="flex flex-row flex-wrap gap-3">

@@ -1,7 +1,7 @@
 // Links between notes, both ways. A link is Leaflet's atMention facet holding the target's AT address, so
 // backlinks are read from the notes themselves and can't drift from them.
 import type { JSONContent } from '@tiptap/core'
-import { contentToDoc, docToContent, linkTargets, type Content, type Json } from './leaflet'
+import { contentText, contentToDoc, docToContent, linkTargets, type Content, type Json } from './leaflet'
 import type { Note } from './store'
 import { noteUri } from './tid'
 
@@ -22,6 +22,14 @@ export function backlinkIndex(notes: Note[]): Map<string, Note[]> {
     }
   }
   return idx
+}
+
+// A typed [[title]] link, as the legacy app read them from a note's text; one block's text at a time.
+const CONCEPT = /\[\[([^\[\]\n]*)\]\]/g
+
+/** The titles a note links to by [[title]], each once, in the order they first appear. */
+export function conceptNames(n: Note): string[] {
+  return [...new Set([...contentText(n.content).matchAll(CONCEPT)].map((m) => m[1]))]
 }
 
 export function outgoing(n: Note): string[] {

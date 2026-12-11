@@ -4,7 +4,8 @@ import { Extension, Mark, Node, mergeAttributes, type Editor, type Range } from 
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import type { Node as PMNode } from '@tiptap/pm/model'
+import type { Mark as PMMark, Node as PMNode } from '@tiptap/pm/model'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { plainOf, type Json } from './leaflet'
 
 export const LeafletAttrs = Extension.create({
@@ -212,6 +213,136 @@ export const LinkOut = Extension.create({
         apply: (tr, old) => (tr.docChanged ? linkOutDecorations(tr.doc) : old),
       },
       props: { decorations(state) { return linkOutKey.getState(state) } },
+    })]
+  },
+})
+
+// The legacy app's [[title]] links (components/Plate/plugins/concept.jsx; Editor.jsx's ConceptElement,
+// ConceptStartLeaf and ConceptEndLeaf). As there, a link is whatever text reads [[title]]: the brackets stay in
+// the text, which is all the note saves. The editor marks each match as a concept (a mark the saved record
+// never carries: markToFeatures drops it), drawn as legacy's my-green span; its brackets are half faded until
+// the pointer is over it, when a 16 px icon after the closing brackets goes to the note of that title.
+const CONCEPT = /\[\[([^\[\]]*)\]\]/g
+const conceptKey = new PluginKey('concept')
+
+export interface ConceptOptions {
+  href: (name: string) => string
+  open: (name: string) => void
+}
+
+/** The concept marks the text calls for, where they differ from the marks there; null when they agree. */
+function conceptFix(state: EditorState) {
+  const type = state.schema.marks.concept
+  if (!type) return null
+  let tr: Transaction | null = null
+  state.doc.descendants((block, pos) => {
+    if (!block.isTextblock) return true
+    if (!block.type.allowsMarkType(type)) return false
+    let text = ''
+    const at: number[] = []
+    const have: (string | null)[] = []
+    block.forEach((child, offset) => {
+      const n = child.isText ? child.text!.length : 1
+      const m = type.isInSet(child.marks)
+      for (let i = 0; i < n; i++) { at.push(pos + 1 + offset + i); have.push(m ? String(m.attrs.name) : null) }
+      text += child.isText ? child.text : '\ufffc'
+    })
+    const want: (string | null)[] = have.map(() => null)
+    const spans: { from: number; to: number; name: string }[] = []
+    for (const m of text.matchAll(CONCEPT)) {
+      const i = m.index ?? 0
+      for (let k = i; k < i + m[0].length; k++) want[k] = m[1]
+      spans.push({ from: at[i], to: at[i + m[0].length - 1] + 1, name: m[1] })
+    }
+    if (want.every((w, i) => w === have[i])) return false
+    tr ??= state.tr
+    tr.removeMark(pos + 1, pos + 1 + block.content.size, type)
+    for (const sp of spans) tr.addMark(sp.from, sp.to, type.create({ name: sp.name }))
+    return false
+  })
+  const fix = tr as Transaction | null
+  if (!fix || !fix.docChanged) return null
+  return fix.setMeta('addToHistory', false).setMeta(conceptKey, true)
+}
+
+/** True for a transaction that only marked [[title]] links, which is no edit to the note. */
+export const onlyConcepts = (tr: Transaction) => tr.getMeta(conceptKey) === true
+
+function conceptIcon(name: string, o: ConceptOptions): HTMLElement {
+  const a = document.createElement('a')
+  a.href = o.href(name)
+  a.contentEditable = 'false'
+  a.className = 'concept-out hidden group-hover:inline'
+  a.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    o.open(name)
+  })
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('viewBox', '0 0 20 20')
+  svg.setAttribute('fill', 'currentColor')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('class', 'h-4 w-4 inline hover:scale-125')
+  for (const d of ['M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z',
+    'M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z']) {
+    const path = document.createElementNS(ns, 'path')
+    path.setAttribute('d', d)
+    svg.appendChild(path)
+  }
+  a.appendChild(svg)
+  return a
+}
+
+function conceptDecorations(doc: PMNode, o: ConceptOptions): DecorationSet {
+  const decos: Decoration[] = []
+  let run: { from: number; to: number; mark: PMMark } | null = null
+  const flush = () => {
+    if (!run) return
+    const { from, to, mark } = run
+    const name = String(mark.attrs.name)
+    decos.push(Decoration.inline(from, from + 2, { class: 'opacity-50 group-hover:opacity-100' }))
+    decos.push(Decoration.inline(to - 2, to, { class: 'opacity-50 group-hover:opacity-100 relative' }))
+    decos.push(Decoration.widget(to, () => conceptIcon(name, o), { side: -1, marks: [mark], key: `concept:${to}:${name}`, ignoreSelection: true, stopEvent: () => true }))
+    run = null
+  }
+  doc.descendants((node, pos) => {
+    if (!node.isText) { if (!node.isInline) flush(); return }
+    const m = node.marks.find((x) => x.type.name === 'concept')
+    if (run && (!m || pos !== run.to || !m.eq(run.mark))) flush()
+    if (m) run = run ? { ...run, to: pos + node.nodeSize } : { from: pos, to: pos + node.nodeSize, mark: m }
+  })
+  flush()
+  return DecorationSet.create(doc, decos)
+}
+
+export const Concept = Mark.create<ConceptOptions>({
+  name: 'concept',
+  inclusive: false,
+  addOptions() {
+    return { href: () => '#/', open: () => {} }
+  },
+  addAttributes() {
+    return { name: { default: '', rendered: false } }
+  },
+  renderHTML() {
+    return ['span', { class: 'text-my-green group' }, 0]
+  },
+  addProseMirrorPlugins() {
+    const o = this.options
+    return [new Plugin({
+      key: conceptKey,
+      state: {
+        init: (_, state) => conceptDecorations(state.doc, o),
+        apply: (tr, old) => (tr.docChanged ? conceptDecorations(tr.doc, o) : old),
+      },
+      props: { decorations(state) { return conceptKey.getState(state) } },
+      appendTransaction: (trs, _old, state) => (trs.some((t) => t.docChanged && !onlyConcepts(t)) ? conceptFix(state) : null),
+      // A note opens with its links marked, as a change to no one's text.
+      view: (view) => {
+        const id = setTimeout(() => { if (!view.isDestroyed) { const tr = conceptFix(view.state); if (tr) view.dispatch(tr) } }, 0)
+        return { destroy: () => clearTimeout(id) }
+      },
     })]
   },
 })

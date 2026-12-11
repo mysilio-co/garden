@@ -8,7 +8,7 @@ import { contentToDoc, docToContent, type Content } from '@/lib/leaflet'
 import { CodeIcon, LinkIcon } from '@heroicons/react/outline'
 import { CodeBlock, FormatListBulleted, FormatListNumbered, FormatQuote, HeadingOne, HeadingThree, HeadingTwo, HighlightIcon, Letter } from './legacy/icons'
 import { FloatingLink, useFloatingLink } from './legacy/FloatingLink'
-import { FacetRaw, Highlight, LinkOut, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, type LinkItem, type LinkPickerState } from '@/lib/extensions'
+import { Concept, FacetRaw, Highlight, LinkOut, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, onlyConcepts, type LinkItem, type LinkPickerState } from '@/lib/extensions'
 
 interface Props {
   noteKey: string
@@ -17,14 +17,16 @@ interface Props {
   resolveLink: (item: LinkItem) => string
   onChange: (content: Content) => void
   onOpenLink: (atURI: string) => void
+  conceptHref: (name: string) => string // where a typed [[name]] link goes
+  onOpenConcept: (name: string) => void
 }
 
-export default function NoteEditor({ noteKey, content, linkItems, resolveLink, onChange, onOpenLink }: Props) {
+export default function NoteEditor({ noteKey, content, linkItems, resolveLink, onChange, onOpenLink, conceptHref, onOpenConcept }: Props) {
   const [picker, setPicker] = useState<LinkPickerState | null>(null)
   const [active, setActive] = useState(0)
   // The extensions are built once; they reach the latest props and picker state through refs.
-  const live = useRef({ linkItems, resolveLink, onChange, onOpenLink, content, picker, active })
-  live.current = { linkItems, resolveLink, onChange, onOpenLink, content, picker, active }
+  const live = useRef({ linkItems, resolveLink, onChange, onOpenLink, conceptHref, onOpenConcept, content, picker, active })
+  live.current = { linkItems, resolveLink, onChange, onOpenLink, conceptHref, onOpenConcept, content, picker, active }
   // Ctrl/Cmd+K and Escape in the text reach the link form and bar (legacy's triggerFloatingLinkHotkeys).
   const linkKeys = useRef<{ trigger: () => void; escape: () => boolean }>({ trigger: () => {}, escape: () => false })
   const initial = contentToDoc(content)
@@ -40,6 +42,7 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
         Placeholder.configure({ placeholder: 'Start writing. Type [[ to link a note.' }),
         NoteLink,
         LinkOut,
+        Concept.configure({ href: (name) => live.current.conceptHref(name), open: (name) => live.current.onOpenConcept(name) }),
         Highlight,
         FacetRaw,
         LeafletRaw,
@@ -83,7 +86,9 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
           return false
         },
       },
-      onUpdate: ({ editor }) => {
+      onUpdate: ({ editor, transaction }) => {
+        // Marking [[title]] links changes nothing that's saved.
+        if (onlyConcepts(transaction)) return
         live.current.onChange(docToContent(editor.getJSON(), live.current.content))
       },
     },

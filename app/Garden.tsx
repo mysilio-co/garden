@@ -15,7 +15,7 @@ import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
 import { contentText, type Content } from '@/lib/leaflet'
-import { backlinkIndex, outgoing, renameLinkText, uriOf } from '@/lib/links'
+import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { ChangedElsewhere, ensureGarden, listGarden, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
@@ -58,6 +58,9 @@ function hashOf(v: View): string {
     default: return '#/'
   }
 }
+
+// Each note once, in first-seen order, leaving out the gaps.
+const unique = (ns: (Note | undefined)[]): Note[] => [...new Map(ns.filter((n): n is Note => !!n).map((n) => [n.key, n])).values()]
 
 const isEmpty = (n: Note) => contentText(n.content).trim() === ''
 const today = () => new Date().toISOString().slice(0, 10)
@@ -281,6 +284,22 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const compost = (notes ?? []).filter((n) => n.compostedAt)
   const back = useMemo(() => backlinkIndex(notes ?? []), [notes])
   const byUri = useMemo(() => new Map((notes ?? []).map((n) => [uriOf(n), n])), [notes])
+  // Typed [[title]] links: live notes by title (the latest edited first), and each title's linking notes.
+  const byTitle = useMemo(() => {
+    const m = new Map<string, Note[]>()
+    for (const n of [...(notes ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+      if (n.compostedAt || !n.title) continue
+      m.set(n.title, [...(m.get(n.title) ?? []), n])
+    }
+    return m
+  }, [notes])
+  const byTitleRef = useRef(byTitle)
+  byTitleRef.current = byTitle
+  const conceptBack = useMemo(() => {
+    const m = new Map<string, Note[]>()
+    for (const n of notes ?? []) if (!n.compostedAt) for (const t of conceptNames(n)) m.set(t, [...(m.get(t) ?? []), n])
+    return m
+  }, [notes])
   const current = view.kind === 'note' ? (notes ?? []).find((n) => n.rkey === view.rkey) : undefined
   // Each note opens with its connections panel closed, as legacy's note page did.
   useEffect(() => { setPanelOpen(false) }, [current?.key])
@@ -423,6 +442,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     } catch (e) {
       setPub({ step: 'error', note: n, message: e instanceof Error ? e.message : String(e) })
     }
+  }
+
+  // A typed [[title]] link's note: the latest edited of that title, or, for a title with no note yet, a new
+  // note of that title, as a new title in the [[ picker makes one.
+  const conceptHref = (name: string) => { const n = byTitleRef.current.get(name)?.[0]; return n ? `#/note/${n.rkey}` : '#/' }
+  function openConcept(name: string) {
+    const n = byTitleRef.current.get(name)?.[0] ?? create(name)
+    go({ kind: 'note', rkey: n.rkey })
   }
 
   function openUri(uri: string) {
@@ -601,8 +628,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
               cover={current.cover ? <Cover image={current.cover} alt={current.title} /> : null}
               panel={
               <ConnectionsPanel className="w-full md:w-auto shrink-0" title={current.title || 'Untitled'}
-                linksFrom={outgoing(current).map((u) => byUri.get(u)).filter((n): n is Note => !!n && n.key !== current.key)}
-                linksTo={back.get(uriOf(current)) ?? []} tags={current.tags}
+                linksFrom={unique([...outgoing(current).map((u) => byUri.get(u)), ...conceptNames(current).map((t) => byTitle.get(t)?.[0])]).filter((n) => n.key !== current.key)}
+                namesFrom={conceptNames(current).filter((t) => !byTitle.has(t))}
+                openName={openConcept}
+                linksTo={unique([...(back.get(uriOf(current)) ?? []), ...(current.title ? conceptBack.get(current.title) ?? [] : [])]).filter((n) => n.key !== current.key)}
+                tags={current.tags}
                 open={(n) => go({ kind: 'note', rkey: n.rkey })}
                 openTag={(tag) => { setQuery(`#${tag}`); setTimeout(() => document.getElementById('search')?.focus(), 0) }}
                 onClose={() => setPanelOpen(false)} />
@@ -638,6 +668,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 resolveLink={resolveLink}
                 onChange={(c) => onContent(current.key, c)}
                 onOpenLink={openUri}
+                conceptHref={conceptHref}
+                onOpenConcept={openConcept}
               />
             </article>
             </WithConnections>
