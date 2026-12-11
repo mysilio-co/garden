@@ -464,8 +464,16 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       : view.kind === 'automations' ? 'Automations'
       : view.kind === 'today' ? 'Today'
       : 'Your garden'
+  const theGarden = { id: 'garden', title: 'Your garden' }
   const navigation: NavItem[] = [
-    { name: 'Gardens', icon: HomeIcon, current: section === 'garden', onClick: () => go({ kind: 'home' }) },
+    {
+      name: 'Gardens', icon: HomeIcon, onClick: () => go({ kind: 'home' }),
+      current: section === 'garden' && view.kind !== 'home' && view.kind !== 'compost' && !current,
+      subItems: [
+        { name: theGarden.title, current: view.kind === 'home' || (!!current && !current.compostedAt), onClick: () => go({ kind: 'home' }) },
+        { name: 'Compost', current: view.kind === 'compost' || !!current?.compostedAt, onClick: () => go({ kind: 'compost' }) },
+      ],
+    },
     { name: 'Publications', icon: BookOpenIcon, current: section === 'publications', onClick: () => go({ kind: 'publications' }) },
     { name: 'Automations', icon: LightningBoltIcon, current: section === 'automations', onClick: () => go({ kind: 'automations' }) },
   ]
@@ -476,22 +484,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
         <nav className="side-garden" aria-label="Notes">
           <ul className="side-list space-y-1">
             <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'today' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'today' })}>Today</button></li>
-            {listed.map((n) => (
-              <li key={n.key}>
-                <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${current?.key === n.key ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`}
-                  onClick={() => go({ kind: 'note', rkey: n.rkey })}>
-                  <span className="truncate">{n.title || <span className="untitled italic">Untitled</span>}</span>
-                  {isEmpty(n) && n.title.trim() ? <span className="side-badge text-xs text-gray-300 whitespace-nowrap">to write</span> : null}
-                </button>
-              </li>
-            ))}
-            {notes && q && listed.length === 0 ? <li className="side-none px-2 py-1 text-sm text-gray-200">No notes match.</li> : null}
           </ul>
-          <div className="mt-2 space-y-1">
-            <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'compost' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'compost' })}>
-              Compost ({compost.length})
-            </button>
-          </div>
           {gardenOffered && sync.state !== 'browser-only' ? null : (
             <p className={sideNote}>Notes are kept in this browser. Only Publish puts a note in public.</p>
           )}
@@ -523,7 +516,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     </>
   )
 
-  const theGarden = { id: 'garden', title: 'Your garden' }
   const headerActions = (exact: boolean) => (
     <>
       <Search exact={exact} search={query} setSearch={setQuery} title={theGarden.title} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled', href: `#/note/${n.rkey}` })) : []}
@@ -534,9 +526,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
-      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home'} bare={!!current || missing}
+      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || view.kind === 'compost'} bare={!!current || missing}
       actions={headerActions(false)}
-      header={view.kind === 'home' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
+      header={view.kind === 'home' || view.kind === 'compost' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
         : missing ? (openSidebar) => <NoteHeader title="" author={`@${handle ?? did}`} onTrash={() => {}} openSidebar={openSidebar} />
         : current ? (openSidebar) => (
           <NoteHeader title={current.title || 'Untitled'} author={`@${handle ?? did}`} createdAt={current.createdAt} updatedAt={current.updatedAt}
@@ -575,7 +567,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           })() : null}
           {view.kind === 'automations' ? <AutomationsView pubs={pubs} /> : null}
           {notes && view.kind === 'compost' ? (
-            <Compost notes={compost} restore={restore} destroy={destroy} />
+            <section className="garden-home">
+              <h1 id="view-heading" tabIndex={-1} className="sr-only">Compost</h1>
+              <Cards notes={compost} handle={`@${handle ?? did}`} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
+            </section>
           ) : null}
           {notes && view.kind === 'note' && !current ? <p>That note isn&apos;t in this browser.</p> : null}
           {missing ? (
@@ -603,7 +598,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             }>
             <article className="note" key={`${current.key}:${outside[current.key] ?? 0}`}>
               {current.compostedAt ? (
-                <p className="note-banner">This note is in the compost. <button type="button" className={inlineLink} onClick={() => restore(current)}>Restore it</button></p>
+                <p className="note-banner">This note is in the compost. <button type="button" className={inlineLink} onClick={() => restore(current)}>Restore it</button>{' '}
+                  <button type="button" className={inlineLink} onClick={() => { if (confirm(`Delete "${current.title || 'Untitled'}" for good? This can't be undone.`)) { destroy(current); go({ kind: 'compost' }) } }}>Delete for good</button></p>
               ) : null}
               <label className="visually-hidden" htmlFor="title">Title</label>
               <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
@@ -771,26 +767,6 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
           ))}</ul>
         </details>
       ) : null}
-    </section>
-  )
-}
-
-function Compost({ notes, restore, destroy }: { notes: Note[]; restore: (n: Note) => void; destroy: (n: Note) => void }) {
-  return (
-    <section className="home">
-      <h1 id="view-heading" tabIndex={-1}>Compost</h1>
-      <p className="muted">Notes you moved here stay until you restore them or delete them for good.</p>
-      {notes.length ? (
-        <ul className="compost-list">
-          {notes.map((n) => (
-            <li key={n.key} className="flex flex-row flex-wrap items-center gap-2">
-              <span className="flex-1">{n.title || 'Untitled'}</span>
-              <button type="button" className={btn('filled', { size: 'sm' })} onClick={() => restore(n)}>Restore</button>
-              <button type="button" className={btn('danger', { size: 'sm' })} onClick={() => { if (confirm(`Delete "${n.title || 'Untitled'}" for good? This can't be undone.`)) destroy(n) }}>Delete for good</button>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">The compost is empty.</p>}
     </section>
   )
 }
