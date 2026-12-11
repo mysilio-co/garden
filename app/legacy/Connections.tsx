@@ -54,13 +54,15 @@ const NoteLink = ({ note, open }: { note: Note; open: (n: Note) => void }) => (
   </a>
 )
 
-export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTag, onClose, className = '' }: {
+// It takes the ref the slide's Transition hands it, as legacy's forwardRef did (a plain prop in React 19).
+export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTag, onClose, className = '', ref }: {
+  ref?: React.Ref<HTMLElement>
   title: string; linksFrom: Note[]; linksTo: Note[]; tags: string[]
   open: (n: Note) => void; openTag: (tag: string) => void; onClose: () => void; className?: string
 }) {
   const [activeTab, setActiveTab] = useState<Tab>('links')
   return (
-    <aside aria-label="Connections" className={`flex flex-col ${className}`}>
+    <aside ref={ref} aria-label="Connections" className={`flex flex-col ${className}`}>
       <div className="flex flex-row gap-4 justify-between items-center p-4 bg-gray-100">
         <h3 className="font-bold text-gray-500 leading-7 text-2xl">Connections</h3>
         <button type="button" onClick={onClose}
@@ -94,8 +96,9 @@ export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTa
   )
 }
 
-// NotePage.jsx's layout: the action column at the top right while the panel is closed, and the panel beside the
-// note from sm (above it below sm, legacy's flex-col-reverse), sliding in from the right.
+// NotePage.jsx's layout, its markup and classes as they were: the gray-100 column at the page's top right while
+// the panel is closed, and the panel beside the note from sm (above it below sm, flex-col-reverse), sliding in
+// from the right, with the note in mx-10 grow. min-w-0 keeps a wide code block from pushing the panel off.
 export function WithConnections({ panelOpen, setPanelOpen, panel, children }: {
   panelOpen: boolean; setPanelOpen: (open: boolean) => void; panel: React.ReactNode; children: React.ReactNode
 }) {
@@ -106,17 +109,17 @@ export function WithConnections({ panelOpen, setPanelOpen, panel, children }: {
   return (
     <div className="relative">
       <Transition show={!panelOpen} as={Fragment} {...slide}>
-        <div className="absolute top-0 right-0 text-gray-500 bg-gray-100 rounded-bl-lg z-10 flex flex-col">
+        <div className="absolute top-0 right-0 text-gray-500 bg-gray-100 rounded-bl-lg z-40 flex flex-col">
           <button type="button" aria-label="Show connections" onClick={() => setPanelOpen(true)}
             className="w-10 h-10 flex flex-row items-center justify-center hover:text-gray-400">
             <ShareIcon className="w-6 h-6 pointer-events-none" aria-hidden="true" />
           </button>
         </div>
       </Transition>
-      <div className="flex flex-col-reverse sm:flex-row w-full gap-6 overflow-x-hidden">
-        <div className="grow min-w-0">{children}</div>
+      <div className="flex flex-col-reverse sm:flex-row w-full">
+        <div className="mx-10 grow min-w-0">{children}</div>
         <Transition show={panelOpen} as={Fragment} {...slide}>
-          <div className="w-full md:w-auto md:max-w-xs shrink-0">{panel}</div>
+          {panel}
         </Transition>
       </div>
     </div>

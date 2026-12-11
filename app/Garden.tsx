@@ -529,7 +529,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
-      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || (view.kind === 'note' && panelOpen)}
+      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home'} bare={view.kind === 'note' && !!current}
       actions={headerActions(false)}
       header={view.kind === 'home' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
         : current ? (openSidebar) => (
@@ -586,7 +586,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 <p className="note-banner">This note is in the compost. <button type="button" className={inlineLink} onClick={() => restore(current)}>Restore it</button></p>
               ) : null}
               <label className="visually-hidden" htmlFor="title">Title</label>
-              <input id="title" className="note-title pr-12" placeholder="Untitled" defaultValue={current.title}
+              <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
                 onFocus={() => { titleAtFocus.current = current.title }}
                 onChange={(e) => typeTitle(current.key, e.target.value)}
                 onBlur={(e) => {

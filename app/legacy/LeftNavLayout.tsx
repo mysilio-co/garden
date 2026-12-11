@@ -103,7 +103,7 @@ function SidebarBody({ navigation, below, onHome }: { navigation: NavItem[]; bel
   )
 }
 
-export default function LeftNavLayout({ navigation, below, pageTitle, actions, header, name, logout, onHome, wide = false, children }: {
+export default function LeftNavLayout({ navigation, below, pageTitle, actions, header, name, logout, onHome, wide = false, bare = false, children }: {
   navigation: NavItem[]
   below?: ReactNode // the sidebar's lower part: search, the note list, and so on
   pageTitle: string
@@ -113,6 +113,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
   logout: () => void
   onHome: () => void
   wide?: boolean // the page takes the full width, as legacy's garden page of cards did
+  bare?: boolean // the page lays itself out from the main area's edges, as legacy's note page did
   children: ReactNode
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -187,7 +188,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
           </div>
         </div>}
         <div className="h-full flex-1 relative z-0 flex">
-          <main className={`h-full flex-1 relative z-0 focus:outline-none xl:order-last garden-main${wide ? ' garden-main-wide' : ''}`}>{children}</main>
+          <main className={`h-full flex-1 relative z-0 focus:outline-none xl:order-last garden-main${wide ? ' garden-main-wide' : ''}${bare ? ' garden-main-bare' : ''}`}>{children}</main>
         </div>
       </div>
     </div>
