@@ -1,13 +1,7 @@
-// Round trip: Leaflet content -> editor document -> Leaflet content, for every block and facet Garden maps,
-// plus blocks it doesn't. Usage: node scripts/roundtrip.mjs [fixture.json ...]
-// A fixture is a pub.leaflet.content object, or a record holding one under `content`, or a listRecords
-// response. Known blocks must come back with the same text, the same formatting on every byte and every
-// other field unchanged; facets may be split or merged differently. Unknown blocks must come back byte-exact.
 import fs from 'node:fs'
 import { contentToDoc, docToContent } from '../lib/leaflet.ts'
 
 const enc = new TextEncoder()
-// Key order means nothing in an AT Protocol record (DAG-CBOR sorts keys), so compare canonically.
 const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0))) : x))
 const KNOWN = new Set(['text', 'header', 'blockquote', 'code', 'horizontalRule', 'unorderedList', 'orderedList'].map((t) => 'pub.leaflet.blocks.' + t))
 
@@ -39,7 +33,6 @@ function check(name, content) {
   const a = content.pages[0].blocks
   const b = back.pages[0].blocks
   const fails = []
-  // A known block can turn into several (a quote with two paragraphs), never here; compare one for one.
   if (a.length !== b.length && !(a.length === 0 && b.length === 0)) fails.push(`block count ${a.length} -> ${b.length}`)
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const known = KNOWN.has(a[i]?.block?.$type) && doc.content[i].type !== 'leafletRaw'
@@ -97,11 +90,10 @@ function contentsOf(file) {
   if (v.pages) return [[file, v]]
   if (v.content?.pages) return [[file, v.content]]
   if (v.value?.content?.pages) return [[file, v.value.content]]
-  if (v.value?.pages) return [[file, v.value]] // pub.leaflet.document keeps its pages at the top
+  if (v.value?.pages) return [[file, v.value]]
   return []
 }
 
-// The control: the comparison must see a dropped facet and a changed field.
 {
   const blk = built.pages[0].blocks[1]
   const dropped = { ...blk, block: { ...blk.block, facets: blk.block.facets.slice(1) } }

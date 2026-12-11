@@ -1,7 +1,3 @@
-// For tests of a publication's served site (`npm run test:site`, which builds the site mode first).
-// fakePds stands in for the network: one HTTP server that answers as the PLC directory for one DID (whose
-// PDS is itself) and as that PDS's getRecord and listRecords. Change its documents during a test, and read
-// how many requests it has had. startSite runs the built site (`next start`) against it.
 import http from 'node:http'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 export const DID = 'did:plc:sitesitesitesitesitesite'
 
 export function fakePds({ publication, documents = [], pageSize = 0 }) {
-  // pageSize > 0 makes listRecords answer in pages of that size, with a cursor, as a real PDS does past its limit.
   const state = { publication, documents: [...documents], requests: [], pageSize }
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x')

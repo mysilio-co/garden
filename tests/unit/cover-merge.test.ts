@@ -1,6 +1,3 @@
-// A note's cover image through a sync. Bug: a cover kept only in this browser (the session could not upload
-// it, so the note has no coverImage) was dropped whenever the garden's newer version of the note came in, as
-// after an edit on another device. The browser's cover stays unless the garden's version names a cover of its own.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mergeNotes } from '@/lib/sync'

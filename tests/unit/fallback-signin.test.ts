@@ -1,5 +1,3 @@
-// A server that doesn't offer private gardens yet: Garden signs in for identity alone and keeps notes in the
-// browser. The sign-in decisions, as pure functions, so each way a server can say no is covered without a server.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { afterSignIn, clearServerWithoutSpaces, markServerWithoutSpaces, retryScopeAfterStartError, serverWithoutSpaces, SIGN_IN_SCOPE, signInScope } from '@/lib/scopes'

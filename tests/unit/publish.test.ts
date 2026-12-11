@@ -1,5 +1,3 @@
-// Bug: publishing a note sent its links to notes that weren't published with their AT addresses,
-// so the public record named private notes. By default those links go out as plain text.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { recordFor } from '@/lib/publish'

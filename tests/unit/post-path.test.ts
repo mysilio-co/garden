@@ -1,5 +1,3 @@
-// A post's address: made from its title the first time it's published, kept after that, and never the same
-// as another post's address in the same publication.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { postPath } from '@/lib/publish'

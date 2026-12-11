@@ -1,6 +1,3 @@
-// Garden in a real browser, one test per fault found so far. Each test opens the harness page
-// (app/harness/page.harness.tsx: Garden, signed in to a made-up server) in a fresh browser context,
-// so every test starts with an empty garden. Run with `npm run test:browser`.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
@@ -27,7 +24,6 @@ async function newNote(page, title) {
   if (title) await page.keyboard.type(title)
 }
 
-// Found in a play test, fixed in e707f63: a title typed and never left was lost on reload.
 test('a title is saved as it is typed', async () => {
   const { page, context } = await open()
   await newNote(page, 'Moss')
@@ -38,7 +34,6 @@ test('a title is saved as it is typed', async () => {
   await context.close()
 })
 
-// Found in a play test, fixed in e707f63: focus stayed on the button that was pressed.
 test('focus follows navigation: the title after New note, the heading after Today', async () => {
   const { page, context } = await open()
   await newNote(page)
@@ -50,7 +45,6 @@ test('focus follows navigation: the title after New note, the heading after Toda
   await context.close()
 })
 
-// Found in a play test, fixed in e707f63: a New note left untouched stayed as an Untitled note.
 test('a New note left with no title and no text is not kept', async () => {
   const { page, context } = await open()
   await newNote(page)
@@ -60,21 +54,18 @@ test('a New note left with no title and no text is not kept', async () => {
   await context.close()
 })
 
-// Found in a play test, fixed in e707f63: at phone width the note list was 65 px tall.
 test('at 390 px the drawer shows several notes', async () => {
   const { page, context } = await open({ width: 390, height: 844 })
   for (let i = 0; i < 8; i++) { await newNote(page, `Note ${i}`); await page.waitForTimeout(50) }
   await page.getByRole('button', { name: 'Open sidebar' }).click()
   const drawer = page.getByRole('dialog')
   await drawer.waitFor()
-  await page.waitForTimeout(400) // legacy's slide-in takes 300 ms
+  await page.waitForTimeout(400)
   const visible = await drawer.locator('.side-link').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }).length)
   assert.ok(visible >= 5, `${visible} notes visible in the drawer`)
   await context.close()
 })
 
-// Found in a play test, fixed in e707f63: near the bottom of a phone screen the [[ picker opened
-// below the cursor, under the on-screen keyboard.
 test('low on a phone screen the [[ picker opens above the cursor', async () => {
   const { page, context } = await open({ width: 390, height: 844 })
   await newNote(page, 'Long')
@@ -90,7 +81,6 @@ test('low on a phone screen the [[ picker opens above the cursor', async () => {
   await context.close()
 })
 
-// Found in a play test, fixed in e707f63: every toolbar button was a Tab stop (13 of them).
 test('the toolbar is one Tab stop', async () => {
   const { page, context } = await open()
   await newNote(page, 'Tabs')
@@ -102,7 +92,6 @@ test('the toolbar is one Tab stop', async () => {
   await context.close()
 })
 
-// Found in a play test, fixed in e707f63: choosing a link before an existing space added a second one.
 test('a link chosen before a space adds no second space', async () => {
   const { page, context } = await open()
   await newNote(page, 'Spaces')
@@ -117,8 +106,6 @@ test('a link chosen before a space adds no second space', async () => {
   await context.close()
 })
 
-// Found while building (ae4aa81, before its commit): a plain click on a link left the note, so
-// a link's words couldn't be edited. Only Ctrl+click (Cmd+click on a Mac) opens the linked note.
 test('a plain click on a link stays in the note; Ctrl+click opens the linked note', async () => {
   const { page, context } = await open()
   await newNote(page, 'Source')
@@ -138,8 +125,6 @@ test('a plain click on a link stays in the note; Ctrl+click opens the linked not
   await context.close()
 })
 
-// Found replaying Publish, fixed in 5bb11c1: the dialog opened with focus on Publish, and links
-// to unpublished notes went out with their addresses.
 test('Publish opens on Cancel, and by default links to unpublished notes go out as plain text', async () => {
   const { page, context } = await open()
   await newNote(page, 'Lichen')
@@ -166,11 +151,8 @@ async function namePublication(page, name, url) {
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Web address').fill(url)
 }
-// Writes to the person's public repo. Saves to their private garden (com.atproto.space.*) are not counted here.
 const writes = (page) => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('com.atproto.repo.') && !c.path.includes('listRecords')))
 
-// The publishing rule (2026-12-10): the first Publish makes a publication, by the person's own action, and no note
-// is published as a bare document. The earlier build offered a web address as a note's site instead.
 test('the first Publish names a publication; nothing is written before the click; the note goes out in it', async () => {
   const { page, context } = await open()
   await newNote(page, 'Moss')
@@ -225,8 +207,6 @@ test('a note an earlier build published as a bare document goes into a publicati
   await page.keyboard.type('Fronds.')
   await page.waitForTimeout(400)
   const rkey = page.url().split('/').pop()
-  // Mark it as the earlier build left it: published, with a web address as its site, in the browser and in the
-  // public repo, where a second browser reads published state from.
   await page.evaluate((rkey) => {
     const uri = `at://did:plc:harnessharnessharnessxx/site.standard.document/${rkey}`
     window.harnessRepo.set(uri, { uri, value: { $type: 'site.standard.document', site: 'https://alice.test', path: `/${rkey}`, title: 'Fern', publishedAt: new Date().toISOString() } })
@@ -259,8 +239,6 @@ test('a note an earlier build published as a bare document goes into a publicati
   await context.close()
 })
 
-// Found checking the publication form on the rig: the taller Publish dialog ran off short screens, its top
-// out of reach (231 px above the screen at 320 x 700).
 test('on a short screen the Publish dialog fits, and scrolls inside to its Publish button', async () => {
   for (const viewport of [{ width: 320, height: 700 }, { width: 890, height: 626 }]) {
     const { page, context } = await open(viewport)
@@ -282,8 +260,6 @@ test('on a short screen the Publish dialog fits, and scrolls inside to its Publi
   }
 })
 
-// The left nav (2026-12-10): Gardens, Publications and Automations. Publications holds each publication and
-// its notes; Automations shows the site flow each publication will set up, and runs nothing.
 const section = (page, name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
 
 test('the left nav has Garden, Publications and Automations, and each opens with focus on its heading', async () => {
@@ -354,20 +330,18 @@ test('the three sections fit and work at the five sizes, through the drawer', as
   for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 466, height: 678 }, { width: 626, height: 890 }, { width: 890, height: 626 }]) {
     const { page, context } = await open(viewport)
     for (const name of ['Gardens', 'Publications', 'Automations']) {
-      if (!(await page.getByRole('dialog').isVisible().catch(() => false))) { await page.getByRole('button', { name: 'Open sidebar' }).click(); await page.waitForTimeout(400) } // legacy's slide-in takes 300 ms
+      if (!(await page.getByRole('dialog').isVisible().catch(() => false))) { await page.getByRole('button', { name: 'Open sidebar' }).click(); await page.waitForTimeout(400) }
       const item = page.getByRole('dialog').getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
       const b = await item.boundingBox()
       assert.ok(b.x >= 0 && b.x + b.width <= viewport.width && b.height <= 48, `${name} at ${viewport.width}: ${JSON.stringify(b)}`)
       await item.click()
-      await page.waitForTimeout(400) // the drawer closes after a pick, sliding out over 300 ms
+      await page.waitForTimeout(400)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width)
     }
     await context.close()
   }
 })
 
-// The mobile UI (2026-12-10): on the open iPhone Duo held upright (about 626 px wide) the note list stays
-// beside the note; below 600 px the two stack.
 test("from 1024 px the sidebar sits beside the page, as legacy's lg; below, it's a drawer opened from the header", async () => {
   for (const [width, height, beside] of [[1360, 768, true], [1024, 768, true], [1023, 768, false], [890, 626, false], [626, 890, false], [320, 700, false]]) {
     const { page, context } = await open({ width, height })
@@ -384,13 +358,6 @@ test("from 1024 px the sidebar sits beside the page, as legacy's lg; below, it's
   }
 })
 
-// Found checking for the iPhone Duo, fixed in f6d098e: at 320 px the handle wrapped mid-word and
-// Sign out broke onto two lines.
-// Legacy's GardenHeader stacks below sm (640 px): the title row with the menu button, then search and New.
-// From 640 px it's one row, and the menu button stays up to lg (1024 px), where the sidebar appears.
-// Measured in the old app: its search is 274 px wide at any width, so below 390 px New runs past the
-// right edge (at 320 it spans 298 to 382). Whether to keep that is a question for a decision; until
-// then the narrow widths are a todo and the code is the old app's.
 test("the header stacks below 640 px as legacy's GardenHeader does, one row from 640", async () => {
   for (const [width, height, rows] of [[390, 844, 2], [639, 800, 2], [640, 800, 1], [890, 626, 1], [1360, 768, 1]]) {
     const { page, context } = await open({ width, height })
@@ -404,7 +371,6 @@ test("the header stacks below 640 px as legacy's GardenHeader does, one row from
     const title = await page.locator('.garden-bar .text-4xl').first().boundingBox()
     const stacked = search.y >= title.y + title.height - 1
     assert.equal(stacked ? 2 : 1, rows, `at ${width} the header has ${stacked ? 2 : 1} rows`)
-    // The old app's bar: 136 px stacked; on one row 72 to 112, as the title takes one line or two (measured).
     assert.ok(bar.height <= (rows === 2 ? 136 : 112), `at ${width} the header is ${bar.height} px tall`)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     await context.close()
@@ -420,8 +386,6 @@ test('below 390 px New stays inside the screen', { todo: 'the old app lets it ru
   }
 })
 
-// Found checking for the iPhone Duo, fixed in f6d098e: Enter in a title left focus nowhere, so
-// the words typed next were lost.
 test('Enter in a title moves into the text, and the words typed next are kept', async () => {
   const { page, context } = await open()
   await newNote(page, 'Moss')
@@ -435,8 +399,6 @@ test('Enter in a title moves into the text, and the words typed next are kept', 
   await context.close()
 })
 
-// Found in a play test of 48afdef at 320 x 700: the Publish dialog opened scrolled, because focus started on
-// Cancel at the bottom, so its heading was half hidden above the top edge.
 test('at 320 x 700 the Publish dialog opens at its top, heading in view, with Cancel focused', async () => {
   const { page, context } = await open({ width: 320, height: 700 })
   await newNote(page, 'Lichen')
@@ -456,7 +418,6 @@ test('at 320 x 700 the Publish dialog opens at its top, heading in view, with Ca
   await context.close()
 })
 
-// Found in a play test of 48afdef: the dialog after Unpublish was headed "Publish" above "Removed from your account."
 test('after Unpublish the dialog is headed Unpublish', async () => {
   const { page, context } = await open()
   page.on('dialog', (d) => d.accept())
@@ -476,15 +437,12 @@ test('after Unpublish the dialog is headed Unpublish', async () => {
   await context.close()
 })
 
-// Found in a play test of 48afdef at 320 px: the handle is cut to a few letters and nothing showed the rest.
 test('the handle in the header carries its full text as a title', async () => {
   const { page, context } = await open({ width: 320, height: 700 })
   assert.equal(await page.locator('.garden-who').getAttribute('title'), '@alice.test')
   await context.close()
 })
 
-// A reader's link must keep working: a post's address is made from its title at its first publish and kept
-// when the note is renamed and published again.
 test("a post's address comes from its title at first publish and stays the same after a rename", async () => {
   const { page, context } = await open()
   await newNote(page, 'Moss on the Oak')
@@ -508,13 +466,10 @@ test("a post's address comes from its title at first publish and stays the same 
   await context.close()
 })
 
-// The default garden: a private space made at first sign-in, which holds every note, so the notes follow the
-// person to another browser and nothing is lost when two browsers edit the same note.
 const MAIN = 'at:space/did:plc:harnessharnessharnessxx/garden.mysilio.space.garden/main'
 const COMPOST = 'at:space/did:plc:harnessharnessharnessxx/garden.mysilio.space.garden/compost'
 const inSpace = (page, space) => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].map((r) => ({ rkey: r.rkey, collection: r.collection, title: r.value?.title, site: r.value?.site })), space)
 const creates = (page) => page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('space.createSpace')).length)
-// Forget everything this browser keeps for Garden, as a second browser would start, but keep the made-up server.
 async function asSecondBrowser(page) {
   await page.evaluate(async () => {
     const keepServer = sessionStorage.getItem('harness:server')
@@ -588,15 +543,12 @@ test('the sidebar says notes live in the private garden, not only in this browse
   await context.close()
 })
 
-// When another browser has changed a note since this browser last read it, this browser's save must not
-// overwrite it: the other version stays as the note, this browser's goes beside it as a copy, and Garden says so.
 test("an edit made elsewhere isn't overwritten: both versions are kept, and Garden says so", async () => {
   const { page, context } = await open()
   await newNote(page, 'Oak')
   await page.keyboard.press('Enter')
   await page.keyboard.type('First words.')
   await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Oak'), MAIN, { timeout: 5000 })
-  // Another browser changes the note on the server.
   await page.evaluate((s) => {
     const space = window.harnessSpaces.get(s)
     const rec = [...space.values()].find((r) => r.value?.title === 'Oak')
@@ -607,7 +559,6 @@ test("an edit made elsewhere isn't overwritten: both versions are kept, and Gard
     space.set(rec.rkey, { ...rec, value })
     window.harnessKeep()
   }, MAIN)
-  // This browser, not having reloaded, edits the same note.
   await body(page).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' More from this browser.')
@@ -658,7 +609,6 @@ test('an edit made offline is still there after a reload', async () => {
   await context.close()
 })
 
-// Change a note on the made-up server as another browser would.
 async function editElsewhere(page, title, words) {
   await page.evaluate(({ s, title, words }) => {
     const space = window.harnessSpaces.get(s)
@@ -673,8 +623,6 @@ async function editElsewhere(page, title, words) {
 }
 const garden = (page) => page.evaluate((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].map((r) => ({ title: r.value?.title, text: r.value?.textContent })), MAIN)
 
-// Found in a play test of 5201c5c: after a clash the open editor kept showing this browser's words, so the next
-// keystroke would have saved them over the other browser's version.
 test("after a clash the open note shows the other browser's words, and typing on doesn't overwrite them", async () => {
   const { page, context } = await open()
   await newNote(page, 'Oak')
@@ -698,7 +646,6 @@ test("after a clash the open note shows the other browser's words, and typing on
   await context.close()
 })
 
-// A second clash on the same note must not make two copies with one title.
 test("two clashes on one note make two numbered copies of this browser's version", async () => {
   const { page, context } = await open()
   await newNote(page, 'Elm')
@@ -718,8 +665,6 @@ test("two clashes on one note make two numbered copies of this browser's version
   await context.close()
 })
 
-// A server without the space calls at all answers them 404. Garden then keeps notes in the browser, says so,
-// stops calling, and remembers it for this browser. The harness's "?spaces=404" makes every space call 404.
 test('when the space calls answer 404, notes stay in the browser, Garden says so and stops calling', async () => {
   const context = await browser.newContext({ viewport: { width: 1360, height: 768 } })
   const page = await context.newPage()
@@ -740,8 +685,6 @@ test('when the space calls answer 404, notes stay in the browser, Garden says so
   await context.close()
 })
 
-// Notes kept in the browser from before the garden stay there until the person moves them: nothing is copied to
-// their server without their click.
 test('a note from before the garden stays in the browser until the person presses Move', async () => {
   const { page, context } = await open()
   await page.evaluate(() => new Promise((resolve, reject) => {
@@ -772,7 +715,6 @@ test('a note from before the garden stays in the browser until the person presse
   await context.close()
 })
 
-// Editing a note held from before the garden doesn't move it: only the person's click does.
 test('editing a note from before the garden keeps it in the browser until Move', async () => {
   const { page, context } = await open()
   await page.evaluate(() => new Promise((resolve, reject) => {
@@ -800,8 +742,6 @@ test('editing a note from before the garden keeps it in the browser until Move',
   await context.close()
 })
 
-// The sites live in their own repos, and Garden assumes nothing about what builds them: no screen says Garden builds
-// or will build a site.
 test('Publications and Automations say the site lives in its own repo, and nothing says Garden builds one', async () => {
   const { page, context } = await open()
   await newNote(page, 'Moss')
@@ -829,8 +769,6 @@ test('Publications and Automations say the site lives in its own repo, and nothi
   await context.close()
 })
 
-// Found in a play test of aa1a340: below 1024 px, choosing a note, Today or the compost in the sidebar drawer left
-// the drawer open over the page; only the three sections closed it.
 test('below 1024 px any choice in the drawer closes it: a note, Today, the compost', async () => {
   const { page, context } = await open({ width: 390, height: 844 })
   await newNote(page, 'Moss')

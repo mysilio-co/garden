@@ -1,6 +1,3 @@
-// Signing in asks for who the person is and for their private garden: spaces of the garden type that they own,
-// holding only the garden's four collections (the default garden is made at first sign-in, 2026-12-10). Publish
-// asks for the same plus the two public collections it writes. Nothing else.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PUBLISH_SCOPE, SIGN_IN_SCOPE } from '@/lib/scopes'

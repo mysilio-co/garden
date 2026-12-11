@@ -1,10 +1,3 @@
-// Fails the build if any package in package-lock.json carries a licence outside the allowed list.
-// Allowed: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, MPL-2.0, OFL-1.1.
-// A licence is an SPDX expression: "A OR B" passes if either side passes, "A AND B" only if both do.
-// A package with no licence field, or a "WITH" exception, fails.
-// scripts/licence-exceptions.json may list packages that pass anyway, each with its reason:
-//   { "node_modules/caniuse-lite": "why this one is allowed" }
-// Usage: node scripts/licence-check.mjs [path/to/package-lock.json] [path/to/licence-exceptions.json]
 import { readFileSync, existsSync } from 'node:fs'
 
 const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'MPL-2.0', 'OFL-1.1'])

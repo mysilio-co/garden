@@ -1,6 +1,3 @@
-// Writes public/oauth/client-metadata.json, the AT Protocol OAuth client metadata a PDS fetches
-// from client_id. Runs before every build (npm's prebuild). A local build writes none, since a
-// loopback client needs none.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { siteOrigin } from './site-origin.mjs'
 import { PUBLISH_SCOPE } from '../lib/scopes.ts'

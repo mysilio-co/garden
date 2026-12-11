@@ -1,5 +1,3 @@
-// A publication's site as its own server app: the same pages a reader meets in the static build, read live
-// from the PDS, cached for the revalidate time, so a new post appears with no build and no code change.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DID, fakePds, startSite } from './helpers.mjs'
@@ -60,7 +58,7 @@ test('the site only reads from the PDS: no write call at all', async () => {
 })
 
 test('within the revalidate time, readers are served from the cache, not a fetch each', async () => {
-  await get('/'); await sleep(REVALIDATE * 1000 + 500); await get('/') // settle the cache
+  await get('/'); await sleep(REVALIDATE * 1000 + 500); await get('/')
   const before = pds.state.requests.length
   for (let i = 0; i < 5; i++) await get('/')
   const fetched = pds.state.requests.length - before
@@ -78,8 +76,6 @@ test('a post published after the site started is listed after the revalidate tim
   assert.equal((await get('/lichen')).status, 200)
 })
 
-// Against the local rig, when it's running: RIG_PLC, RIG_PUBLICATION (the publication's AT-URI), RIG_HANDLE and
-// TEST_PASSWORD. The GitHub workflow has no rig, so this test skips there.
 const rig = process.env.RIG_PLC && process.env.RIG_PUBLICATION && process.env.TEST_PASSWORD
 test('against the rig: a post published through the PDS shows on the running site with the same build', { skip: rig ? false : 'no rig (set RIG_PLC, RIG_PUBLICATION, TEST_PASSWORD)' }, async () => {
   const live = await startSite({ publication: process.env.RIG_PUBLICATION, plcDirectory: process.env.RIG_PLC, revalidate: REVALIDATE })
@@ -103,7 +99,6 @@ test('against the rig: a post published through the PDS shows on the running sit
   } finally { live.stop() }
 })
 
-// A publication with more posts than one listRecords page: every post is on the site, not only the first page.
 test('a publication whose posts span several listRecords pages lists every post', async () => {
   const docs = ['Ash', 'Birch', 'Cedar', 'Dogwood', 'Elm'].map((t, i) => doc(`3p${i}aaaaaaaaaa`, t, `/${t.toLowerCase()}`, `2026-11-0${i + 1}T10:00:00.000Z`))
   const paged = await fakePds({ publication, documents: docs, pageSize: 2 })

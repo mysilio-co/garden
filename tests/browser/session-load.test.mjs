@@ -1,7 +1,3 @@
-// Loading the app while it can't yet tell whether anyone is signed in. Found in use: every load showed
-// the login screen for a moment, even with a session stored. The test holds the browser's database
-// (where a stored session is read from) with a session marked as stored, so the check never settles, then watches every change to
-// the page from its first byte: the login must never appear, and the old app's loader shows instead.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch } from './helpers.mjs'
@@ -17,8 +13,6 @@ test('until the stored session is known, a load shows the loader and never the l
   const context = await browser.newContext({ viewport: { width: 1366, height: 844 } })
   await context.route('**/*', (route) => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort())
   await context.addInitScript(() => {
-    // A session is stored (the OAuth client's own marker), and reading it back never answers:
-    // the session check waits, as it does on a slow connection.
     localStorage.setItem('@@atproto/oauth-client-browser(sub)', 'did:plc:abcdefghijklmnopqrstuvwx')
     indexedDB.open = () => new EventTarget()
     window.__sawLogin = false

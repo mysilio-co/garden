@@ -1,5 +1,3 @@
-// Bug: the markdown export wrote an `at-uri` for every note, though an unpublished note's AT address
-// answers 400. Only a published note may carry one; the others carry Garden's own key.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { noteToMarkdown } from '@/lib/markdown'

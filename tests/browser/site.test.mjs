@@ -1,5 +1,3 @@
-// A publication's site as a reader sees it in a browser. Found in a play test of eb9b384: the tag links on a
-// post page were 2.91:1 against the page (teal inside a line faded to 70%), below the 4.5:1 that small text needs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { launch, serve, writeSite } from './helpers.mjs'
@@ -25,7 +23,6 @@ before(async () => {
 })
 after(async () => { await browser?.close(); site?.close() })
 
-// The contrast of each visible text against the page's background, with every ancestor's opacity applied.
 const contrasts = (page) => page.evaluate(() => {
   const rgb = (c) => c.match(/[\d.]+/g).map(Number)
   const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }

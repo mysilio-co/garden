@@ -1,6 +1,3 @@
-// What a reader of a publication's site needs in the first build: a plain page that loads with no scripts,
-// an index and tag pages, a post header with its dates, previous and next links, and (once decided) the
-// published posts that link to this one. Each test fails until the generator does it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildSite } from '@/lib/site'
@@ -20,7 +17,6 @@ const doc = (rkey: string, title: string, publishedAt: string, extra: Record<str
     ...extra,
   },
 })
-// Three posts, oldest first: Moss, then Fern, then Lichen.
 const three = () => [
   doc('3aaaaaaaaaaaa', 'Moss', '2026-12-01T10:00:00.000Z', { description: 'On the north side.', tags: ['field', 'green'], updatedAt: '2026-12-09T10:00:00.000Z' }),
   doc('3bbbbbbbbbbbb', 'Fern', '2026-12-05T10:00:00.000Z', { description: 'Fronds unrolling.', tags: ['green'] }),
@@ -72,7 +68,6 @@ test('a post links to the previous and next posts by date; the first and last ha
   assert.doesNotMatch(pageOf(files, '3cccccccccccc'), /Next/)
 })
 
-// Waits on a product decision: should each post on a public site list the published posts that link to it?
 test('a post lists, under "Linked from", the published posts that link to it', { skip: 'waits on a product decision' }, () => {
   const docs = three()
   docs[2] = doc('3cccccccccccc', 'Lichen', '2026-12-08T10:00:00.000Z', {}, 'Like Moss.', [mention(5, 9, '3aaaaaaaaaaaa')])

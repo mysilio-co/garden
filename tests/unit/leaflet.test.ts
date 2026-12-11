@@ -1,11 +1,7 @@
-// Leaflet content must come back from the editor as it went in. Bug: on the first run against
-// leaflet.pub's own records, 53 of 60 documents came back different, because Garden dropped an
-// empty `facets` or `children` list and `startIndex: 1`, which Leaflet's writers sometimes keep.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { contentToDoc, docToContent } from '@/lib/leaflet'
 
-// Key order means nothing in a record (DAG-CBOR sorts keys), so compare with keys sorted.
 const canon = (v: unknown) => JSON.stringify(v, (_k, x) =>
   x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x)
 
@@ -18,7 +14,6 @@ const roundTrip = (c: object) => docToContent(contentToDoc(c as never).doc, c as
 test('an empty facets list stays, and a missing one stays missing', () => {
   const c = doc(text('With an empty list', { facets: [] }), text('With no list at all'),
     { $type: 'pub.leaflet.blocks.header', level: 2, facets: [], plaintext: 'A header' },
-    // A list item's text takes its own path through the editor; the first version of this test missed it.
     { $type: 'pub.leaflet.blocks.unorderedList', children: [item('unorderedList', 'one', { content: text('one', { facets: [] }), children: [] })] })
   assert.equal(canon(roundTrip(c)), canon(c))
 })

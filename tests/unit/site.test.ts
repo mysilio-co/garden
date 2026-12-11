@@ -1,5 +1,3 @@
-// A publication's static site (the plan's phase 4): what Standard.site asks a site to carry, and the
-// things a site must never do with a note's words or paths.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildSite, pagePath } from '@/lib/site'
@@ -70,8 +68,6 @@ test("the site loads no script and nothing from another address", () => {
   }
 })
 
-// From Leaflet's 28 block lexicons (2026-12-10): a members-only delimiter marks where members-only
-// content begins, and an html block is page HTML Leaflet draws only in a sandboxed frame.
 test('a public site stops at the members-only delimiter and leaves out page HTML', () => {
   const b = (block: object) => ({ $type: 'pub.leaflet.pages.linearDocument#block', block })
   const html = contentToHtml({ $type: 'pub.leaflet.content', pages: [{ $type: 'pub.leaflet.pages.linearDocument', blocks: [

@@ -1,6 +1,3 @@
-// Builds one publication's static site from the records on its owner's PDS, into a folder, locally.
-// It reads public records only (getRecord, listRecords) and writes nothing anywhere but the folder.
-// Usage: npm run site -- --pds <https://pds> --repo <did> --publication <rkey> [--out out-site]
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildSite } from '../lib/site.ts'
@@ -25,8 +22,6 @@ do {
 } while (cursor)
 
 const files = buildSite({ publication: { uri: pub.uri, value: pub.value }, documents })
-// Clear the folder only if a site build made it (it holds the marker below) or it's empty, so a mistyped
-// --out never deletes anything else.
 const MARK = '.garden-site'
 if (fs.existsSync(out)) {
   const entries = fs.readdirSync(out)

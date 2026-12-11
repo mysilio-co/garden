@@ -1,6 +1,3 @@
-// Signing out ends the session, forgets the remembered handle, and forgets that this browser's server had no
-// private gardens, so the next sign-in asks for the garden again. Found by mutation: with the clearing removed
-// from sign-out, every earlier test still passed, because they tested the clearing function, not sign-out.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { endSession } from '@/lib/session'

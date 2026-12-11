@@ -29,7 +29,6 @@ export function serve(root = ROOT) {
     if (p.endsWith('/')) p += 'index'
     let file = path.join(root, p)
     if (!file.startsWith(root)) { res.writeHead(403); return res.end() }
-    // /harness is out-harness/harness.html (Next's export); /3aaa is a site's 3aaa/index.html.
     const isFile = (f) => fs.existsSync(f) && fs.statSync(f).isFile()
     if (!isFile(file)) file = isFile(file + '.html') ? file + '.html' : path.join(file, 'index.html')
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end() }

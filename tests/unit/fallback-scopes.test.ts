@@ -1,5 +1,3 @@
-// A server that doesn't offer private gardens yet: Garden signs in for identity alone and keeps notes in the
-// browser. The scopes it asks for.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { grantsGarden, PUBLISH_SCOPE_NO_GARDEN, SIGN_IN_SCOPE } from '@/lib/scopes'

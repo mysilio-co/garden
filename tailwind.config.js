@@ -1,6 +1,4 @@
 module.exports = {
-  // The legacy app's own config (legacy/tailwind.config.js), pointed at this app's files, so its components
-  // keep their class names and their look.
   content: ['./app/**/*.{js,ts,jsx,tsx}', './lib/**/*.{ts,tsx}'],
   theme: {
     extend: {
