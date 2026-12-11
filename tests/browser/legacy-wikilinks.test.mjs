@@ -119,3 +119,35 @@ test('the Links tab lists "links from Lichen", holding Moss, and on Moss "links 
   assert.ok(moss[1].notes.includes('Lichen'), `links to Moss: ${moss[1].notes}`)
   await context.close()
 })
+
+// The old app gives a title with no note an address, and opening it shows a note page with no title, no
+// dates and no editor, and makes no note. Recorded as it is; whether it should make the note is a question.
+test('opening a link to a title with no note shows an empty note page and makes no note', async () => {
+  const { page, context } = await openGardenPage(browser, base, 1366)
+  await openOrMake(page, 'Lichen')
+  const editor = page.locator('[contenteditable="true"]').last()
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Also [[Bracken]] here')
+  await page.waitForTimeout(LEGACY ? 3000 : 1000)
+  const at = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('[contenteditable] *')].filter((e) => e.textContent.startsWith('[[Bracken]]') && e.textContent.length < 40)
+    const b = all[all.length - 1].getBoundingClientRect(); return [b.x + 8, b.y + b.height / 2]
+  })
+  await page.mouse.move(at[0], at[1])
+  await page.waitForTimeout(600)
+  const icon = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('[contenteditable] *')].filter((e) => e.textContent.startsWith('[[Bracken]]') && e.textContent.length < 40)
+    const a = [...all[all.length - 1].querySelectorAll('a')].find((x) => x.getBoundingClientRect().width > 0)
+    const b = a.getBoundingClientRect(); return [b.x + 8, b.y + 10]
+  })
+  await page.mouse.click(icon[0], icon[1])
+  await page.waitForTimeout(LEGACY ? 6000 : 1500)
+  assert.equal(await page.locator('.text-4xl', { hasText: /\S/ }).count(), 0, 'the page has a title')
+  assert.equal(await page.locator('[contenteditable="true"]').count(), 0, 'the page has an editor')
+  if (LEGACY) { await page.getByText(process.env.GARDEN_PARITY_LEGACY_GARDEN, { exact: true }).first().click(); await page.waitForTimeout(4000) }
+  else await toGardens(page)
+  assert.equal(await page.locator('h3', { hasText: /^Bracken$/ }).count(), 0, 'a note named Bracken was made')
+  await context.close()
+})
