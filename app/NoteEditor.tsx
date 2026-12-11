@@ -183,9 +183,10 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
   const c = () => editor.chain().focus()
   const i = 'h-5 w-5'
   return (
-    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center border-b pt-4 pb-1 mb-1 border-grey-700 bg-white sticky top-0 z-10"
+    <div className="flex flex-col sm:flex-row sm:items-center border-b pt-4 pb-1 mb-1 border-grey-700 bg-white sticky top-0 z-10"
       role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKeyDown}>
-      <div className="flex flex-wrap">
+      {/* legacy's two groups never wrap: their width, 364 px, is the narrowest the note gets */}
+      <div className="flex">
         {b('Heading 1', editor.isActive('heading', { level: 1 }), () => c().toggleHeading({ level: 1 }).run(), <HeadingOne className={i} />)}
         {b('Heading 2', editor.isActive('heading', { level: 2 }), () => c().toggleHeading({ level: 2 }).run(), <HeadingTwo className={i} />)}
         {b('Heading 3', editor.isActive('heading', { level: 3 }), () => c().toggleHeading({ level: 3 }).run(), <HeadingThree className={i} />)}
@@ -195,14 +196,15 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
         {b('Numbered list', editor.isActive('orderedList'), () => c().toggleOrderedList().run(), <FormatListNumbered className={i} />)}
         {b('Link', editor.isActive('link'), onLink, <LinkIcon className={i} aria-hidden="true" />)}
       </div>
-      <div className="flex flex-wrap">
+      <div className="flex">
         {b('Bold (Ctrl+B)', editor.isActive('bold'), () => c().toggleBold().run(), <Letter className="font-bold text-center">b</Letter>)}
         {b('Italic (Ctrl+I)', editor.isActive('italic'), () => c().toggleItalic().run(), <Letter className="italic text-center">i</Letter>)}
         {b('Underline (Ctrl+U)', editor.isActive('underline'), () => c().toggleUnderline().run(), <Letter className="underline text-center">u</Letter>)}
         {b('Inline code', editor.isActive('code'), () => c().toggleCode().run(), <CodeIcon className={i} aria-hidden="true" />)}
         {b('Highlight', editor.isActive('highlight'), () => c().toggleMark('highlight').run(), <HighlightIcon className={i} />)}
       </div>
-      <span className="hidden md:inline text-xs text-gray-500 ml-auto px-1">[[ links a note; Ctrl+click opens one</span>
+      {/* The hint takes only the room left over (w-0 grow), so it never widens the note past legacy's toolbar. */}
+      <span className="hidden md:inline w-0 grow truncate text-right text-xs text-gray-500 px-1">[[ links a note; Ctrl+click opens one</span>
     </div>
   )
 }

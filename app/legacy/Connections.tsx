@@ -98,7 +98,8 @@ export function ConnectionsPanel({ title, linksFrom, linksTo, tags, open, openTa
 
 // NotePage.jsx's layout, its markup and classes as they were: the gray-100 column at the page's top right while
 // the panel is closed, and the panel beside the note from sm (above it below sm, flex-col-reverse), sliding in
-// from the right, with the note in mx-10 grow. min-w-0 keeps a wide code block from pushing the panel off.
+// from the right, with the note in mx-10 grow. From sm to md the panel is w-full and shrink-0, so the note keeps
+// only its content's narrowest width (the toolbar's, 364 px) and the panel runs past the right edge, as legacy's did.
 export function WithConnections({ panelOpen, setPanelOpen, panel, children }: {
   panelOpen: boolean; setPanelOpen: (open: boolean) => void; panel: React.ReactNode; children: React.ReactNode
 }) {
@@ -117,7 +118,7 @@ export function WithConnections({ panelOpen, setPanelOpen, panel, children }: {
         </div>
       </Transition>
       <div className="flex flex-col-reverse sm:flex-row w-full">
-        <div className="mx-10 grow min-w-0">{children}</div>
+        <div className="mx-10 grow">{children}</div>
         <Transition show={panelOpen} as={Fragment} {...slide}>
           {panel}
         </Transition>
