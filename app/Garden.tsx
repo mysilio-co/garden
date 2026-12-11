@@ -521,7 +521,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   // legacy's Search and New: as they were in a garden's header (exact), fitted to the default header elsewhere.
   const headerActions = (exact: boolean) => (
     <>
-      <Search exact={exact} search={query} setSearch={setQuery} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled' })) : []}
+      <Search exact={exact} search={query} setSearch={setQuery} title={theGarden.title} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled', href: `#/note/${n.rkey}` })) : []}
         onSelect={(r) => { const n = listed.find((x) => x.key === r.key); if (n) { setQuery(''); go({ kind: 'note', rkey: n.rkey }) } }} />
       <NewButton exact={exact} onClick={() => go({ kind: 'note', rkey: create().rkey })} />
     </>
