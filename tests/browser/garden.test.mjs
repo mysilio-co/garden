@@ -388,8 +388,11 @@ test("from 1024 px the sidebar sits beside the page, as legacy's lg; below, it's
 // Sign out broke onto two lines.
 // Legacy's GardenHeader stacks below sm (640 px): the title row with the menu button, then search and New.
 // From 640 px it's one row, and the menu button stays up to lg (1024 px), where the sidebar appears.
-test("the header stacks below 640 px as legacy's GardenHeader does, one row from 640, everything inside the screen", async () => {
-  for (const [width, height, rows] of [[320, 700, 2], [390, 844, 2], [639, 800, 2], [640, 800, 1], [890, 626, 1], [1360, 768, 1]]) {
+// Measured in the old app: its search is 274 px wide at any width, so below 390 px New runs past the
+// right edge (at 320 it spans 298 to 382). Whether to keep that is a question for a decision; until
+// then the narrow widths are a todo and the code is the old app's.
+test("the header stacks below 640 px as legacy's GardenHeader does, one row from 640", async () => {
+  for (const [width, height, rows] of [[390, 844, 2], [639, 800, 2], [640, 800, 1], [890, 626, 1], [1360, 768, 1]]) {
     const { page, context } = await open({ width, height })
     const bar = await page.locator('.garden-bar').boundingBox()
     const names = width < 1024 ? ['Open sidebar', 'New note'] : ['New note']
@@ -398,11 +401,21 @@ test("the header stacks below 640 px as legacy's GardenHeader does, one row from
       assert.ok(b.x >= 0 && b.x + b.width <= width && b.y >= bar.y && b.y + b.height <= bar.y + bar.height + 1, `${name} at ${width}: ${JSON.stringify(b)}`)
     }
     const search = await page.locator('.garden-bar input').first().boundingBox()
-    const title = await page.locator('.garden-bar .text-2xl').first().boundingBox()
+    const title = await page.locator('.garden-bar .text-4xl').first().boundingBox()
     const stacked = search.y >= title.y + title.height - 1
     assert.equal(stacked ? 2 : 1, rows, `at ${width} the header has ${stacked ? 2 : 1} rows`)
-    assert.ok(bar.height <= (rows === 2 ? 130 : 64), `at ${width} the header is ${bar.height} px tall`)
+    // The old app's bar: 136 px stacked; on one row 72 to 112, as the title takes one line or two (measured).
+    assert.ok(bar.height <= (rows === 2 ? 136 : 112), `at ${width} the header is ${bar.height} px tall`)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    await context.close()
+  }
+})
+
+test('below 390 px New stays inside the screen', { todo: 'the old app lets it run off the edge; waits on a decision' }, async () => {
+  for (const width of [320, 360]) {
+    const { page, context } = await open({ width, height: 700 })
+    const b = await page.getByRole('button', { name: 'New note' }).boundingBox()
+    assert.ok(b.x + b.width <= width, `New at ${width} ends at ${b.x + b.width}`)
     await context.close()
   }
 })

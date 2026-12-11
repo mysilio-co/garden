@@ -54,8 +54,11 @@ test("nav items are legacy's: 16 px medium, gray-200, a 24 px icon each, the cur
   await context.close()
 })
 
-test("the header is legacy's: the gradient bar with the page title, and the New pill at the top right", async () => {
+// A page with no garden takes legacy's DefaultHeader; a garden's page takes GardenHeader (legacy-headers.test.mjs).
+test("a page without a garden has legacy's DefaultHeader: the gradient bar with the page title, and the New pill at the top right", async () => {
   const { page, context } = await open()
+  await page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Publications', exact: true }).click()
+  await page.waitForTimeout(400)
   const bar = page.locator('.garden-bar')
   assert.match(await style(bar.locator('.bg-header-gradient').first(), 'backgroundImage'), /gradient/)
   const title = bar.locator('.text-2xl').first()
