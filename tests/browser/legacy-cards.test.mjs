@@ -2,7 +2,7 @@
 // cards/Card.jsx): a grid of one, two and three columns, each card with legacy's cover, title and footer.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch } from './helpers.mjs'
+import { serve, launch, toGardens, ready } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -11,11 +11,11 @@ async function open(viewport = { width: 1360, height: 768 }) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
   await page.goto(`${server.url}/harness`)
-  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await ready(page)
   return { page, context }
 }
 async function note(page, title, text) {
-  await page.getByRole('button', { name: 'New note' }).click()
+  await toGardens(page); await page.getByRole('button', { name: 'New note' }).click()
   await page.locator('#title').waitFor()
   await page.keyboard.type(title)
   await page.keyboard.press('Enter')

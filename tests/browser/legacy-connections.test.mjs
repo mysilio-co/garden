@@ -2,7 +2,7 @@
 // ConnectionsTabs.jsx, Label.jsx), opened from legacy's action column on the note page (NotePage.jsx).
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch } from './helpers.mjs'
+import { serve, launch, toGardens, ready } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -11,7 +11,7 @@ async function open(viewport = { width: 1360, height: 768 }) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
   await page.goto(`${server.url}/harness`)
-  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await ready(page)
   return { page, context }
 }
 const style = (loc, prop) => loc.evaluate((el, p) => getComputedStyle(el)[p], prop)
@@ -21,7 +21,7 @@ const panel = (page) => page.getByRole('complementary', { name: 'Connections' })
 // Lichen links to Moss; Fern links to Lichen. Lichen is left open.
 async function threeNotes(page) {
   for (const [title, link] of [['Moss', null], ['Lichen', 'Moss'], ['Fern', 'Lichen']]) {
-    await page.getByRole('button', { name: 'New note' }).click()
+    await toGardens(page); await page.getByRole('button', { name: 'New note' }).click()
     await page.locator('#title').waitFor()
     await page.keyboard.type(title)
     await page.keyboard.press('Enter')
@@ -31,7 +31,7 @@ async function threeNotes(page) {
     await page.waitForTimeout(300)
   }
   await page.goto(page.url().split('#')[0])
-  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await ready(page)
 }
 async function openNote(page, title) {
   const nav = page.getByRole('navigation', { name: 'Notes' })

@@ -2,7 +2,7 @@
 // with legacy/tailwind.config.js's colours, at 1360 x 768 and 390 x 844.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch } from './helpers.mjs'
+import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -11,7 +11,7 @@ async function open(viewport) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
   await page.goto(`${server.url}/harness`)
-  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await ready(page)
   return { page, context }
 }
 const MY_GREEN = 'rgb(14, 144, 163)', GRAY_50 = 'rgb(249, 250, 251)'
@@ -20,7 +20,7 @@ const classes = (loc) => loc.evaluate((el) => el.className)
 const SIZES = [{ width: 1360, height: 768 }, { width: 390, height: 844 }]
 
 async function noteWithLink(page) {
-  await page.getByRole('button', { name: 'New note' }).click()
+  await toGardens(page); await page.getByRole('button', { name: 'New note' }).click()
   await page.locator('#title').waitFor()
   await page.keyboard.type('Moss')
   await page.keyboard.press('Enter')
@@ -32,17 +32,22 @@ for (const viewport of SIZES) {
   test(`at ${viewport.width}: the main action is legacy's filled button, 40 px, my-green ring`, async () => {
     const { page, context } = await open(viewport)
     await noteWithLink(page)
-    const publish = page.getByRole('button', { name: 'Publish…' })
+    // The note's Publish is now the old NoteHeader's menu; the main action is the Publish dialog's own button.
+    await openPublish(page, 'A publication…')
+    await page.locator('#pub-name').fill('Field notes')
+    await page.locator('#pub-url').fill('https://alice.test')
+    await page.waitForTimeout(200)
+    const publish = page.locator('.dialog').getByRole('button', { name: 'Publish', exact: true })
     const c = await classes(publish)
-    for (const k of ['btn-md', 'btn-filled', 'btn-square', 'h-10', 'ring-my-green', 'text-my-green']) assert.match(c, new RegExp(`(^| )${k}( |$)`), `Publish… lacks ${k}: ${c}`)
-    assert.ok(Math.abs((await publish.boundingBox()).height - 40) <= 1, 'Publish… is not 40 px tall')
+    for (const k of ['btn-md', 'btn-filled', 'btn-square', 'h-10', 'ring-my-green', 'text-my-green']) assert.match(c, new RegExp(`(^| )${k}( |$)`), `Publish lacks ${k}: ${c}`)
+    assert.ok(Math.abs((await publish.boundingBox()).height - 40) <= 1, 'Publish is not 40 px tall')
     await context.close()
   })
 
   test(`at ${viewport.width}: the Publish dialog is legacy's Modal: my-green title bar, gray-50 footer, Cancel before the action`, async () => {
     const { page, context } = await open(viewport)
     await noteWithLink(page)
-    await page.getByRole('button', { name: 'Publish…' }).click()
+    await openPublish(page, 'A publication…')
     const dialog = page.locator('.dialog')
     await dialog.waitFor()
     assert.equal(await style(dialog.locator('.bg-my-green').first(), 'backgroundColor'), MY_GREEN)
@@ -76,7 +81,7 @@ for (const viewport of SIZES) {
 test("the publication form's fields are legacy's inputs, and a problem shows in legacy's error line", async () => {
   const { page, context } = await open({ width: 1360, height: 768 })
   await noteWithLink(page)
-  await page.getByRole('button', { name: 'Publish…' }).click()
+  await openPublish(page, 'A publication…')
   for (const id of ['#pub-name', '#pub-url', '#pub-description']) assert.match(await classes(page.locator(id)), /(^| )ipt( |$)/, `${id} is not legacy's .ipt`)
   await page.locator('#pub-name').fill('Field notes')
   await page.locator('#pub-url').fill('not a web address')

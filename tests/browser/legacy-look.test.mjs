@@ -3,7 +3,7 @@
 // only the architecture changes.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch } from './helpers.mjs'
+import { serve, launch, ready } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -12,7 +12,7 @@ async function open(viewport = { width: 1360, height: 768 }) {
   const context = await browser.newContext({ viewport })
   const page = await context.newPage()
   await page.goto(`${server.url}/harness`)
-  await page.getByRole('button', { name: 'New note' }).waitFor()
+  await ready(page)
   return { page, context }
 }
 const GRAY = { 200: 'rgb(229, 231, 235)', 400: 'rgb(156, 163, 175)', 500: 'rgb(107, 114, 128)' }

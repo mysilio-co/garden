@@ -8,7 +8,7 @@
 // Community Solid Server's own login and consent pages.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch } from './helpers.mjs'
+import { serve, launch, toGardens, ready } from './helpers.mjs'
 
 const LEGACY = process.env.GARDEN_PARITY_LEGACY
 const GREEN = 'rgb(14, 144, 163)'
@@ -55,7 +55,7 @@ async function openGardenPage(width) {
   })
   const page = await context.newPage()
   if (LEGACY) await signInToLegacy(page)
-  else { await page.goto(`${base}/harness`); await page.getByRole('button', { name: 'New note' }).waitFor() }
+  else { await page.goto(`${base}/harness`); await ready(page) }
   await page.setViewportSize({ width, height: 844 })
   await page.waitForTimeout(600)
   return { page, context }
@@ -156,7 +156,7 @@ async function openNotePage(width) {
     }
     await page.waitForTimeout(4000)
   } else {
-    await page.getByRole('button', { name: 'New note' }).click()
+    await toGardens(page); await page.getByRole('button', { name: 'New note' }).click()
     await page.locator('#title').waitFor()
     await page.keyboard.type('Moss')
     await page.waitForTimeout(400)
@@ -211,7 +211,12 @@ test("a note's menu button: in the title row below 768 px, at the right of the a
     const m = await measureNote(page)
     if (opener) near(m.opener, opener, `the menu button at ${width}`)
     else assert.equal(m.opener, null, `a menu button shows at ${width}`)
-    near(m.publish, publish, `Publish at ${width}`)
+    // Below 768 Publish follows the garden picker, whose width is the garden's name: check its row and
+    // height there, and its place from the right edge on one row. Within 2 px: "Publish" sets 2 px
+    // narrower in this app's Inter than in the Google Fonts Inter the old app loads.
+    if (width < 768) assert.ok(Math.abs(m.publish[1] - publish[1]) <= 1 && m.publish[3] === publish[3], `Publish's row at ${width}: ${m.publish}`)
+    else assert.ok(Math.abs(m.publish[0] + m.publish[2] - (publish[0] + publish[2])) <= 2 && Math.abs(m.publish[1] - publish[1]) <= 1, `Publish's right edge at ${width}: ${m.publish} against ${publish}`)
+    assert.ok(Math.abs(m.publish[2] - publish[2]) <= 2, `Publish's width at ${width}: ${m.publish[2]}`)
     await context.close()
   }
 })

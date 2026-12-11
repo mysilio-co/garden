@@ -45,3 +45,26 @@ export function serve(root = ROOT) {
 export function launch() {
   return chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 }
+
+/** Back to the Gardens page, where New note is: a note's page has the old NoteHeader, which has no New. */
+export async function toGardens(page) {
+  if (await page.getByRole('button', { name: 'New note' }).isVisible().catch(() => false)) return
+  const inNav = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Gardens', exact: true })
+  if (await inNav.isVisible().catch(() => false)) await inNav.click()
+  else {
+    await page.getByRole('button', { name: 'Open sidebar' }).filter({ visible: true }).first().click()
+    await page.waitForTimeout(400)
+    await page.getByRole('dialog').getByRole('button', { name: 'Gardens', exact: true }).click()
+    await page.waitForTimeout(400)
+  }
+  await page.getByRole('button', { name: 'New note' }).waitFor()
+}
+
+/** A note's Publish is the old NoteHeader's menu: "Publish", then a choice ("A publication…", "Publish again…", "Unpublish"). */
+export async function openPublish(page, item) {
+  await page.locator('.garden-bar').getByRole('button', { name: 'Publish', exact: true }).click()
+  await page.getByRole('menuitem', { name: item }).or(page.getByRole('button', { name: item, exact: true })).first().click()
+}
+
+/** The app is drawn: a page header is on screen, whichever page opened. */
+export const ready = (page) => page.locator('.garden-bar').first().waitFor()
