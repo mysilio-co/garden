@@ -61,14 +61,6 @@ test("a note's page has the gray-100 column at the page's top right edge, right 
   }
 })
 
-test('the column holds two 40 px buttons: the cover image above the connections', { todo: 'the cover image is its own piece' }, async () => {
-  const { page, context } = await openNote(1366)
-  const { column } = await layout(page)
-  assert.equal(column.buttons.length, 2, `the column holds ${column.buttons.length} buttons`)
-  for (const b of column.buttons) assert.deepEqual(b.slice(2), [40, 40])
-  await context.close()
-})
-
 test('the connections open at the right edge beside the note, from the header down, and the column steps aside', async () => {
   for (const width of [890, 1366]) {
     const { page, context } = await openNote(width)
