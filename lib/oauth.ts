@@ -12,8 +12,6 @@ const ALLOW_HTTP = process.env.NEXT_PUBLIC_ALLOW_HTTP === '1'
 
 import { PUBLISH_SCOPE, SIGN_IN_SCOPE } from './scopes'
 
-// Signing in asks only for `atproto`; the first Publish asks for the publish scope (lib/scopes.ts). The
-// client metadata names the publish scope, the most Garden can ever ask for.
 export { PUBLISH_SCOPE, SIGN_IN_SCOPE }
 const SCOPE = PUBLISH_SCOPE
 
@@ -47,8 +45,6 @@ export function makeClient(onSessionDeleted?: (did: string) => void): BrowserOAu
       },
     })
   }
-  // A local build: the loopback client, which a PDS knows without fetching anything. Its metadata is
-  // read from the client id itself, which carries the redirect address and the scope.
   const clientId = `${buildLoopbackClientId(window.location)}&scope=${encodeURIComponent(SCOPE)}`
   return new BrowserOAuthClient({ ...common, clientMetadata: atprotoLoopbackClientMetadata(clientId) })
 }

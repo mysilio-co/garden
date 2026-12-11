@@ -1,9 +1,8 @@
-// Notes kept in this browser (IndexedDB), one set per signed-in DID. Nothing here is sent anywhere.
 import { emptyContent, type Content } from './leaflet'
 import { nextTid } from './tid'
 
 export interface Note {
-  key: string // `${did}/${rkey}`
+  key: string
   did: string
   rkey: string
   title: string
@@ -11,17 +10,17 @@ export interface Note {
   tags: string[]
   createdAt: string
   updatedAt: string
-  compostedAt?: string // set when the note is in the compost
-  publishedAt?: string // first published to the person's PDS
+  compostedAt?: string
+  publishedAt?: string
   publishedSite?: string
-  publishedUpdatedAt?: string // updatedAt of the version last published
-  publishedPath?: string // the post's address in its publication, set at first publish and kept after renames
-  garden?: 'main' | 'compost' // the garden space this note was last written to
-  syncedAt?: string // updatedAt of the version last written to the garden
-  cid?: string // the garden's version of this note as this browser last saw it
-  inGarden?: boolean // belongs in the garden: written there, or made while the garden was on. Notes kept in the browser before stay there until the person moves them
-  cover?: Blob // the note's cover image, kept in this browser
-  coverImage?: BlobRef // the cover as the garden holds it: the record's coverImage, once uploaded
+  publishedUpdatedAt?: string
+  publishedPath?: string
+  garden?: 'main' | 'compost'
+  syncedAt?: string
+  cid?: string
+  inGarden?: boolean
+  cover?: Blob
+  coverImage?: BlobRef
 }
 
 /** A blob as a record refers to it. */

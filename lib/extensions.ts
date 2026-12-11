@@ -1,5 +1,3 @@
-// The editor's schema beyond Tiptap's starter kit: Leaflet's fields Garden keeps but doesn't edit, links
-// between notes (Leaflet's atMention facet), facets Garden doesn't know, and blocks Garden doesn't know.
 import { Extension, Mark, Node, mergeAttributes, type Editor, type Range } from '@tiptap/core'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
@@ -94,8 +92,6 @@ export const LeafletRaw = Node.create({
   },
 })
 
-// ---------- [[ links ----------
-
 export interface LinkItem { title: string; rkey: string | null }
 export interface LinkPickerState {
   items: LinkItem[]
@@ -121,15 +117,14 @@ export const WikiLink = Extension.create<WikiLinkOptions>({
     const o = this.options
     const insert = (editor: Editor, range: Range, item: LinkItem) => {
       const atURI = o.resolve(item)
-      // A space after the link, unless one is already there.
-      const next = editor.state.doc.textBetween(range.to, Math.min(range.to + 1, editor.state.doc.content.size), '\n', '\n')
+      const characterAfterLink = editor.state.doc.textBetween(range.to, Math.min(range.to + 1, editor.state.doc.content.size), '\n', '\n')
       editor
         .chain()
         .focus()
         .deleteRange(range)
         .insertContent([
           { type: 'text', text: item.title, marks: [{ type: 'noteLink', attrs: { atURI } }] },
-          ...(next === ' ' ? [] : [{ type: 'text', text: ' ' }]),
+          ...(characterAfterLink === ' ' ? [] : [{ type: 'text', text: ' ' }]),
         ])
         .run()
     }
@@ -159,9 +154,6 @@ export const WikiLink = Extension.create<WikiLinkOptions>({
   },
 })
 
-// The legacy app's LinkElement put a 16 px external-link icon after every link, opening it in a new tab
-// (legacy components/Plate/Editor.jsx, icons.jsx ExternalLinkIcon). Here it's a widget after each run of text
-// carrying one link, outside the note's content, so it never reaches the saved record.
 const linkOutKey = new PluginKey('linkOut')
 function linkOutIcon(href: string): HTMLElement {
   const a = document.createElement('a')
@@ -169,7 +161,7 @@ function linkOutIcon(href: string): HTMLElement {
   a.target = '_blank'
   a.rel = 'noopener noreferrer'
   a.contentEditable = 'false'
-  a.setAttribute('aria-label', `Open ${href} in a new tab`) // legacy's had no name; this one doesn't repeat the bar's
+  a.setAttribute('aria-label', `Open ${href} in a new tab`)
   a.className = 'link-out'
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')
@@ -217,11 +209,6 @@ export const LinkOut = Extension.create({
   },
 })
 
-// The legacy app's [[title]] links (components/Plate/plugins/concept.jsx; Editor.jsx's ConceptElement,
-// ConceptStartLeaf and ConceptEndLeaf). As there, a link is whatever text reads [[title]]: the brackets stay in
-// the text, which is all the note saves. The editor marks each match as a concept (a mark the saved record
-// never carries: markToFeatures drops it), drawn as legacy's my-green span; its brackets are half faded until
-// the pointer is over it, when a 16 px icon after the closing brackets goes to the note of that title.
 const CONCEPT = /\[\[([^\[\]]*)\]\]/g
 const conceptKey = new PluginKey('concept')
 
@@ -338,7 +325,6 @@ export const Concept = Mark.create<ConceptOptions>({
       },
       props: { decorations(state) { return conceptKey.getState(state) } },
       appendTransaction: (trs, _old, state) => (trs.some((t) => t.docChanged && !onlyConcepts(t)) ? conceptFix(state) : null),
-      // A note opens with its links marked, as a change to no one's text.
       view: (view) => {
         const id = setTimeout(() => { if (!view.isDestroyed) { const tr = conceptFix(view.state); if (tr) view.dispatch(tr) } }, 0)
         return { destroy: () => clearTimeout(id) }

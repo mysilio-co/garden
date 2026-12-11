@@ -1,8 +1,3 @@
-// Leaflet content (pub.leaflet.content) to and from the editor's document (ProseMirror JSON), both ways.
-//
-// Every Leaflet block Garden knows maps to one editor node, and every text facet to marks. Fields Garden
-// doesn't edit ride along in a `leaflet` attribute and are written back unchanged. A block Garden doesn't
-// know becomes a `leafletRaw` node: shown as plain text, never edited, and written back exactly as read.
 import type { JSONContent } from '@tiptap/core'
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
@@ -27,8 +22,6 @@ const LINEAR = 'pub.leaflet.pages.linearDocument'
 export function emptyContent(): Content {
   return { $type: 'pub.leaflet.content', pages: [{ $type: LINEAR, blocks: [] }] }
 }
-
-// ---------- text and facets ----------
 
 const enc = new TextEncoder()
 
@@ -76,26 +69,25 @@ function markToFeatures(m: Mark): Obj[] {
 /** Plain text plus facets to the inline content of one editor block. */
 export function textToInline(plaintext: string, facets: Facet[] | undefined): JSONContent[] {
   const bytes = enc.encode(plaintext)
-  // Map every byte offset that starts a character to its string index.
-  const byteToIdx = new Map<number, number>()
+  const stringIndexAtByteOffset = new Map<number, number>()
   let b = 0
   let i = 0
   for (const ch of plaintext) {
-    byteToIdx.set(b, i)
+    stringIndexAtByteOffset.set(b, i)
     b += enc.encode(ch).length
     i += ch.length
   }
-  byteToIdx.set(bytes.length, plaintext.length)
+  stringIndexAtByteOffset.set(bytes.length, plaintext.length)
   const cuts = new Set<number>([0, bytes.length])
   for (const f of facets ?? []) {
-    for (const v of [f.index.byteStart, f.index.byteEnd]) if (byteToIdx.has(v)) cuts.add(v)
+    for (const v of [f.index.byteStart, f.index.byteEnd]) if (stringIndexAtByteOffset.has(v)) cuts.add(v)
   }
   const sorted = [...cuts].sort((x, y) => x - y)
   const out: JSONContent[] = []
   for (let k = 0; k < sorted.length - 1; k++) {
     const s = sorted[k]
     const e = sorted[k + 1]
-    const text = plaintext.slice(byteToIdx.get(s), byteToIdx.get(e))
+    const text = plaintext.slice(stringIndexAtByteOffset.get(s), stringIndexAtByteOffset.get(e))
     if (!text) continue
     const marks: Mark[] = []
     const raw: Obj[] = []
@@ -142,8 +134,6 @@ export function inlineToText(content: JSONContent[] | undefined): { plaintext: s
   return { plaintext, facets }
 }
 
-// ---------- blocks ----------
-
 function omit(o: Obj, keys: string[]): Obj {
   const out: Obj = {}
   for (const [k, v] of Object.entries(o)) if (!keys.includes(k)) out[k] = v
@@ -161,8 +151,6 @@ export function plainOf(v: Json): string {
   return ''
 }
 
-// Leaflet's own writers differ on whether an empty `facets` or `children` list is written at all. Garden
-// writes them (as leaflet.pub does today) unless the record it read left them out.
 function absent(o: Obj, keys: string[]): Json[] {
   return keys.filter((k) => !(k in o))
 }
@@ -314,7 +302,6 @@ export function nodeToBlocks(node: JSONContent): Obj[] {
       return [wrap(node, B + 'header', f)]
     }
     case 'blockquote':
-      // A Leaflet quote holds one run of text, so each paragraph in an editor quote is its own quote block.
       return (node.content ?? []).flatMap((p, n) => {
         const { plaintext, facets } = inlineToText(p.content)
         const f: Obj = { plaintext }
@@ -342,8 +329,6 @@ export function nodeToBlocks(node: JSONContent): Obj[] {
   }
 }
 
-// ---------- documents ----------
-
 /** The first page, when it is a linear document, is what the editor shows. Other pages are kept as they are. */
 export function contentToDoc(content: Content): { doc: JSONContent; editable: boolean } {
   const page = content.pages?.[0]
@@ -356,14 +341,12 @@ export function contentToDoc(content: Content): { doc: JSONContent; editable: bo
 
 export function docToContent(doc: JSONContent, previous: Content): Content {
   const blocks = (doc.content ?? []).flatMap(nodeToBlocks)
-  // An empty editor holds one empty paragraph; store that as no blocks.
-  const trimmed = blocks.length === 1 && (blocks[0].block as Obj)?.$type === B + 'text' &&
-    (blocks[0].block as Obj).plaintext === '' ? [] : blocks
+  const onlyAnEmptyParagraph = blocks.length === 1 && (blocks[0].block as Obj)?.$type === B + 'text' &&
+    (blocks[0].block as Obj).plaintext === ''
+  const trimmed = onlyAnEmptyParagraph ? [] : blocks
   const first = previous.pages?.[0] ?? { $type: LINEAR }
   return { ...previous, pages: [{ ...(first as Obj), blocks: trimmed as unknown as Json }, ...(previous.pages ?? []).slice(1)] }
 }
-
-// ---------- links ----------
 
 /** Every AT address a note's content points at with an atMention facet, anywhere in it. */
 export function linkTargets(v: Json, out: Set<string> = new Set()): Set<string> {

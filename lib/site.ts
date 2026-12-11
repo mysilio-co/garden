@@ -1,8 +1,3 @@
-// A publication's static site, as files: an index of its notes, one page per note, and the verification
-// Standard.site asks for. Each note page carries <link rel="site.standard.document"> with the note's AT
-// address, and /.well-known/site.standard.publication returns the publication's. Links between notes in
-// the same publication become relative links, so the site works under any path. No script, no tracker,
-// no font from elsewhere: plain HTML and one inline stylesheet, coloured by the publication's theme.
 import { contentToHtml, escapeHtml } from './html'
 import type { Content } from './leaflet'
 
@@ -36,7 +31,6 @@ pre{overflow-x:auto;padding:.75rem;background:rgba(127,127,127,.12)}code{font-fa
 mark{background:var(--accent);color:var(--accent-fg)}.muted{opacity:.7;font-size:.9em}.tags{font-size:.9em}ul.notes{list-style:none;padding:0}ul.notes li{margin:0 0 1rem}`
 }
 
-// `home` is the relative way back to the index, or null on the index itself, whose h1 is already the name.
 function page(o: { title: string; siteName: string; home: string | null; head: string; body: string; theme?: Record<string, unknown> }) {
   return `<!doctype html>
 <html lang="en">
@@ -77,7 +71,6 @@ export function buildSite(input: SiteInput): Map<string, string> {
   const name = String(pub.value.name ?? 'Untitled publication')
   const theme = pub.value.basicTheme as Record<string, unknown> | undefined
   const base = String(pub.value.url ?? '').replace(/\/+$/, '')
-  // Oldest first, for previous and next; the index reads it backwards.
   const docs = input.documents
     .filter((d) => d.value.site === pub.uri)
     .sort((a, b) => String(a.value.publishedAt ?? '').localeCompare(String(b.value.publishedAt ?? '')))
@@ -103,7 +96,6 @@ export function buildSite(input: SiteInput): Map<string, string> {
     const header = [
       `<h1>${escapeHtml(title)}</h1>`,
       `<p class="muted">${escapeHtml(name)}${time(d.value.publishedAt) ? ` · Published ${time(d.value.publishedAt)}` : ''}${time(d.value.updatedAt) ? ` · Last tended ${time(d.value.updatedAt)}` : ''}</p>`,
-      // Not muted: links need their full colour to stay readable (4.5:1) against the page.
       tags.length ? `<p class="tags">${tags.map((t) => `<a href="${up}tags/${tagSlug(t)}/">#${escapeHtml(t)}</a>`).join(' ')}</p>` : '',
     ].filter(Boolean).join('\n')
     const prev = docs[i - 1], next = docs[i + 1]

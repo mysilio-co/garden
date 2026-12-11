@@ -1,5 +1,11 @@
-// A minimal zip writer: files stored without compression, which every unzip tool and Obsidian read.
-// Written here so the export needs no package.
+const LOCAL_FILE_HEADER = 0x04034b50
+const CENTRAL_DIRECTORY_HEADER = 0x02014b50
+const END_OF_CENTRAL_DIRECTORY = 0x06054b50
+const VERSION_MADE_BY = 20
+const VERSION_NEEDED = 20
+const NAMES_ARE_UTF8 = 0x0800
+const STORED_WITHOUT_COMPRESSION = 0
+
 const table = (() => {
   const t = new Uint32Array(256)
   for (let n = 0; n < 256; n++) {
@@ -33,10 +39,10 @@ export function zip(files: { name: string; data: Uint8Array }[], when = new Date
     const name = enc.encode(f.name)
     const crc = crc32(f.data)
     const local = new DataView(new ArrayBuffer(30))
-    local.setUint32(0, 0x04034b50, true)
-    local.setUint16(4, 20, true)
-    local.setUint16(6, 0x0800, true) // names are UTF-8
-    local.setUint16(8, 0, true) // stored
+    local.setUint32(0, LOCAL_FILE_HEADER, true)
+    local.setUint16(4, VERSION_NEEDED, true)
+    local.setUint16(6, NAMES_ARE_UTF8, true)
+    local.setUint16(8, STORED_WITHOUT_COMPRESSION, true)
     local.setUint16(10, time, true)
     local.setUint16(12, date, true)
     local.setUint32(14, crc, true)
@@ -46,11 +52,11 @@ export function zip(files: { name: string; data: Uint8Array }[], when = new Date
     local.setUint16(28, 0, true)
     locals.push(new Uint8Array(local.buffer), name, f.data)
     const central = new DataView(new ArrayBuffer(46))
-    central.setUint32(0, 0x02014b50, true)
-    central.setUint16(4, 20, true)
-    central.setUint16(6, 20, true)
-    central.setUint16(8, 0x0800, true)
-    central.setUint16(10, 0, true)
+    central.setUint32(0, CENTRAL_DIRECTORY_HEADER, true)
+    central.setUint16(4, VERSION_MADE_BY, true)
+    central.setUint16(6, VERSION_NEEDED, true)
+    central.setUint16(8, NAMES_ARE_UTF8, true)
+    central.setUint16(10, STORED_WITHOUT_COMPRESSION, true)
     central.setUint16(12, time, true)
     central.setUint16(14, date, true)
     central.setUint32(16, crc, true)
@@ -63,7 +69,7 @@ export function zip(files: { name: string; data: Uint8Array }[], when = new Date
   }
   const centralSize = centrals.reduce((n, a) => n + a.length, 0)
   const end = new DataView(new ArrayBuffer(22))
-  end.setUint32(0, 0x06054b50, true)
+  end.setUint32(0, END_OF_CENTRAL_DIRECTORY, true)
   end.setUint16(8, files.length, true)
   end.setUint16(10, files.length, true)
   end.setUint32(12, centralSize, true)

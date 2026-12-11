@@ -1,6 +1,3 @@
-// A record key in AT Protocol's TID form: 53 bits of microseconds since the epoch and a 10-bit clock id,
-// written in base32-sortable, 13 characters. A note gets its key when it is made, so a link to it stays
-// valid when the note later moves to a PDS.
 const ALPHABET = '234567abcdefghijklmnopqrstuvwxyz'
 let last = 0
 const clockId = Math.floor(Math.random() * 1024)

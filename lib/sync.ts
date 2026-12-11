@@ -1,5 +1,3 @@
-// Merging the browser's copy of the notes with the person's garden on their PDS. Pure: it decides, and the
-// caller reads and writes.
 import { contentText } from './leaflet'
 import type { Note } from './store'
 
@@ -7,11 +5,11 @@ import type { Note } from './store'
 export interface PublishedState { publishedAt: string; site: string; path?: string }
 
 export interface Merge {
-  notes: Note[] // the notes to show and keep in the browser
-  push: Note[] // notes to write to the garden: new here, or changed here since they were last written
-  dropped: Note[] // notes the garden no longer has and this browser hasn't changed since: removed elsewhere
-  clashes: { mine: Note; theirs: Note }[] // changed both here and in the garden: keep theirs, and mine as a copy
-  held: Note[] // kept only in this browser from before the garden: they move only when the person says so
+  notes: Note[]
+  push: Note[]
+  dropped: Note[]
+  clashes: { mine: Note; theirs: Note }[]
+  held: Note[]
 }
 
 const changedHere = (n: Note) => !n.syncedAt || n.updatedAt > n.syncedAt
@@ -60,12 +58,11 @@ export function mergeNotes(local: Note[], remote: Note[], published: Map<string,
   return { notes, push, dropped, clashes, held }
 }
 
-// The garden's version, with what only this browser knows about the note kept.
 function keepLocal(r: Note, l: Note): Note {
   const { publishedAt, publishedSite, publishedPath, publishedUpdatedAt } = l
-  // The cover image this browser holds: one uploaded, while the garden's version names it; one kept only here,
-  // until the garden's version names a cover of its own.
-  const cover = l.cover && (l.coverImage ? r.coverImage?.ref.$link === l.coverImage.ref.$link : !r.coverImage) ? { cover: l.cover } : {}
+  const uploadedCoverStillNamed = !!l.coverImage && r.coverImage?.ref.$link === l.coverImage.ref.$link
+  const browserOnlyCoverUncontested = !l.coverImage && !r.coverImage
+  const cover = l.cover && (uploadedCoverStillNamed || browserOnlyCoverUncontested) ? { cover: l.cover } : {}
   return { ...r, ...cover, ...(publishedAt ? { publishedAt, publishedSite, publishedUpdatedAt } : {}), ...(publishedPath ? { publishedPath } : {}) }
 }
 

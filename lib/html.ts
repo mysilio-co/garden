@@ -1,7 +1,3 @@
-// Leaflet content as HTML, for a publication's static site. Every block Garden's editor knows is drawn as
-// its HTML element, with its text's formatting. A block Garden doesn't know is drawn as its plain text in a
-// paragraph, so its words are never lost. A link to another note becomes a link to that note's page when
-// the site has one, and plain words otherwise. Nothing here runs a script on the page it writes.
 import type { JSONContent } from '@tiptap/core'
 import { blockToNode, plainOf, type Content, type Json, type Obj } from './leaflet'
 
@@ -11,7 +7,6 @@ export const escapeHtml = (s: string) =>
 /** Where a link to a note (by its AT address) goes on the site, or null to leave the words unlinked. */
 export type NoteHref = (atUri: string) => string | null
 
-// Only web and mail addresses become links; anything else (javascript:, data:) stays as words.
 const safeHref = (href: string) => (/^(https?:|mailto:)/i.test(href.trim()) ? href.trim() : null)
 
 function inline(nodes: JSONContent[] | undefined, noteHref: NoteHref): string {
@@ -43,7 +38,6 @@ function nodeToHtml(n: JSONContent, noteHref: NoteHref): string {
   switch (n.type) {
     case 'paragraph': return `<p>${inline(n.content, noteHref)}</p>`
     case 'heading': {
-      // The page's title is its h1, so a note's headers start at h2.
       const level = Math.min(6, Math.max(2, Number(n.attrs?.level ?? 1) + 1))
       return `<h${level}>${inline(n.content, noteHref)}</h${level}>`
     }
@@ -66,7 +60,6 @@ function nodeToHtml(n: JSONContent, noteHref: NoteHref): string {
 }
 
 const LEAFLET_BLOCK = 'pub.leaflet.blocks.'
-// Page HTML that Leaflet draws only inside a sandboxed frame. A static site with no scripts leaves it out.
 const LEFT_OUT = new Set(['html', 'iframe'].map((t) => LEAFLET_BLOCK + t))
 
 /** A note's Leaflet content as HTML: its first page's blocks, in order. Everything after a members-only

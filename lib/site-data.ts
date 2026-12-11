@@ -1,16 +1,12 @@
-// A publication's records, read live from its owner's PDS for the publication's site (the site build mode,
-// SITE_PUBLICATION). Read-only: the DID is resolved to its PDS, then the publication is read with getRecord
-// and its documents with listRecords. Each request carries `next.revalidate`, so Next caches the answers
-// and serves them stale while it fetches fresh ones: a new article shows within that time, with no build.
 import type { SiteInput } from './site'
 
 export type Fetch = (url: string, init?: RequestInit & { next?: { revalidate?: number } }) => Promise<Response>
 
 export interface SiteSource {
-  publication: string // at://<did>/site.standard.publication/<rkey>
-  plcDirectory?: string // where did:plc identities are resolved; https://plc.directory by default
-  revalidate?: number // seconds; 60 by default
-  fetch?: Fetch // stands in for the network in tests
+  publication: string
+  plcDirectory?: string
+  revalidate?: number
+  fetch?: Fetch
 }
 
 export function parsePublication(uri: string): { did: string; rkey: string } {

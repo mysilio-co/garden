@@ -1,6 +1,3 @@
-// Notes as markdown files that Obsidian and lichen.wiki can open: links between notes as [[Title]],
-// tags in the frontmatter. Formatting Markdown has no plain form for (underline) is written as HTML,
-// which Obsidian shows; a Leaflet block with no markdown form is written as its plain text.
 import type { JSONContent } from '@tiptap/core'
 import { blockToNode, plainOf, type Json, type Obj } from './leaflet'
 import type { Note } from './store'
@@ -74,7 +71,6 @@ export function noteToMarkdown(note: Note, titleOf: (uri: string) => string | nu
     note.tags.length ? `tags: [${note.tags.map(q).join(', ')}]` : null,
     `created: ${note.createdAt}`,
     `updated: ${note.updatedAt}`,
-    // The AT address only for a note that is published, where it answers; otherwise Garden's own key.
     note.publishedAt ? `at-uri: ${q(`at://${note.did}/site.standard.document/${note.rkey}`)}` : `garden-key: ${q(note.rkey)}`,
     '---',
   ].filter(Boolean).join('\n')

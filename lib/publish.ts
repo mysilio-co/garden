@@ -1,8 +1,3 @@
-// Publishing a note writes it to the person's own PDS as a public site.standard.document with Leaflet
-// content, keyed by the note's own record key, so links to it from other notes resolve. Every note belongs
-// to a publication (site.standard.publication): one the person already has, or one they name in the first
-// Publish. No note goes out as a bare document with only a web address. Nothing is written except when the
-// person clicks Publish or Unpublish.
 import { contentText, type Content, type Json } from './leaflet'
 import type { OAuthSession } from './oauth'
 import { PUBLISH_COLLECTIONS } from './scopes'

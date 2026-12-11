@@ -1,4 +1,3 @@
-// The legacy app's getRelativeTime (utils/time.js), as it was: "now", "5 minutes ago", "yesterday".
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 24 * 60 * 60 * 1000 * 365],
   ['month', (24 * 60 * 60 * 1000 * 365) / 12],

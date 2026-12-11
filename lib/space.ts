@@ -1,7 +1,3 @@
-// The person's garden on their own PDS: a private space of type garden.mysilio.space.garden. The default
-// garden has the key `main` and is made at first sign-in; the compost is the space keyed `compost`. Each
-// note is a site.standard.document in the space with Leaflet content, under the note's own record key.
-// The browser keeps a copy (lib/store.ts) so the garden opens offline; this module only talks to the PDS.
 import { contentText, type Content } from './leaflet'
 import type { OAuthSession } from './oauth'
 import { SPACE_TYPE } from './scopes'
@@ -34,16 +30,15 @@ async function call<T>(session: OAuthSession, method: string, params?: Record<st
   return json as T
 }
 
-// Spaces known to exist, so each is checked once per page load, not at every save.
-const known = new Set<string>()
+const spacesKnownToExist = new Set<string>()
 
 /** Makes the space if it isn't there yet, private to its owner (the personal policy). */
 export async function ensureGarden(session: OAuthSession, key: GardenKey): Promise<string> {
   const space = spaceRef(session.did, key)
-  if (known.has(space)) return space
+  if (spacesKnownToExist.has(space)) return space
   try {
     await call(session, 'com.atproto.space.getSpace', { space })
-    known.add(space)
+    spacesKnownToExist.add(space)
     return space
   } catch (e) {
     if (!(e instanceof SpaceError) || e.status >= 500 || e.code === 'ScopeMissingError' || e.status === 401) throw e
@@ -55,7 +50,7 @@ export async function ensureGarden(session: OAuthSession, key: GardenKey): Promi
   } catch (e) {
     if (!(e instanceof SpaceError && e.code === 'SpaceAlreadyExists')) throw e
   }
-  known.add(space)
+  spacesKnownToExist.add(space)
   return space
 }
 
@@ -165,7 +160,6 @@ export async function readFromGarden(session: OAuthSession, key: GardenKey, rkey
  */
 export async function saveToGarden(session: OAuthSession, note: Note): Promise<{ garden: GardenKey; cid?: string; coverImage?: BlobRef }> {
   const key: GardenKey = note.compostedAt ? 'compost' : 'main'
-  // A cover chosen in this browser goes up first, if the session may upload images; if not, it stays here.
   if (note.cover && !note.coverImage && await mayUploadImages(session)) note = { ...note, coverImage: await uploadCover(session, note.cover) }
   const space = await ensureGarden(session, key)
   if (note.cid && note.garden === key) {
@@ -183,7 +177,7 @@ export async function removeFromGarden(session: OAuthSession, rkey: string, key:
   try {
     await call(session, 'com.atproto.space.deleteRecord', undefined, { space: spaceRef(session.did, key), repo: session.did, collection: DOCUMENT, rkey })
   } catch (e) {
-    // A record that isn't there is already removed.
-    if (!(e instanceof SpaceError && (e.status === 400 || e.status === 404))) throw e
+    const recordWasAlreadyGone = e instanceof SpaceError && (e.status === 400 || e.status === 404)
+    if (!recordWasAlreadyGone) throw e
   }
 }
