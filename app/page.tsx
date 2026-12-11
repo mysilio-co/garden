@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OAuthCallbackError } from '@atproto/oauth-client-browser'
 import Garden from './Garden'
+import Login from './legacy/Login'
 import {
   HANDLE_RESOLVER,
   PUBLISH_SCOPE,
@@ -119,59 +120,11 @@ export default function Home() {
   }
 
   return (
-    <main className="login">
-      <section className="login-panel" aria-labelledby="welcome" aria-live="polite">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="login-watermark" src="/mysilio-mark-white.svg" alt="" />
-        <>
-            <h1 id="welcome">
-              <div className="login-welcome">Welcome to</div>
-              <div className="login-wordmark">mysilio</div>
-            </h1>
-            <form onSubmit={signIn}>
-              <label className="login-label" htmlFor="handle">
-                Enter your handle to get started
-              </label>
-              <div className="login-row">
-                <input
-                  id="handle"
-                  name="handle"
-                  className="ipt"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="you.bsky.social"
-                  required
-                  disabled={state.kind !== 'signed-out'}
-                />
-                <button className="login-next" type="submit" disabled={state.kind !== 'signed-out'}>
-                  {state.kind === 'redirecting' ? 'Opening your server' : 'Next'} <NextIcon />
-                </button>
-              </div>
-              {state.kind === 'signed-out' && state.message ? (
-                <p className="login-message" role="status">{state.message}</p>
-              ) : null}
-              <p className="login-legal">
-                Your own server asks for your password, never Garden. Your handle is looked up through {resolverHost}.
-              </p>
-            </form>
-        </>
-      </section>
-      <div className="login-art" aria-hidden="true" />
-    </main>
+    <Login onSubmit={signIn} loggingIn={state.kind === 'redirecting'} disabled={state.kind !== 'signed-out'}
+      message={state.kind === 'signed-out' ? state.message : undefined} resolverHost={resolverHost} />
   )
 }
 
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
-}
-
-function NextIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-      <path d="M8.5 15.167a7.173 7.173 0 0 1-7.167-7.166A7.173 7.173 0 0 1 8.5.834a7.173 7.173 0 0 1 7.167 7.167A7.173 7.173 0 0 1 8.5 15.167zm0-13.333a6.174 6.174 0 0 0-6.167 6.167c0 3.4 2.767 6.166 6.167 6.166s6.167-2.766 6.167-6.166c0-3.4-2.767-6.167-6.167-6.167z" />
-      <path d="M7.66 10.853a.494.494 0 0 1-.353-.146.503.503 0 0 1 0-.707l2-2-2-2a.503.503 0 0 1 0-.707.503.503 0 0 1 .706 0l2.354 2.354a.503.503 0 0 1 0 .706l-2.354 2.354c-.1.1-.226.146-.353.146z" />
-    </svg>
-  )
 }

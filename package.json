@@ -31,7 +31,8 @@
     "@tiptap/suggestion": "3.35.0",
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-loader-spinner": "4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/forms": "0.5.2",

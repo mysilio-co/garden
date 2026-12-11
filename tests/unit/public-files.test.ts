@@ -29,7 +29,8 @@ function sources(dir: string, out: string[] = []): string[] {
 }
 
 test('every file in public/ is used by the app', () => {
-  const code = [...sources(join(root, 'app')), ...sources(join(root, 'lib'))].join('\n')
+  // tailwind.config.js names the login's photo as legacy's bg-forest-landscape class.
+  const code = [...sources(join(root, 'app')), ...sources(join(root, 'lib')), readFileSync(join(root, 'tailwind.config.js'), 'utf8')].join('\n')
   const unused = walk(join(root, 'public')).map((f) => '/' + relative(join(root, 'public'), f).split('\\').join('/')).filter((url) => !code.includes(url))
-  assert.deepEqual(unused, [], `served but used nowhere in app/ or lib/: ${unused.join(', ')}`)
+  assert.deepEqual(unused, [], `served but used nowhere in app/, lib/ or tailwind.config.js: ${unused.join(', ')}`)
 })
