@@ -5,7 +5,7 @@
 // part and the header's actions come from Garden, and Headless UI 2's names stand in for 1's. Extra class
 // names (garden-side, garden-main, garden-bar) are hooks for the tests and carry no style.
 import { Fragment, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
-import { Dialog, Popover, PopoverButton, PopoverPanel, Transition, TransitionChild } from '@headlessui/react'
+import { Dialog, DialogPanel, Popover, PopoverButton, PopoverPanel, Transition, TransitionChild } from '@headlessui/react'
 import { MenuIcon, XIcon } from '@heroicons/react/outline'
 import { AddCircle, Avatar } from './icons'
 
@@ -125,9 +125,11 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
           </TransitionChild>
           <TransitionChild as={Fragment} enter="transition ease-in-out duration-300 transform" enterFrom="-translate-x-full" enterTo="translate-x-0"
             leave="transition ease-in-out duration-300 transform" leaveFrom="translate-x-0" leaveTo="-translate-x-full">
-            <div className="relative flex-1 flex flex-col max-w-xs w-full bg-gray-500 border-r border-gray-200 focus:outline-none">
+            {/* Headless UI 2 closes a dialog on a click outside its DialogPanel, and focuses the element marked
+                data-autofocus: 1 did both for legacy's plain div, by the overlay and the first focusable. */}
+            <DialogPanel className="relative flex-1 flex flex-col max-w-xs w-full bg-gray-500 border-r border-gray-200 focus:outline-none">
               <div className="absolute top-0 right-0 -mr-12 pt-2">
-                <button type="button" className="ml-1 flex items-center justify-center h-10 w-10 rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
+                <button type="button" data-autofocus className="ml-1 flex items-center justify-center h-10 w-10 rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
                   onClick={() => setSidebarOpen(false)}>
                   <span className="sr-only">Close sidebar</span>
                   <XIcon className="h-6 w-6 text-white" aria-hidden="true" />
@@ -140,7 +142,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
                 </div>
               </div>
               <AvatarSection className="z-20" name={name} logout={logout} />
-            </div>
+            </DialogPanel>
           </TransitionChild>
           <div className="flex-shrink-0 w-14" aria-hidden="true">{/* Force sidebar to shrink to fit close icon */}</div>
         </Dialog>
@@ -150,7 +152,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, n
       <div className="min-h-full hidden lg:flex lg:flex-shrink-0 z-10 garden-side">
         <div className="flex flex-col w-64">
           <div className="flex-1 flex flex-col min-h-0 bg-gray-500 border-r border-gray-200">
-            <div className="flex-1 flex flex-col pb-4 overflow-y-auto pt-5">
+            <div className="flex-1 flex flex-col pb-4 overflow-y-auto">
               <SidebarBody navigation={navigation} below={below} onHome={onHome} />
             </div>
             <AvatarSection name={name} logout={logout} />
