@@ -2,15 +2,12 @@
 // signed in, and held against the new one. A garden's page uses the old GardenHeader: here the new
 // Gardens page stands where the old garden page stood.
 //
-// Against the old app: GARDEN_PARITY_LEGACY=<its URL>, GARDEN_PARITY_LEGACY_IDP=<a Solid identity
-// provider on this machine>, GARDEN_PARITY_LEGACY_LOGIN=<email>:<password> of a test account there,
-// and GARDEN_PARITY_LEGACY_GARDEN=<the name of one of its gardens>. The sign-in below drives a
-// Community Solid Server's own login and consent pages.
+// Against the old app: the variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, ready } from './helpers.mjs'
+import { LEGACY, openGardenPage as rigOpenGardenPage } from './legacy-rig.mjs'
 
-const LEGACY = process.env.GARDEN_PARITY_LEGACY
 const GREEN = 'rgb(14, 144, 163)'
 // Boxes within a pixel: the two builds load Inter from different sources, so a text's width, and
 // whatever sits beside it, can differ by one.
@@ -26,40 +23,7 @@ before(async () => {
 })
 after(async () => { await browser?.close(); server?.close() })
 
-async function signInToLegacy(page) {
-  const [email, password] = process.env.GARDEN_PARITY_LEGACY_LOGIN.split(':')
-  const idp = process.env.GARDEN_PARITY_LEGACY_IDP
-  await page.goto(`${base}/login`, { waitUntil: 'networkidle' })
-  await page.locator('input').first().fill(idp)
-  await page.getByRole('option', { name: idp }).last().click()
-  await page.getByRole('button', { name: /^Next/ }).click()
-  await page.locator('input[type=password]').waitFor({ timeout: 15000 })
-  await page.locator('input[type=email], input[name=email]').first().fill(email)
-  await page.locator('input[type=password]').first().fill(password)
-  await page.locator('button[type=submit]').first().click()
-  await page.getByRole('button', { name: /authorize/i }).click()
-  await page.waitForURL((u) => String(u).startsWith(base), { timeout: 20000 })
-  await page.waitForTimeout(3000)
-  // The old app keeps its session in memory, so it moves on inside the page rather than by a new load.
-  await page.evaluate(() => window.next.router.push('/'))
-  await page.getByText(process.env.GARDEN_PARITY_LEGACY_GARDEN, { exact: true }).first().click()
-  await page.waitForTimeout(4000)
-}
-
-async function openGardenPage(width) {
-  // Signed in wide, where the garden's link shows in the sidebar, then set to the width under test.
-  const context = await browser.newContext({ viewport: { width: LEGACY ? 1366 : width, height: 844 } })
-  await context.route('**/*', (route) => {
-    const host = new URL(route.request().url()).hostname
-    return ['127.0.0.1', 'localhost', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(host) ? route.continue() : route.abort()
-  })
-  const page = await context.newPage()
-  if (LEGACY) await signInToLegacy(page)
-  else { await page.goto(`${base}/harness`); await ready(page) }
-  await page.setViewportSize({ width, height: 844 })
-  await page.waitForTimeout(600)
-  return { page, context }
-}
+const openGardenPage = (width) => rigOpenGardenPage(browser, base, width)
 
 // What the header holds, measured at the page's current width.
 const measure = (page) => page.evaluate(() => {
