@@ -1,9 +1,5 @@
 'use client'
 
-// The legacy app's ConnectionsPanel, ConnectionsTabs and Label (components/ConnectionsPanel.jsx,
-// ConnectionsTabs.jsx, Label.jsx), with their markup and classes, and the action column from NotePage.jsx that
-// opens it. The panel is an aside named Connections. The current tab carries aria-current (legacy read it from a
-// field its tabs never set). Legacy's cover-image button isn't here: notes have no cover picture yet.
 import { Fragment, useState } from 'react'
 import { Transition } from '@headlessui/react'
 import { ShareIcon, XIcon } from '@heroicons/react/outline'
@@ -54,11 +50,10 @@ const NoteLink = ({ note, open }: { note: Note; open: (n: Note) => void }) => (
   </a>
 )
 
-// It takes the ref the slide's Transition hands it, as legacy's forwardRef did (a plain prop in React 19).
 export function ConnectionsPanel({ title, linksFrom, namesFrom = [], linksTo, tags, open, openName = () => {}, openTag, onClose, className = '', ref }: {
   ref?: React.Ref<HTMLElement>
   title: string; linksFrom: Note[]; linksTo: Note[]; tags: string[]
-  namesFrom?: string[] // [[title]] links to titles with no note, a pill each to the title's address, as legacy's LinkToItem
+  namesFrom?: string[]
   open: (n: Note) => void; openName?: (name: string) => void; openTag: (tag: string) => void; onClose: () => void; className?: string
 }) {
   const [activeTab, setActiveTab] = useState<Tab>('links')
@@ -100,10 +95,6 @@ export function ConnectionsPanel({ title, linksFrom, namesFrom = [], linksTo, ta
   )
 }
 
-// NotePage.jsx's layout, its markup and classes as they were: the gray-100 column at the page's top right while
-// the panel is closed (the cover image button, then the connections), the note's cover under the header, and the panel beside the note from sm (above it below sm, flex-col-reverse), sliding in
-// from the right, with the note in mx-10 grow. From sm to md the panel is w-full and shrink-0, so the note keeps
-// only its content's narrowest width (the toolbar's, 364 px) and the panel runs past the right edge, as legacy's did.
 export function WithConnections({ panelOpen, setPanelOpen, panel, coverButton, cover, children }: {
   panelOpen: boolean; setPanelOpen: (open: boolean) => void; panel: React.ReactNode
   coverButton?: React.ReactNode; cover?: React.ReactNode; children: React.ReactNode

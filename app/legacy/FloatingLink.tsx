@@ -33,7 +33,6 @@ export function isUrl(s: string): boolean {
   return localhostDomainRE.test(rest) || nonLocalhostDomainRE.test(rest)
 }
 
-// Plate's floating styles: floatingRootCss, floatingRowCss, the input wrappers, plateButtonCss.
 const root = 'bg-white rounded z-20 shadow-[rgb(15_15_15/5%)_0_0_0_1px,rgb(15_15_15/10%)_0_3px_6px,rgb(15_15_15/20%)_0_9px_24px]'
 const inputRow = 'flex items-center py-1 pr-2'
 const iconWrap = 'flex items-center px-2 text-gray-400'
@@ -52,7 +51,6 @@ function linkAt(editor: Editor): { from: number; to: number; href: string } | nu
   return { ...range, href: String(editor.getAttributes('link').href ?? '') }
 }
 
-// Under the range, or above it when there's no room below (floating-ui's bottom-start, offset 12, flip padding 96).
 function place(editor: Editor, from: number, height: number): React.CSSProperties {
   const a = editor.view.coordsAtPos(from)
   const left = Math.max(8, Math.min(a.left, window.innerWidth - 338))
@@ -64,7 +62,6 @@ export function useFloatingLink(editor: Editor) {
   const [mode, setMode] = useState<Mode | null>(null)
   const modeRef = useRef(mode)
   modeRef.current = mode
-  // legacy's triggerFloatingLink: in a link, edit it; else open the form, unless the selection crosses blocks.
   const trigger = useCallback(() => {
     const m = modeRef.current
     if (m?.kind === 'edit') { setMode({ ...m, editing: true }); return }
@@ -74,7 +71,6 @@ export function useFloatingLink(editor: Editor) {
     if (linkAt(editor)) return
     setMode({ kind: 'insert', from, to })
   }, [editor])
-  // The bar follows the cursor in and out of links, as Plate's edit root did.
   useEffect(() => {
     const f = () => {
       const m = modeRef.current
@@ -104,10 +100,8 @@ export function FloatingLink({ editor, mode, setMode }: { editor: Editor; mode: 
     setUrl(mode.kind === 'edit' ? mode.href : '')
     setText(initialText)
     setTimeout(() => urlRef.current?.focus(), 0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showForm, mode?.from, mode?.to])
 
-  // A click outside closes the form, as Plate's useOnClickOutside did for insert.
   useEffect(() => {
     if (mode?.kind !== 'insert') return
     const f = (e: MouseEvent) => {

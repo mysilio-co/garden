@@ -1,10 +1,5 @@
 'use client'
 
-// The legacy app's Modal (components/Modal.jsx), with the frame its modals drew inside it
-// (modals/NewItem.jsx): a my-green title bar with a close button, rows of px-6 py-5, and a gray-50 footer
-// with the buttons on the right. Headless UI 2's names stand in for 1's. Two changes, both behaviour: the
-// close mark is a button, so a keyboard reaches it, and the panel scrolls inside itself, so a tall dialog on
-// a short screen keeps its title bar and buttons in reach. "dialog" is a hook for the tests and carries no style.
 import { Fragment, useEffect, useRef, type ReactNode } from 'react'
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react'
 import { Close } from './icons'
@@ -12,7 +7,6 @@ import { Close } from './icons'
 export default function Modal({ open, onClose, title, titleId, footer, children }: {
   open: boolean; onClose: () => void; title: ReactNode; titleId?: string; footer?: ReactNode; children: ReactNode
 }) {
-  // The first focus may land on a button in the footer; the panel still opens at its top.
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return

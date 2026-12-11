@@ -1,7 +1,3 @@
-// A publication's site, served (the site build mode: SITE_PUBLICATION set at build). Each request renders the
-// page from the publication's records on its owner's PDS, read through Next's data cache: answers are kept for
-// SITE_REVALIDATE seconds (60 by default) and served stale while fresh ones are fetched. Built only in site mode
-// (next.config.ts), so Garden's own build never includes it.
 import { buildSite } from '@/lib/site'
 import { fileFor, loadSite } from '@/lib/site-data'
 

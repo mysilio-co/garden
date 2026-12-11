@@ -1,7 +1,5 @@
 'use client'
 
-// The browser tests' page: Garden itself, signed in as a made-up account whose server is this page.
-// Built only with GARDEN_HARNESS=1 (next.config.ts), into out-harness/, so it never ships.
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
 import type { OAuthSession } from '@/lib/oauth'
@@ -12,18 +10,14 @@ const DID = 'did:plc:harnessharnessharnessxx'
 type Call = { path: string; body: unknown }
 declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
 
-// A record's version, from its content, as a real server's cid is: any change to the record changes it.
 function cidOf(value: unknown): string {
   let h = 5381
   for (const ch of JSON.stringify(value)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0
   return `bafyharness${h.toString(36)}`
 }
 
-// The made-up server keeps what Garden writes, in memory, so a later listRecords sees it. Every call is
-// recorded in window.harnessCalls for the tests to read.
 function fakeSession(): OAuthSession {
   window.harnessCalls = []
-  // Kept in this tab's session storage, so the server keeps its records across a reload, as a real one does.
   type Rec = { rkey: string; collection: string; value: unknown }
   let saved: { repo?: [string, { uri: string; value: unknown }][]; spaces?: [string, [string, Rec][]][] } = {}
   try { saved = JSON.parse(sessionStorage.getItem('harness:server') ?? '{}') } catch {}
@@ -33,8 +27,6 @@ function fakeSession(): OAuthSession {
   window.harnessSpaces = spaces
   window.harnessRepo = repo
   window.harnessKeep = keep
-  // A test takes the network away with harnessOffline(true) and brings it back with harnessOffline(false),
-  // which fires the browser's online event, as a real reconnection does.
   let offline = false
   window.harnessOffline = (on: boolean) => {
     offline = on
@@ -46,12 +38,9 @@ function fakeSession(): OAuthSession {
     async getTokenInfo() { return { scope: PUBLISH_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       const body = init?.body ? JSON.parse(String(init.body)) : null
-      // harnessOffline(true): the network is gone, and every call fails as fetch does offline.
       if (offline) throw new TypeError('Failed to fetch')
       window.harnessCalls.push({ path, body })
       queueMicrotask(keep)
-      // The garden's spaces, kept by space address and record key.
-      // "?spaces=404": a server with no private gardens, whose space calls don't exist.
       if (path.includes('com.atproto.space.') && new URLSearchParams(window.location.search).get('spaces') === '404')
         return new Response(JSON.stringify({ error: 'MethodNotImplemented', message: 'Method Not Implemented' }), { status: 404, headers: { 'content-type': 'application/json' } })
       if (path.includes('com.atproto.space.')) {

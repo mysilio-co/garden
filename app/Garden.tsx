@@ -30,7 +30,6 @@ import type { OAuthSession } from '@/lib/oauth'
 type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'title'; name: string } | { kind: 'compost' }
   | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
 
-// The left nav's three sections: the garden itself, the publications, and the automations.
 type Section = 'garden' | 'publications' | 'automations'
 const sectionOf = (v: View): Section =>
   v.kind === 'publications' || v.kind === 'publication' ? 'publications' : v.kind === 'automations' ? 'automations' : 'garden'
@@ -39,7 +38,6 @@ function readHash(): View {
   const h = typeof window === 'undefined' ? '' : window.location.hash
   const m = /^#\/note\/([a-z2-7]{13})$/.exec(h)
   if (m) return { kind: 'note', rkey: m[1] }
-  // A typed [[title]] link's address, as the legacy app's was the title: its note, or an empty note page.
   const t = /^#\/title\/(.+)$/.exec(h)
   if (t) { try { return { kind: 'title', name: decodeURIComponent(t[1]) } } catch {} }
   const p = /^#\/publications\/([A-Za-z0-9._:~-]{1,512})$/.exec(h)
@@ -63,14 +61,12 @@ function hashOf(v: View): string {
   }
 }
 
-// Each note once, in first-seen order, leaving out the gaps.
 const unique = (ns: (Note | undefined)[]): Note[] => [...new Map(ns.filter((n): n is Note => !!n).map((n) => [n.key, n])).values()]
 
 const isEmpty = (n: Note) => contentText(n.content).trim() === ''
 const today = () => new Date().toISOString().slice(0, 10)
 
 const PENDING = 'garden:pending-publish'
-// A page to return to after the server grants write access from Publications.
 const PENDING_VIEW = 'garden:pending-view'
 
 type Pub =
@@ -82,19 +78,18 @@ type Pub =
   | { step: 'unpublished'; note: Note }
   | { step: 'error'; note: Note; message: string }
 
-// Where the garden's copy on the PDS stands, for the line under the sidebar.
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
 export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
-  gardenOffered?: boolean // false when the person's server refused the garden scope: notes stay in the browser
+  gardenOffered?: boolean
 }) {
   const did = session.did
   const [notes, setNotes] = useState<Note[] | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
   const [query, setQuery] = useState('')
-  const [panelOpen, setPanelOpen] = useState(false) // the note's connections panel, closed on each note as legacy's
+  const [panelOpen, setPanelOpen] = useState(false)
   const notesRef = useRef<Note[]>([])
   notesRef.current = notes ?? []
   const saveTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
@@ -114,31 +109,24 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }, [session, loadPubs])
 
   const [sync, setSync] = useState<{ state: SyncState; message?: string }>({ state: gardenOffered ? 'reading' : 'browser-only' })
-  // False from the moment the server shows it has no private gardens, without waiting for a reload.
   const offered = useRef(gardenOffered)
   const pushTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const failed = (e: unknown) => {
-    // A server without the space calls at all answers 404 (or 501): it doesn't offer private gardens.
-    if (e instanceof SpaceError && (e.status === 404 || e.status === 501 || e.code === 'MethodNotImplemented')) { offered.current = false; markServerWithoutSpaces(); setSync({ state: 'browser-only' }) }
+    const serverHasNoSpaceCalls = e instanceof SpaceError && (e.status === 404 || e.status === 501 || e.code === 'MethodNotImplemented')
+    if (serverHasNoSpaceCalls) { offered.current = false; markServerWithoutSpaces(); setSync({ state: 'browser-only' }) }
     else if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) setSync({ state: 'needs-grant' })
     else if (e instanceof TypeError) setSync({ state: 'offline' })
     else setSync({ state: 'error', message: e instanceof Error ? e.message : String(e) })
   }
 
   const [clash, setClash] = useState<string | null>(null)
-  // Keys of notes kept only in this browser from before the garden, waiting for the person's word to move.
   const [held, setHeld] = useState<string[]>([])
-  // Bumped when a note's words come from outside this browser (another browser's version), so an open
-  // editor shows them instead of its own stale copy.
   const [outside, setOutside] = useState<Record<string, number>>({})
   const bump = useCallback((keys: string[]) => {
     if (keys.length) setOutside((o) => { const n = { ...o }; for (const k of keys) n[k] = (n[k] ?? 0) + 1; return n })
   }, [])
 
-  // A note changed both here and elsewhere: the other version stays as the note, and this browser's goes
-  // beside it as a new note, so nothing is lost and the person decides. Returns the copy, to be written.
   const keepBoth = useCallback((mine: Note, theirs: Note): Note => {
-    // Numbered from the second: "<title> (this browser's version)", then "... version 2)", and so on.
     const taken = new Set(notesRef.current.map((x) => x.title))
     const base = mine.title || 'Untitled'
     let title = `${base} (this browser's version)`
@@ -151,7 +139,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     return copy
   }, [did, bump])
 
-  // Writes one note to the garden on the PDS and records that it did.
   const pushNote = useCallback(async (n: Note) => {
     setSync({ state: 'saving' })
     let wrote: Awaited<ReturnType<typeof saveToGarden>>
@@ -172,7 +159,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     const latest = notesRef.current.find((x) => x.key === n.key)
     if (latest) {
       const same = latest.updatedAt === n.updatedAt
-      // The cover's place in the garden, once it went up, while the note still has that cover.
       const coverImage = wrote.coverImage && latest.cover === n.cover ? { coverImage: wrote.coverImage } : {}
       const next = { ...latest, garden: wrote.garden, syncedAt: same ? n.updatedAt : latest.syncedAt, ...(wrote.cid ? { cid: wrote.cid } : {}), ...coverImage }
       setNotes((prev) => (prev ?? []).map((x) => (x.key === n.key ? next : x)))
@@ -181,10 +167,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     setSync({ state: 'saved' })
   }, [session, keepBoth])
 
-  // A moment after a change, so typing makes one write, not one per key.
   const pushSoon = useCallback((n: Note) => {
-    // A note kept in the browser from before the garden stays there until the person moves it.
-    if (!offered.current || (!n.inGarden && !n.syncedAt)) return
+    const keptInBrowserFromBeforeTheGarden = !n.inGarden && !n.syncedAt
+    if (!offered.current || keptInBrowserFromBeforeTheGarden) return
     clearTimeout(pushTimer.current[n.key])
     pushTimer.current[n.key] = setTimeout(() => {
       const latest = notesRef.current.find((x) => x.key === n.key)
@@ -192,12 +177,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     }, 1200)
   }, [pushNote])
 
-  // Reads the garden and the public repo, merges them with this browser's copy, and writes back what changed here.
   const syncAll = useCallback(async () => {
     if (!offered.current) return
     setSync({ state: 'reading' })
     try {
-      // The default garden is made at first sign-in, if it isn't there yet.
       await ensureGarden(session, 'main')
       const [main, compost] = await Promise.all([
         listGarden(session, 'main').catch((e) => { if (e instanceof SpaceError && e.status === 400 && e.code !== 'ScopeMissingError') return []; throw e }),
@@ -212,7 +195,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const before = new Map(local.map((n) => [n.key, n.updatedAt]))
       bump(m.notes.filter((n) => before.has(n.key) && before.get(n.key) !== n.updatedAt).map((n) => n.key))
       setHeld(m.held.map((n) => n.key))
-      // Covers the garden names that this browser doesn't hold yet.
       for (const n of m.notes) {
         const ref = n.coverImage
         if (!ref || n.cover) continue
@@ -242,7 +224,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     listNotes(did).then((ns) => {
       setNotes(ns)
       syncAll()
-      // Back from the server after granting write access: reopen the dialog; nothing is written until Publish.
       let pending: string | null = null
       try { pending = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING) } catch {}
       const n = pending ? ns.find((x) => x.rkey === pending) : undefined
@@ -256,9 +237,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   const focusAfter = useRef(false)
   const go = (v: View) => {
-    // A note made with New note and left with no title and no text isn't kept.
     const leaving = view.kind === 'note' ? notesRef.current.find((n) => n.rkey === view.rkey) : undefined
-    if (leaving && !leaving.title.trim() && isEmpty(leaving) && !leaving.publishedAt && !(v.kind === 'note' && v.rkey === leaving.rkey)) {
+    const leftUntitledAndEmpty = !!leaving && !leaving.title.trim() && isEmpty(leaving) && !leaving.publishedAt && !(v.kind === 'note' && v.rkey === leaving.rkey)
+    if (leaving && leftUntitledAndEmpty) {
       setNotes((prev) => (prev ?? []).filter((x) => x.key !== leaving.key))
       deleteNote(leaving.key)
       if (leaving.garden) removeFromGarden(session, leaving.rkey, leaving.garden).catch(failed)
@@ -268,7 +249,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     setView(v)
   }
 
-  // Focus follows navigation: a note's title, or the heading of Today or the compost.
   useEffect(() => {
     if (!focusAfter.current) return
     focusAfter.current = false
@@ -288,7 +268,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const compost = (notes ?? []).filter((n) => n.compostedAt)
   const back = useMemo(() => backlinkIndex(notes ?? []), [notes])
   const byUri = useMemo(() => new Map((notes ?? []).map((n) => [uriOf(n), n])), [notes])
-  // Typed [[title]] links: live notes by title (the latest edited first), and each title's linking notes.
   const byTitle = useMemo(() => {
     const m = new Map<string, Note[]>()
     for (const n of [...(notes ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
@@ -306,14 +285,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }, [notes])
   const current = view.kind === 'note' ? (notes ?? []).find((n) => n.rkey === view.rkey)
     : view.kind === 'title' ? byTitle.get(view.name)?.[0] : undefined
-  // A [[title]] link to a title with no note: legacy's note page with nothing in it, and no note made.
   const missing = !!notes && view.kind === 'title' && !current
-  // Each note opens with its connections panel closed, as legacy's note page did.
   useEffect(() => { setPanelOpen(false) }, [current?.key])
 
   function create(title = ''): Note {
-    // A note made while the garden is on belongs in it from the start.
-    const n = { ...newNote(did, title), ...(offered.current && sync.state !== 'browser-only' ? { inGarden: true } : {}) }
+    const gardenIsOn = offered.current && sync.state !== 'browser-only'
+    const n = { ...newNote(did, title), ...(gardenIsOn ? { inGarden: true } : {}) }
     replace([n])
     putNote(n)
     return n
@@ -329,7 +306,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     return next
   }
 
-  // A new cover replaces the note's cover, in this browser and then in the garden.
   function setCover(key: string, cover: Blob) {
     const n = notesRef.current.find((x) => x.key === key)
     if (!n) return
@@ -401,8 +377,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
     let pubs: Publication[] = []
     try { pubs = await listPublications(session) } catch {}
-    // A note published before goes back to its publication. A note published by an earlier build with only a
-    // web address (a bare document) has none, so it goes to the person's first publication, or a new one.
     const was = n.publishedSite && publicationUri(n.publishedSite)
     const choice = (was && pubs.some((p) => p.uri === was) ? was : pubs[0]?.uri) ?? 'new'
     setPub({ step: 'confirm', note: n, pubs, choice, draft: { name: '', url: '', description: '' }, keepLinks: false })
@@ -416,14 +390,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   async function doPublish(n: Note, choice: string, draft: NewPublication, keepLinks: boolean, chosenName = '') {
     setPub({ step: 'working', note: n })
     try {
-      // The publication is written first, and only now, on the person's click.
       const publication = choice === 'new' ? await createPublication(session, draft) : null
       const site = publication ? publication.uri : choice
       const name = publication ? publication.name : chosenName
       const latest = notesRef.current.find((x) => x.key === n.key) ?? n
-      // Links to notes that aren't published become plain text, unless the person chose to keep them.
       const unlink = new Set(keepLinks ? [] : outgoing(latest).filter((u) => { const t = byUri.get(u); return !t || !t.publishedAt }))
-      // A post's address comes from its title at first publish, and stays through renames.
       const taken = new Set(notesRef.current.filter((x) => x.key !== latest.key && x.publishedSite === site && x.publishedPath).map((x) => x.publishedPath!))
       const addressed = { ...latest, publishedPath: postPath(latest, taken) }
       const r = await publish(session, addressed, site, unlink)
@@ -451,8 +422,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     }
   }
 
-  // A typed [[title]] link's note: the latest edited of that title, or, for a title with no note, legacy's empty
-  // note page at the title's address, which makes no note.
   const conceptHref = (name: string) => { const n = byTitleRef.current.get(name)?.[0]; return n ? `#/note/${n.rkey}` : hashOf({ kind: 'title', name }) }
   function openConcept(name: string) {
     const n = byTitleRef.current.get(name)?.[0]
@@ -480,7 +449,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     setTimeout(() => document.getElementById('view-heading')?.focus(), 0)
   }
 
-  // The person's click: the notes kept only in this browser go into the garden.
   async function moveHeld() {
     const keys = new Set(held)
     setHeld([])
@@ -574,9 +542,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     </>
   )
 
-  // The one garden a note lives in here, as legacy's garden picker names it; there is nowhere else to move it yet.
   const theGarden = { id: 'garden', title: 'Your garden' }
-  // legacy's Search and New: as they were in a garden's header (exact), fitted to the default header elsewhere.
   const headerActions = (exact: boolean) => (
     <>
       <Search exact={exact} search={query} setSearch={setQuery} title={theGarden.title} results={q ? listed.map((n) => ({ key: n.key, title: n.title || 'Untitled', href: `#/note/${n.rkey}` })) : []}
@@ -670,7 +636,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return
                   e.preventDefault()
-                  // Enter goes on into the note's text; leaving the title saves a rename (onBlur).
                   const body = document.querySelector<HTMLElement>('.note-editor .ProseMirror, .ProseMirror')
                   if (body) body.focus(); else (e.target as HTMLInputElement).blur()
                 }} />
@@ -726,7 +691,6 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
     : pub.step === 'done' || pub.step === 'unpublished' ? one('Done')
     : pub.step === 'error' ? one('Close')
     : null
-  // Focus starts on Cancel, so Enter alone never publishes; the panel opens at its top on a short screen.
   return (
     <Modal open onClose={onClose} titleId="pub-title" footer={footer}
       title={<>{removing ? 'Unpublish' : 'Publish'} &ldquo;{title}&rdquo;</>}>
@@ -772,10 +736,8 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
   )
 }
 
-// legacy NotePage.jsx's cover: PodImage, w-full, under the header.
 function Cover({ image, alt }: { image: Blob; alt: string }) {
   const src = useObjectUrl(image)
-  // eslint-disable-next-line @next/next/no-img-element
   return src ? <img className="w-full" src={src} alt={alt} /> : null
 }
 
@@ -852,7 +814,6 @@ function Compost({ notes, restore, destroy }: { notes: Note[]; restore: (n: Note
   )
 }
 
-// What the public repo says about each published note: when, in which publication, at which address.
 async function readPublished(session: OAuthSession): Promise<Map<string, PublishedState>> {
   const out = new Map<string, PublishedState>()
   let cursor: string | undefined

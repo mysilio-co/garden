@@ -1,9 +1,5 @@
 'use client'
 
-// The legacy app's NoteHeader (legacy/components/NoteHeader.jsx), a note page's header, with its markup and
-// class names as they were. What changed is the wiring: the title, the byline's times, the trash, the garden
-// and Publish's menu come from Garden. A note here is always the signed-in person's own, so the bar is always
-// legacy's own-note gradient, and the author has no profile page to link to.
 import { MenuIcon } from '@heroicons/react/outline'
 import { getRelativeTime } from '@/lib/time'
 import Dropdown from './Dropdown'
@@ -16,7 +12,6 @@ function classNames(...classes: (string | false | undefined)[]) {
 
 export interface PublishItem { label: string; onClick: () => void }
 
-// legacy NoteHeaderPublishDropdown: "Publish to" and its choices, in legacy's menu.
 function NoteHeaderPublishDropdown({ heading, items }: { heading: string; items: PublishItem[] }) {
   return (
     <Dropdown label="Publish">
@@ -36,15 +31,13 @@ function NoteHeaderPublishDropdown({ heading, items }: { heading: string; items:
   )
 }
 
-// With no note (a [[title]] link to a title with none), legacy's header had no title, its Created and Last
-// Edit with nothing after them, the trash, and no garden picker or Publish.
 export default function NoteHeader({ title, author, createdAt, updatedAt, saving = false, onTrash, gardens, currentGarden, onMove = () => {}, publishHeading = '', publishItems = [], openSidebar }: {
   title: string
   author: string
   createdAt?: string
   updatedAt?: string
   saving?: boolean
-  onTrash?: () => void // absent for a note already in the compost
+  onTrash?: () => void
   gardens?: GardenChoice[]
   currentGarden?: GardenChoice
   onMove?: (id: string) => void

@@ -1,4 +1,3 @@
-// From the legacy app's components/logo.jsx, as it was.
 const css = `.a{fill:#fff;}.b{clip-path:url(#a);}.c{clip-path:url(#b);}.d{clip-path:url(#c);}.e{clip-path:url(#d);}.f{clip-path:url(#e);}.g{clip-path:url(#f);}.h{clip-path:url(#g);}.i{clip-path:url(#h);}.j{clip-path:url(#i);}.k{clip-path:url(#j);}.l{clip-path:url(#k);}.m{clip-path:url(#l);}.n{clip-path:url(#m);}.o{clip-path:url(#n);}.p{clip-path:url(#o);}.q{clip-path:url(#p);}`
 
 export const Logo = ({ className }: { className?: string }) => (

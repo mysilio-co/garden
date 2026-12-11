@@ -1,9 +1,5 @@
 'use client'
 
-// Publications and Automations, the garden's other two sections. A publication is a set of the person's
-// published notes, with the web address where its site will be; the site lives in its own repo. Automations
-// runs nothing yet. A publication is written to the account only when the
-// person presses Create or Save.
 import { useState } from 'react'
 import { checkPublication, rkeyOf, type NewPublication, type Publication } from '@/lib/publish'
 import type { Note } from '@/lib/store'
@@ -131,8 +127,6 @@ function PublicationForm({ title, submit, initial, onSave, onCancel, writer }: {
 
 const count = (n: number) => (n === 1 ? '1 note' : `${n} notes`)
 
-// A publication's fields, laid out as the legacy app's NewItem modal laid out its Name, URL and Description:
-// label and input side by side from sm, stacked below.
 export function PublicationFields({ draft, onDraft, urlPlaceholder }: { draft: NewPublication; onDraft: (d: NewPublication) => void; urlPlaceholder: string }) {
   const row = (id: string, label: string, input: React.ReactNode) => (
     <div className="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start py-2">

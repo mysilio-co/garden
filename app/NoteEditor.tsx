@@ -17,17 +17,15 @@ interface Props {
   resolveLink: (item: LinkItem) => string
   onChange: (content: Content) => void
   onOpenLink: (atURI: string) => void
-  conceptHref: (name: string) => string // where a typed [[name]] link goes
+  conceptHref: (name: string) => string
   onOpenConcept: (name: string) => void
 }
 
 export default function NoteEditor({ noteKey, content, linkItems, resolveLink, onChange, onOpenLink, conceptHref, onOpenConcept }: Props) {
   const [picker, setPicker] = useState<LinkPickerState | null>(null)
   const [active, setActive] = useState(0)
-  // The extensions are built once; they reach the latest props and picker state through refs.
   const live = useRef({ linkItems, resolveLink, onChange, onOpenLink, conceptHref, onOpenConcept, content, picker, active })
   live.current = { linkItems, resolveLink, onChange, onOpenLink, conceptHref, onOpenConcept, content, picker, active }
-  // Ctrl/Cmd+K and Escape in the text reach the link form and bar (legacy's triggerFloatingLinkHotkeys).
   const linkKeys = useRef<{ trigger: () => void; escape: () => boolean }>({ trigger: () => {}, escape: () => false })
   const initial = contentToDoc(content)
 
@@ -77,7 +75,6 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
         handleKeyDown: (view, event) => {
           if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) { event.preventDefault(); linkKeys.current.trigger(); return true }
           if (event.key === 'Escape' && linkKeys.current.escape()) return true
-          // Ctrl/Cmd+Enter on a link opens it, the keyboard path to what a click does.
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             const { $from } = view.state.selection
             const m = $from.marks().find((mk) => mk.type.name === 'noteLink')
@@ -87,7 +84,6 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
         },
       },
       onUpdate: ({ editor, transaction }) => {
-        // Marking [[title]] links changes nothing that's saved.
         if (onlyConcepts(transaction)) return
         live.current.onChange(docToContent(editor.getJSON(), live.current.content))
       },
@@ -128,8 +124,6 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
   )
 }
 
-// Below the cursor, or above it when the cursor sits in the lower part of the screen, where a phone's
-// keyboard would cover the list.
 function pickerStyle(rect: DOMRect | null): React.CSSProperties | undefined {
   if (!rect) return undefined
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - 268))
@@ -137,7 +131,6 @@ function pickerStyle(rect: DOMRect | null): React.CSSProperties | undefined {
   return { position: 'fixed', top: rect.bottom + 6, left }
 }
 
-// The toolbar and the link form and bar share the link's state.
 function Links({ editor, keys }: { editor: Editor; keys: React.RefObject<{ trigger: () => void; escape: () => boolean }> }) {
   const { mode, setMode, trigger } = useFloatingLink(editor)
   keys.current = { trigger, escape: () => { if (mode?.kind !== 'edit' || mode.editing) return false; setMode(null); return true } }
@@ -153,7 +146,6 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
   const [, bump] = useState(0)
   const [focusIdx, setFocusIdx] = useState(0)
   const bar = useRef<HTMLDivElement>(null)
-  // One Tab stop for the whole toolbar; arrow keys, Home and End move within it.
   const onKeyDown = (e: React.KeyboardEvent) => {
     const tools = Array.from(bar.current?.querySelectorAll<HTMLButtonElement>('button[data-tool]') ?? [])
     const i = tools.indexOf(document.activeElement as HTMLButtonElement)
@@ -174,9 +166,6 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
     editor.on('transaction', f)
     return () => { editor.off('transaction', f) }
   }, [editor])
-  // legacy's toolbar buttons (Plate 18's ToolbarButton, 28 by 24 with a 20 px icon, with legacy.css's
-  // slate-ToolbarButton-active in ocean), in legacy's order and set; "tool" is a hook
-  // for the keyboard and the tests and carries no style
   const b = (label: string, isActive: boolean, run: () => void, icon: React.ReactNode) => {
     const idx = n++
     return (
@@ -191,7 +180,6 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center border-b pt-4 pb-1 mb-1 border-grey-700 bg-white sticky top-0 z-10"
       role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKeyDown}>
-      {/* legacy's two groups never wrap: their width, 364 px, is the narrowest the note gets */}
       <div className="flex">
         {b('Heading 1', editor.isActive('heading', { level: 1 }), () => c().toggleHeading({ level: 1 }).run(), <HeadingOne className={i} />)}
         {b('Heading 2', editor.isActive('heading', { level: 2 }), () => c().toggleHeading({ level: 2 }).run(), <HeadingTwo className={i} />)}
@@ -209,7 +197,6 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
         {b('Inline code', editor.isActive('code'), () => c().toggleCode().run(), <CodeIcon className={i} aria-hidden="true" />)}
         {b('Highlight', editor.isActive('highlight'), () => c().toggleMark('highlight').run(), <HighlightIcon className={i} />)}
       </div>
-      {/* The hint takes only the room left over (w-0 grow), so it never widens the note past legacy's toolbar. */}
       <span className="hidden md:inline w-0 grow truncate text-right text-xs text-gray-500 px-1">[[ links a note; Ctrl+click opens one</span>
     </div>
   )

@@ -1,7 +1,5 @@
 'use client'
 
-// The legacy app's Dropdown (legacy/components/Dropdown.jsx), with its markup and class names as they were;
-// Headless UI 2's Menu names stand in for 1's.
 import { Fragment, type ReactNode } from 'react'
 import { Menu, MenuButton, MenuItem, MenuItems, Transition } from '@headlessui/react'
 import { AddCircle as AddCircleIcon } from './icons'

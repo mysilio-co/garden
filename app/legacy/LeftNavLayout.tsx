@@ -1,9 +1,5 @@
 'use client'
 
-// The legacy app's left-nav layout (legacy/components/DynamicLeftNavLayout.jsx and DefaultHeader.jsx), with
-// its markup and class names as they were. What changed is the wiring: the nav items, the sidebar's lower
-// part and the header's actions come from Garden, and Headless UI 2's names stand in for 1's. Extra class
-// names (garden-side, garden-main, garden-bar) are hooks for the tests and carry no style.
 import { Fragment, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { Dialog, DialogPanel, Popover, PopoverButton, PopoverPanel, Transition, TransitionChild } from '@headlessui/react'
 import { MenuIcon, XIcon } from '@heroicons/react/outline'
@@ -45,7 +41,6 @@ function NavigationItem({ item, subItem = false }: { item: NavItem; subItem?: bo
   )
 }
 
-// legacy EllipsesMenu: privacy and terms aren't pages of this app yet, so the menu holds log out alone.
 function EllipsesMenu({ logout, className = '' }: { logout: () => void; className?: string }) {
   return (
     <Popover className={`relative ${className}`}>
@@ -61,7 +56,6 @@ function EllipsesMenu({ logout, className = '' }: { logout: () => void; classNam
   )
 }
 
-// legacy AvatarSection: the person's handle stands where their profile name was.
 function AvatarSection({ name, logout, className = '' }: { name: string; logout: () => void; className?: string }) {
   return (
     <div className={`flex-shrink-0 flex border-t bg-gray-500 border-gray-200 p-4 ${className}`}>
@@ -82,7 +76,6 @@ function Logo({ onHome }: { onHome: () => void }) {
   return (
     <div className="flex-shrink-0 px-4 relative w-52">
       <a href="#/" onClick={(e) => { e.preventDefault(); onHome() }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/img/logo-and-text.png" alt="Mysilio" className="w-full h-auto" />
       </a>
     </div>
@@ -105,15 +98,15 @@ function SidebarBody({ navigation, below, onHome }: { navigation: NavItem[]; bel
 
 export default function LeftNavLayout({ navigation, below, pageTitle, actions, header, name, logout, onHome, wide = false, bare = false, children }: {
   navigation: NavItem[]
-  below?: ReactNode // the sidebar's lower part: search, the note list, and so on
+  below?: ReactNode
   pageTitle: string
-  actions?: ReactNode // the header's right side: New note
-  header?: (openSidebar: () => void) => ReactNode // a page's own header in place of the default, as legacy's HeaderComponent
+  actions?: ReactNode
+  header?: (openSidebar: () => void) => ReactNode
   name: string
   logout: () => void
   onHome: () => void
-  wide?: boolean // the page takes the full width, as legacy's garden page of cards did
-  bare?: boolean // the page lays itself out from the main area's edges, as legacy's note page did
+  wide?: boolean
+  bare?: boolean
   children: ReactNode
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -127,8 +120,6 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
           </TransitionChild>
           <TransitionChild as={Fragment} enter="transition ease-in-out duration-300 transform" enterFrom="-translate-x-full" enterTo="translate-x-0"
             leave="transition ease-in-out duration-300 transform" leaveFrom="translate-x-0" leaveTo="-translate-x-full">
-            {/* Headless UI 2 closes a dialog on a click outside its DialogPanel, and focuses the element marked
-                data-autofocus: 1 did both for legacy's plain div, by the overlay and the first focusable. */}
             <DialogPanel className="relative flex-1 flex flex-col max-w-xs w-full bg-gray-500 border-r border-gray-200 focus:outline-none">
               <div className="absolute top-0 right-0 -mr-12 pt-2">
                 <button type="button" data-autofocus className="ml-1 flex items-center justify-center h-10 w-10 rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
@@ -138,7 +129,6 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
                 </button>
               </div>
               <div className="flex-1 h-0 pt-5 pb-4 overflow-y-auto">
-                {/* Anything chosen in the drawer (a section, a note, compost) closes it, as the nav items do. */}
                 <div onClick={(e) => { if ((e.target as HTMLElement).closest('button, a')) setSidebarOpen(false) }}>
                   <SidebarBody navigation={navigation} below={below} onHome={onHome} />
                 </div>
@@ -163,9 +153,6 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
       </div>
 
       <div className="h-full flex flex-col min-w-0 flex-1 overflow-y-scroll">
-        {/* legacy DefaultHeader's title, laid out as legacy GardenHeader lays out its actions: one row from sm,
-            and below sm the title row (with the menu button) above the actions. The menu button shows up to lg,
-            where the sidebar appears (legacy hid it from sm, which left no way to the sidebar from sm to lg). */}
         {header ? header(() => setSidebarOpen(true)) : <div className="garden-bar">
           <div className="min-h-12 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-header-gradient px-6 py-1.5">
             <div className="flex justify-between items-center min-w-0">
@@ -176,7 +163,6 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
                 <MenuIcon className="h-6 w-6" aria-hidden="true" />
               </button>
             </div>
-            {/* Below sm the actions row is the screen's width: search shrinks to fit, New keeps its size. */}
             <div className="flex flex-row items-center gap-2 pb-1.5 sm:pb-0 w-full sm:w-auto min-w-0">
               {actions}
               <button type="button" className="hidden sm:inline-flex lg:hidden flex-shrink-0 -mr-3 h-12 w-12 items-center justify-center rounded-md text-gray-200 hover:text-white"
@@ -195,8 +181,6 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
   )
 }
 
-// legacy GardenHeader's "New" button. `exact` keeps its classes as they were, for GardenHeader; without it New
-// keeps its size in the default header's stacked row below sm.
 export function NewButton({ onClick, exact = false }: { onClick: () => void; exact?: boolean }) {
   return (
     <button type="button" aria-label="New note" onClick={onClick}

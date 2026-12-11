@@ -1,5 +1,3 @@
-/* The Mysilio Garden design system's tokens that this app uses, with the values of the 2023 app's
-   tailwind.config.js and styles (legacy/). */
 :root {
   --snow: #ffffff;
   --my-yellow: #f2b822;
@@ -26,8 +24,6 @@
   --space-18: 72px;
   --rounded-lg: 8px;
   --shadow-ipt-focus: 0 0 0 3px rgba(12, 122, 138, 0.5);
-  /* Measured from the Figma export's Login/Mysilio frame (1360 x 768): the panel's angle and stops, and the forest
-     photo's mean colour in 64-row bands, smoothed to six stops, which stands in for the photo until its source and licence are known. */
   --gradient-header: linear-gradient(to right, #0e90a3, #2d6da6, #944c7d);
   --font-sans: Inter, system-ui, sans-serif;
   --font-wordmark: Catamaran, sans-serif;

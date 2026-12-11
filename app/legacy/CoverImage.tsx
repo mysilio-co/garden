@@ -1,17 +1,10 @@
 'use client'
 
-// The legacy app's note cover image: the first button in the note's gray-100 column (NotePage.jsx), the dialog
-// it opens (modals/ImageUpload.jsx in Modal.jsx), and in it ImageUploadAndEditor and ImageEditingModule
-// (ImageUploader.jsx): pick an image, crop and rotate it with react-cropper, see it, save it. Markup, class
-// names and steps as they were; Headless UI 2's names stand in for 1's. The dialog is rendered inside the
-// button that opens it, as legacy's was, so a click on "cancel" reaches the button too and the dialog stays
-// open, as it did there. Saving hands the cropped image to `onSave`, which keeps it as the note's cover.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react'
 import Cropper, { type ReactCropperElement } from 'react-cropper'
 import { UploadImage } from './icons'
 
-// legacy Modal.jsx, as it was.
 function Modal({ children, open, onClose }: { children: ReactNode; open: boolean; onClose: () => void }) {
   return (
     <Transition show={open} as={Fragment}>
@@ -19,7 +12,6 @@ function Modal({ children, open, onClose }: { children: ReactNode; open: boolean
         <div className="flex flex-col items-center justify-center min-h-screen px-4 pb-20 text-center sm:block sm:p-0">
           <TransitionChild as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100"
             leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
-            {/* Headless UI 1's Dialog.Overlay closed the dialog and kept the click from the button behind it. */}
             <div className="fixed inset-0 bg-black bg-opacity-20 transition-opacity backdrop-filter backdrop-blur-lg" aria-hidden="true"
               onClick={(e) => { e.stopPropagation(); onClose() }} />
           </TransitionChild>
@@ -114,7 +106,6 @@ function ImageUploadAndEditor({ onSave, onClose }: { onSave: (image: Blob) => Pr
     <div className="flex flex-col h-96">
       {previewSrc && (
         <div className="flex flex-row justify-center items-center flex-grow">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={previewSrc} className="h-32 object-contain" alt="your new profile" />
         </div>
       )}
@@ -135,9 +126,6 @@ function ImageUploadAndEditor({ onSave, onClose }: { onSave: (image: Blob) => Pr
 /** The column's cover image button, with its dialog inside it. */
 export function CoverImageButton({ onSave }: { onSave: (image: Blob) => Promise<void> | void }) {
   const [open, setOpen] = useState(false)
-  // Legacy's "cancel" closed the dialog, and the same click reached the button around it, which opened it
-  // again in the same render: the dialog stayed as it was. Headless UI 2's panel stops a click there, so the
-  // reopening is written out: cancel leaves the dialog open, as it did.
   const cancel = () => { setOpen(false); setOpen(true) }
   return (
     <button type="button" onClick={() => setOpen(true)}
@@ -153,8 +141,6 @@ export function CoverImageButton({ onSave }: { onSave: (image: Blob) => Promise<
 }
 
 /** A Blob shown as an image: its object URL. */
-// One address per image for the page's life, so the note's card shows the very image its page already loaded
-// (no second decode, no empty first frame). A cover is one image per note, so the few kept are small.
 const urls = new WeakMap<Blob, string>()
 export function useObjectUrl(blob: Blob | undefined): string | undefined {
   if (!blob) return undefined

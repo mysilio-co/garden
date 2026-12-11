@@ -1,14 +1,9 @@
 'use client'
 
-// The legacy app's login screen (legacy/components/Login.jsx), with its markup and class names as they were.
-// What changed is what AT Protocol needs: a handle stands where the identity-provider picker stood, in the
-// picker's own input styles, and the form hands it to the page's sign-in. Legacy's terms line linked a terms
-// page this app doesn't have; a line on where the password is asked stands in its place.
 import type { FormEvent } from 'react'
 import { Loader } from './elements'
 import { Logo } from './logo'
 
-// legacy components/icons.jsx ArrowCircleRight, its fill as it was.
 const ArrowCircleRight = ({ className = '' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <path fill="#0E90A3"

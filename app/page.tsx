@@ -36,8 +36,6 @@ export default function Home() {
       window.location.replace(elsewhere)
       return
     }
-    // init() runs once per page load: it finishes a sign-in coming back from the PDS, or restores
-    // the last session.
     const c = makeClient(() => setState({ kind: 'signed-out', message: 'Your session ended. Sign in again.' }))
     client.current = c
     c.init()
@@ -45,8 +43,6 @@ export default function Home() {
         const asked = takeAskedForGarden()
         if (!result) return setState({ kind: 'signed-out' })
         const { session, state: typed } = result
-        // Asked for the garden and granted without it: the server dropped the scope, so it doesn't offer
-        // private gardens yet. Notes stay in the browser, and Garden stops asking.
         if (asked && !serverWithoutSpaces()) {
           const info = await session.getTokenInfo(false).catch(() => null)
           if (info && afterSignIn({ askedForGarden: true, grantedScope: String(info.scope) }).withoutSpaces) markServerWithoutSpaces()
@@ -55,10 +51,8 @@ export default function Home() {
         setState({ kind: 'signed-in', session, handle: typed ?? knownHandle(session.did) })
       })
       .catch((err: unknown) => {
-        // A refused consent comes back as an OAuth error on the redirect; no session is stored.
         const error = err instanceof OAuthCallbackError ? err.params.get('error') : null
         const r = afterSignIn({ askedForGarden: !serverWithoutSpaces(), error: error ?? 'error', errorMessage: messageOf(err) })
-        // On invalid_scope the server doesn't offer private gardens yet: from now on, sign in for identity alone.
         if (r.withoutSpaces) markServerWithoutSpaces()
         setState({ kind: 'signed-out', message: r.message })
       })
@@ -71,11 +65,9 @@ export default function Home() {
     if (!c || !handle) return
     setState({ kind: 'redirecting' })
     try {
-      // The handle rides along as OAuth state, so the page can show it on the way back.
       if (!serverWithoutSpaces()) markAskedForGarden()
       await c.signIn(handle, { state: handle, scope: signInScope(serverWithoutSpaces()) })
     } catch (err) {
-      // A server that refuses the garden scope before the redirect: sign in for identity alone.
       const retry = retryScopeAfterStartError(messageOf(err), serverWithoutSpaces())
       if (retry) {
         markServerWithoutSpaces()
@@ -93,7 +85,6 @@ export default function Home() {
     }
   }
 
-  // The same sign-in, asking for a wider scope: Publish's, or the garden's for a session from an earlier build.
   async function requestScope(session: OAuthSession, handle: string | null, scope: string) {
     const c = client.current
     if (!c) return
@@ -111,7 +102,6 @@ export default function Home() {
         requestPublishScope={() => requestScope(state.session, state.handle, serverWithoutSpaces() ? PUBLISH_SCOPE_NO_GARDEN : PUBLISH_SCOPE)}
         gardenOffered={!serverWithoutSpaces()}
         requestGardenScope={async () => {
-          // Keep Publish's grant if the session has it: ask for the wider of the two.
           const info = await state.session.getTokenInfo(false).catch(() => null)
           const hasPublish = String(info?.scope ?? '').includes('repo:site.standard.document')
           await requestScope(state.session, state.handle, hasPublish ? PUBLISH_SCOPE : SIGN_IN_SCOPE)
@@ -120,8 +110,6 @@ export default function Home() {
     )
   }
 
-  // As legacy's index page did while it didn't yet know whether anyone was signed in: the loader, never the
-  // login, until the stored session is restored or found absent. The static export renders this state too.
   if (state.kind === 'starting') {
     return (
       <div className="page" id="page">
