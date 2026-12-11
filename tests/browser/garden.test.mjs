@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { deflateSync, crc32 } from 'node:zlib'
 import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
 
 let server, browser
@@ -15,6 +16,18 @@ async function open(viewport = { width: 1360, height: 768 }) {
   await ready(page)
   return { page, context, errors }
 }
+/** A PNG of one colour, made here so the suite carries no binary file. */
+function solidColourPng(width, height, rgb) {
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4); length.writeUInt32BE(data.length)
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), data])) >>> 0)
+    return Buffer.concat([length, Buffer.from(type), data, crc])
+  }
+  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header.set([8, 2, 0, 0, 0], 8)
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3).fill(Buffer.from(rgb))])
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.concat(Array(height).fill(row)))), chunk('IEND', Buffer.alloc(0))])
+}
+
 async function openTheGardensPage(page) {
   const entry = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Your garden', exact: true })
   if (await entry.isVisible().catch(() => false)) await entry.click()
@@ -552,6 +565,30 @@ test("a reload onto a note's address never shows the garden header's New or Sear
   await body(page).waitFor()
   await page.waitForTimeout(1000)
   assert.equal(await page.evaluate(() => window.gardenHeaderSeenOnANotesAddress), false)
+  await context.close()
+})
+
+test("a saved cover goes to the person's server as the note's coverImage, and another browser shows it", { todo: 'sign-in asks for image uploads in its own piece; until then the cover stays in this browser' }, async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Fern')
+  await page.waitForTimeout(800)
+  const coverButton = await page.evaluate(() => {
+    const column = [...document.querySelectorAll('div')].find((e) => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return s.position === 'absolute' && s.backgroundColor === 'rgb(243, 244, 246)' && Math.round(b.width) === 40 && e.querySelector('button') })
+    const b = column.querySelector(':scope > button').getBoundingClientRect()
+    return [b.x + b.width / 2, b.y + b.height / 2]
+  })
+  await page.mouse.click(coverButton[0], coverButton[1])
+  await page.getByRole('dialog').waitFor()
+  await page.locator('[role=dialog] input[type=file]').last().setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: solidColourPng(800, 400, [40, 120, 80]) })
+  await page.getByRole('dialog').getByRole('button', { name: 'done editing', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'save', exact: true }).click()
+  await page.waitForFunction(() => window.harnessCalls.some((c) => c.path.includes('com.atproto.repo.uploadBlob')), null, { timeout: 5000 })
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Fern' && r.value?.coverImage?.ref), MAIN, { timeout: 5000 })
+  await asSecondBrowser(page)
+  await openNoteFromItsCard(page, /^Fern/)
+  await page.waitForTimeout(800)
+  const coverShows = await page.evaluate(() => [...document.querySelectorAll('img')].some((e) => e.getBoundingClientRect().width > 300 && e.naturalWidth > 0))
+  assert.ok(coverShows, "the second browser doesn't show Fern's cover")
   await context.close()
 })
 
