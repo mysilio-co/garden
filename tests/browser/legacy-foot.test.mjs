@@ -1,6 +1,3 @@
-// Characterization tests for the foot of the left nav in the old app (the `main` branch): the account and
-// its "..." menu. Measured in the old app signed in, and held against this app. Against the old app: the
-// variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch } from './helpers.mjs'

@@ -1,5 +1,3 @@
-// Garden's atoms measured against the legacy app's own: buttons.jsx, Modal.jsx, inputs.jsx and the Plate toolbar,
-// with legacy/tailwind.config.js's colours, at 1360 x 768 and 390 x 844.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
@@ -32,7 +30,6 @@ for (const viewport of SIZES) {
   test(`at ${viewport.width}: the main action is legacy's filled button, 40 px, my-green ring`, async () => {
     const { page, context } = await open(viewport)
     await noteWithLink(page)
-    // The note's Publish is now the old NoteHeader's menu; the main action is the Publish dialog's own button.
     await openPublish(page, 'A publication…')
     await page.locator('#pub-name').fill('Field notes')
     await page.locator('#pub-url').fill('https://alice.test')
@@ -89,7 +86,6 @@ test("the publication form's fields are legacy's inputs, and a problem shows in 
   await context.close()
 })
 
-// Reported, not failed, until the contrast question is decided: legacy's my-green text on white is below 4.5:1.
 test('legacy colour contrast on the atoms, reported against 4.5:1', async (t) => {
   const { page, context } = await open({ width: 1360, height: 768 })
   await noteWithLink(page)

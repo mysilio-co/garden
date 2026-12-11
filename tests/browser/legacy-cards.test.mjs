@@ -1,5 +1,3 @@
-// The Gardens home shows the garden's notes as the legacy app's cards (legacy/components/Cards.jsx and
-// cards/Card.jsx): a grid of one, two and three columns, each card with legacy's cover, title and footer.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, ready } from './helpers.mjs'

@@ -1,5 +1,3 @@
-// A note's connections in the legacy app's ConnectionsPanel (legacy/components/ConnectionsPanel.jsx,
-// ConnectionsTabs.jsx, Label.jsx), opened from legacy's action column on the note page (NotePage.jsx).
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, ready } from './helpers.mjs'
@@ -18,7 +16,7 @@ const style = (loc, prop) => loc.evaluate((el, p) => getComputedStyle(el)[p], pr
 const body = (page) => page.locator('.ProseMirror')
 const panel = (page) => page.getByRole('complementary', { name: 'Connections' })
 
-// Lichen links to Moss; Fern links to Lichen. Lichen is left open.
+/** Lichen links to Moss; Fern links to Lichen. Lichen is left open. */
 async function threeNotes(page) {
   for (const [title, link] of [['Moss', null], ['Lichen', 'Moss'], ['Fern', 'Lichen']]) {
     await toGardens(page); await page.getByRole('button', { name: 'New note' }).click()

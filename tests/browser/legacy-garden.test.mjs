@@ -1,12 +1,9 @@
-// Characterization tests for a garden's page in the old app (the `main` branch): its notes as cards.
-// Measured in the old app signed in, on a garden with three notes, and held against the new Gardens page.
-// Against the old app: the variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens } from './helpers.mjs'
 import { LEGACY, openGardenPage, makeNote } from './legacy-rig.mjs'
 
-const NOTES = ['Moss', 'Lichen', 'Fern'] // made in this order, so Fern is the newest
+const NOTES_IN_THE_ORDER_MADE = ['Moss', 'Lichen', 'Fern']
 
 let server, browser, base
 before(async () => {
@@ -16,10 +13,10 @@ before(async () => {
 })
 after(async () => { await browser?.close(); server?.close() })
 
-// A garden's page holding the three notes, at `width`.
+/** A garden's page holding the three notes, at `width`. */
 async function gardenWithNotes(width) {
   const { page, context } = await openGardenPage(browser, base, 1366)
-  for (const name of NOTES) {
+  for (const name of NOTES_IN_THE_ORDER_MADE) {
     if (await page.locator('h3', { hasText: new RegExp(`^${name}$`) }).count()) continue
     await makeNote(page, name)
     if (LEGACY) {
@@ -32,7 +29,7 @@ async function gardenWithNotes(width) {
   return { page, context }
 }
 
-// Each card: its outer box (the nearest ancestor of its title with a shadow), and its parts.
+/** Each card: its outer box (the nearest ancestor of its title with a shadow), and its parts. */
 const cards = (page) => page.evaluate(() => {
   const box = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round) }
   const st = (e, ...p) => { const s = getComputedStyle(e); return p.map((k) => s[k]) }
@@ -70,7 +67,7 @@ async function editSoItBecomesLastEdited(page, name) {
 
 test("a garden's notes are cards, the last edited first, each 384 px tall with a rounded shadowed edge", async () => {
   const { page, context } = await gardenWithNotes(1366)
-  for (const name of NOTES) await editSoItBecomesLastEdited(page, name)
+  for (const name of NOTES_IN_THE_ORDER_MADE) await editSoItBecomesLastEdited(page, name)
   const cs = await cards(page)
   assert.deepEqual(cs.map((c) => c.title), ['Fern', 'Lichen', 'Moss'])
   for (const c of cs) {

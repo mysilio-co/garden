@@ -1,8 +1,10 @@
-// Opening the old app (the `main` branch) signed in, for the characterization tests, or this app's harness.
-// Against the old app: GARDEN_PARITY_LEGACY=<its URL>, GARDEN_PARITY_LEGACY_IDP=<a Solid identity provider
-// on this machine>, GARDEN_PARITY_LEGACY_LOGIN=<email>:<password> of a test account there, and
-// GARDEN_PARITY_LEGACY_GARDEN=<the name of one of its gardens>. The sign-in drives a Community Solid
-// Server's own login and consent pages.
+/**
+ * Opening the old app (the `main` branch) signed in, for the characterization tests, or this app's harness.
+ * Against the old app: GARDEN_PARITY_LEGACY=<its URL>, GARDEN_PARITY_LEGACY_IDP=<a Solid identity provider on
+ * this machine>, GARDEN_PARITY_LEGACY_LOGIN=<email>:<password> of a test account there, and
+ * GARDEN_PARITY_LEGACY_GARDEN=<the name of one of its gardens>. The sign-in drives a Community Solid Server's
+ * own login and consent pages.
+ */
 export const LEGACY = process.env.GARDEN_PARITY_LEGACY
 
 /** Nothing leaves the machine; the old app's web fonts come from Google Fonts, so those may load. */
@@ -27,7 +29,6 @@ export async function signInToLegacy(page, base) {
   await page.getByRole('button', { name: /authorize/i }).click()
   await page.waitForURL((u) => String(u).startsWith(base), { timeout: 20000 })
   await page.waitForTimeout(3000)
-  // The old app keeps its session in memory, so it moves on inside the page rather than by a new load.
   await page.evaluate(() => window.next.router.push('/'))
   await page.getByText(process.env.GARDEN_PARITY_LEGACY_GARDEN, { exact: true }).first().click()
   await page.waitForTimeout(4000)
@@ -35,7 +36,6 @@ export async function signInToLegacy(page, base) {
 
 /** A garden's page, signed in, at `width`: the old app's garden, or this app's Gardens page. */
 export async function openGardenPage(browser, base, width) {
-  // Signed in wide, where the garden's link shows in the sidebar, then set to the width under test.
   const context = await browser.newContext({ viewport: { width: LEGACY ? 1366 : width, height: 844 } })
   await localOnly(context)
   const page = await context.newPage()

@@ -1,6 +1,3 @@
-// Characterization tests for a note's page in the old app (the `main` branch): where the note sits, the
-// gray-100 column at its top right, and the connections panel it opens. Measured in the old app signed in,
-// on a note, and held against this app's note page. Against the old app: the variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch } from './helpers.mjs'
@@ -25,7 +22,7 @@ async function openNote(width) {
   return { page, context }
 }
 
-// The header's bottom edge, the gray-100 column (absolutely placed, 40 px wide) and its buttons.
+/** The header's bottom edge, the gray-100 column (absolutely placed, 40 px wide) and its buttons. */
 const layout = (page) => page.evaluate(() => {
   const box = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round) }
   const bar = document.querySelector('.text-4xl')
@@ -71,7 +68,6 @@ test('the connections open at the right edge beside the note, from the header do
     assert.equal(panel.box[1], headerBottom, `the panel's top at ${width}`)
     assert.ok(panel.box[2] < 400, `the panel is ${panel.box[2]} px wide at ${width}`)
     assert.deepEqual([panel.headRow[3], panel.headBg], [60, 'rgb(243, 244, 246)'], `the panel's heading row at ${width}`)
-    // The old column slides off past the right edge while the panel is open.
     assert.ok(!column || column.box[0] >= width, `the column stays in view while the panel is open at ${width}`)
     await context.close()
   }

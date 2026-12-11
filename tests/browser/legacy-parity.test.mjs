@@ -1,13 +1,9 @@
-// Characterization tests: what the old app (the `main` branch) does, measured in a browser, held
-// against the new one. Each test first passed against the old app, built and served locally, with
-// GARDEN_PARITY_LEGACY=<its URL>; without that variable the same tests run against this app's harness.
-// Covered here: the left nav collapsing below 1024 px, and the login screen.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch } from './helpers.mjs'
 
 const LEGACY = process.env.GARDEN_PARITY_LEGACY
-// The old app's nav is on every page; signed out, its home is one. Its login is /login.
+/** The old app's nav is on every page; signed out, its home is one. Its login is /login. */
 const NAV_PAGE = LEGACY ? '/' : '/harness'
 const LOGIN_PAGE = LEGACY ? '/login' : '/'
 const GREY_500 = 'rgb(107, 114, 128)'
@@ -22,7 +18,6 @@ after(async () => { await browser?.close(); server?.close() })
 
 async function open(path, width, height = 844) {
   const context = await browser.newContext({ viewport: { width, height } })
-  // Nothing leaves the machine; the old app's web fonts come from Google Fonts, so those may load.
   await context.route('**/*', (route) => {
     const host = new URL(route.request().url()).hostname
     return ['127.0.0.1', 'localhost', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(host) ? route.continue() : route.abort()
@@ -38,7 +33,7 @@ const box = async (locator) => {
 }
 const opener = (page) => page.getByRole('button', { name: 'Open sidebar' }).filter({ visible: true })
 const staticLogo = (page) => page.locator('img[alt="Mysilio"]').filter({ visible: true })
-// The grey column that holds a logo: its nearest ancestor painted gray-500.
+/** The grey column that holds a logo: its nearest ancestor painted gray-500. */
 const columnOf = (logo) => logo.evaluate((el, grey) => {
   for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).backgroundColor === grey) {
     const b = e.getBoundingClientRect(); return [b.x, b.width].map(Math.round)
@@ -58,7 +53,6 @@ test('at 1024 px and wider the sidebar stays open beside the page: 256 px of gre
   }
 })
 
-// Where the button sits depends on the page's header (the old app has three), so its place is tested with each header.
 test('below 1024 px the sidebar hides behind one menu button, 48 px square, in the header', async () => {
   for (const width of [390, 640, 890, 1023]) {
     const { page, context } = await open(NAV_PAGE, width)
@@ -120,8 +114,6 @@ test('the sidebar slides in from the left rather than appearing at once', async 
   await context.close()
 })
 
-// The login screen.
-
 const textEl = (page, text) => page.locator('body *').filter({ visible: true }).filter({ hasText: new RegExp(`^${text}$`) }).last()
 const style = (locator, props) => locator.evaluate((el, props) => Object.fromEntries(props.map((p) => [p, getComputedStyle(el)[p]])), props)
 
@@ -146,12 +138,10 @@ test('login: a white field with a 1 px grey border and 6 px corners, and a small
     const input = page.locator('input').filter({ visible: true }).first()
     const next = page.getByRole('button', { name: /^Next/ }).filter({ visible: true })
     const [ix, iy, iw, ih] = await box(input)
-    // Within a pixel, for the same reason as Next below.
     assert.ok([ix, iw, ih].every((v, i) => Math.abs(v - field[i]) <= 1), `the field at ${width}: ${[ix, iw, ih]} against ${field.slice(0, 3)}`)
     assert.deepEqual(await style(input, ['fontSize', 'borderTopWidth', 'borderTopColor', 'borderTopLeftRadius', 'backgroundColor']),
       { fontSize: field[3], borderTopWidth: '1px', borderTopColor: 'rgb(209, 213, 219)', borderTopLeftRadius: '6px', backgroundColor: 'rgb(255, 255, 255)' }, `the field at ${width}`)
     const [nx, ny, nw, nh] = await box(next)
-    // Within a pixel: the two builds load Inter from different sources, and the text's width differs by that much.
     assert.ok(Math.abs(nw - 76) <= 1 && nh === 40, `Next's size at ${width}: ${nw} by ${nh}`)
     assert.ok(Math.abs(ny - iy) <= 2, `Next isn't on the field's line at ${width}: field y ${iy}, Next y ${ny}`)
     assert.ok(nx > ix + iw, `Next isn't to the right of the field at ${width}`)

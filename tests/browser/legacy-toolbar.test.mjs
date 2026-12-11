@@ -1,6 +1,3 @@
-// Characterization tests for the editor's toolbar in the old app (the `main` branch): its controls, their
-// size and order, and the link control. Measured in the old app signed in, on a note, and held against this
-// app's toolbar. The editor underneath stays this app's. Against the old app: the variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch } from './helpers.mjs'
@@ -25,7 +22,7 @@ async function openNote(width) {
   return { page, context }
 }
 
-// The toolbar's controls: the old app's Plate ToolbarButtons, or this app's.
+/** The toolbar's controls: the old app's Plate ToolbarButtons, or this app's. */
 const controls = (page) => page.evaluate(() =>
   [...document.querySelectorAll('[data-testid="ToolbarButton"], .slate-ToolbarButton')]
     .filter((e) => e.getBoundingClientRect().width > 0)
@@ -67,7 +64,7 @@ test('the eighth control makes a link: with words selected it asks for the addre
   await context.close()
 })
 
-// The link control's form and bar, as the old app's (Plate's floating link form).
+/** The link control's form and bar, as the old app's (Plate's floating link form). */
 async function linkFormAfterControl(page) {
   const editor = page.locator('[contenteditable="true"]').last()
   await editor.click()
@@ -116,7 +113,6 @@ test('inside a link a bar offers Edit link, Open link in a new tab, and unlinkin
   const open = page.getByRole('link', { name: 'Open link in a new tab' }).filter({ visible: true })
   assert.equal(await open.count(), 1, 'no Open link in a new tab')
   assert.equal(await open.getAttribute('target'), '_blank')
-  // The old unlink button is an icon beside the open link.
   const after = await page.evaluate(() => {
     const o = [...document.querySelectorAll('a')].find((a) => a.textContent.includes('Open link in a new tab') || a.getAttribute('aria-label') === 'Open link in a new tab' || a.title === 'Open link in a new tab')
     const n = o && o.parentElement && [...o.parentElement.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().x > o.getBoundingClientRect().x)

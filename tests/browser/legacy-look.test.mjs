@@ -1,6 +1,3 @@
-// The left nav and header measured against the legacy app's own classes (legacy/components/DynamicLeftNavLayout.jsx,
-// DefaultHeader.jsx, GardenHeader.jsx and legacy/tailwind.config.js), at 1360 x 768. The look is the legacy app's;
-// only the architecture changes.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, ready } from './helpers.mjs'
@@ -54,7 +51,6 @@ test("nav items are legacy's: 16 px medium, gray-200, a 24 px icon each, the cur
   await context.close()
 })
 
-// A page with no garden takes legacy's DefaultHeader; a garden's page takes GardenHeader (legacy-headers.test.mjs).
 test("a page without a garden has legacy's DefaultHeader: the gradient bar with the page title, and the New pill at the top right", async () => {
   const { page, context } = await open()
   await page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Publications', exact: true }).click()
@@ -80,14 +76,12 @@ test("the foot holds the account and log out, in legacy's '…' menu", async () 
   await context.close()
 })
 
-// Legacy's GardenHeader has the search box in the header; the first port kept it in the sidebar.
 test("search sits in the header, as legacy's GardenHeader has it", async () => {
   const { page, context } = await open()
   assert.equal(await page.locator('.garden-bar input').count() >= 1, true, 'no search box in the header')
   await context.close()
 })
 
-// Reported, not failed, until the contrast question is decided: legacy's own greys fall below 4.5:1.
 test('the sidebar text contrast, reported against 4.5:1', async (t) => {
   const { page, context } = await open()
   const out = await page.evaluate(() => {

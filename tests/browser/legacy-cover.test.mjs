@@ -1,7 +1,3 @@
-// Characterization tests for a note's cover image in the old app (the `main` branch): the first button in the
-// gray-100 column opens a dialog to pick an image, crop and rotate it, and save it; the saved image shows full
-// width above the note and on the note's card. Measured in the old app signed in, on a note, and held against
-// this app's note page. Against the old app: the variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync, crc32 } from 'node:zlib'
@@ -16,7 +12,7 @@ before(async () => {
 })
 after(async () => { await browser?.close(); server?.close() })
 
-// An 800 by 400 PNG of one green, made here so the suite carries no binary file.
+/** An 800 by 400 PNG of one green, made here so the suite carries no binary file. */
 function png(w, h, rgb) {
   const chunk = (type, data) => {
     const len = Buffer.alloc(4); len.writeUInt32BE(data.length)
@@ -29,7 +25,7 @@ function png(w, h, rgb) {
 }
 const IMAGE = { name: 'cover.png', mimeType: 'image/png', buffer: png(800, 400, [40, 120, 80]) }
 
-// The note Fern's page, at `width`.
+/** The note Fern's page, at `width`. */
 async function openNote(width, name = 'Fern') {
   const { page, context } = await openGardenPage(browser, base, 1366)
   if (LEGACY && (await page.locator('h3', { hasText: new RegExp(`^${name}$`) }).count())) {
@@ -43,7 +39,10 @@ async function openNote(width, name = 'Fern') {
 
 const box = 'const box = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round) };'
 
-// The gray-100 column's buttons, the header's bottom, the cover (the widest image below the header) and the editor.
+/**
+ * The gray-100 column's buttons, the header's bottom, the cover (the widest image below the header) and the
+ * editor.
+ */
 const notePage = (page) => page.evaluate(`(() => { ${box}
   const bar = document.querySelector('.text-4xl')
   let hdr = bar; while (hdr && getComputedStyle(hdr).backgroundImage === 'none' && getComputedStyle(hdr).backgroundColor === 'rgba(0, 0, 0, 0)') hdr = hdr.parentElement
@@ -57,7 +56,7 @@ const notePage = (page) => page.evaluate(`(() => { ${box}
   return { headerBottom, buttons: col ? [...col.querySelectorAll(':scope > button')].map(box) : [], cover: cover && box(cover), editor: editor && box(editor) }
 })()`)
 
-// The open dialog: its white panel, its overlay, its visible buttons, the focused element, and any image in it.
+/** The open dialog: its white panel, its overlay, its visible buttons, the focused element, and any image in it. */
 const dialog = (page) => page.evaluate(`(() => { ${box}
   const d = document.querySelector('[role=dialog]')
   if (!d) return null
@@ -111,8 +110,6 @@ test('the dialog is 384 px tall: 5/6 of the window wide and 32 px from the top f
     const { page, context } = await openNote(width)
     await openDialog(page)
     const d = await dialog(page)
-    // Below 640 the panel is as wide as its buttons' text, so it takes the 2 px this app's own copy of Inter
-    // may differ from the old app's Google Fonts copy, and its centred left edge half that.
     const slack = width < 640 ? 2 : 0
     assert.ok(Math.abs(d.panel[2] - w) <= slack && Math.abs(d.panel[0] - x) <= slack / 2, `the panel at ${width}: ${d.panel} against ${[x, y, w, 384]}`)
     assert.deepEqual([d.panel[1], d.panel[3]], [y, 384], `the panel's top and height at ${width}`)
@@ -165,7 +162,6 @@ test('"save" closes the dialog and shows the image under the header, the full wi
 })
 
 test('the cover stays on the note: full width at every width, and on the card in its 160 px top, cropped to fit', async () => {
-  // Leaves the note and comes back, so the cover is read from where it was saved.
   const { page, context } = await openNote(1366)
   if (!LEGACY) {
     await openDialog(page); await pickImage(page)
@@ -209,8 +205,6 @@ test('Escape or a click outside closes the dialog', async () => {
   await context.close()
 })
 
-// The old app puts the dialog inside the cover button, so a click on "cancel" closes it and the same click,
-// reaching the button, opens it again. Recorded as it is; whether "cancel" should close it is a question.
 test('"cancel" leaves the dialog open, at the first step and in the cropper', async () => {
   const { page, context } = await openNote(1366)
   await openDialog(page)

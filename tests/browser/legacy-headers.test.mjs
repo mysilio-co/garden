@@ -1,16 +1,13 @@
-// Characterization tests for the old app's page headers, measured in the old app (the `main` branch)
-// signed in, and held against the new one. A garden's page uses the old GardenHeader: here the new
-// Gardens page stands where the old garden page stood.
-//
-// Against the old app: the variables in legacy-rig.mjs.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, ready } from './helpers.mjs'
 import { LEGACY, openGardenPage as rigOpenGardenPage } from './legacy-rig.mjs'
 
 const GREEN = 'rgb(14, 144, 163)'
-// Boxes within a pixel: the two builds load Inter from different sources, so a text's width, and
-// whatever sits beside it, can differ by one.
+/**
+ * Boxes within a pixel: the two builds load Inter from different sources, so a text's width, and whatever sits
+ * beside it, can differ by one.
+ */
 function near(actual, expected, label) {
   assert.ok(actual && actual.every((v, i) => Math.abs(v - expected[i]) <= 1), `${label}: ${actual} against ${expected}`)
 }
@@ -25,14 +22,13 @@ after(async () => { await browser?.close(); server?.close() })
 
 const openGardenPage = (width) => rigOpenGardenPage(browser, base, width)
 
-// What the header holds, measured at the page's current width.
+/** What the header holds, measured at the page's current width. */
 const measure = (page) => page.evaluate(() => {
   const vis = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round) }
   const named = (name) => [...document.querySelectorAll('button')].filter(vis).find((b) => b.textContent.replace(/\s+/g, ' ').trim().startsWith(name))
   const newButton = named('New')
   let bar = newButton
-  // The bar: the nearest painted ancestor of New that spans the page's column, not New's own background.
   while (bar && bar !== document.body) {
     const s = getComputedStyle(bar)
     const painted = s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none'
@@ -104,8 +100,10 @@ test('from 1024 px there is no menu button, and the bar is 72 px tall with New a
   }
 })
 
-// A note's page uses the old NoteHeader. In the old app the note is made by the garden header's New,
-// named in its dialog; here, by New note and its title.
+/**
+ * A note's page uses the old NoteHeader. In the old app the note is made by the garden header's New, named in
+ * its dialog; here, by New note and its title.
+ */
 async function openNotePage(width) {
   const { page, context } = await openGardenPage(1366)
   if (LEGACY) {
@@ -175,9 +173,6 @@ test("a note's menu button: in the title row below 768 px, at the right of the a
     const m = await measureNote(page)
     if (opener) near(m.opener, opener, `the menu button at ${width}`)
     else assert.equal(m.opener, null, `a menu button shows at ${width}`)
-    // Below 768 Publish follows the garden picker, whose width is the garden's name: check its row and
-    // height there, and its place from the right edge on one row. Within 2 px: "Publish" sets 2 px
-    // narrower in this app's Inter than in the Google Fonts Inter the old app loads.
     if (width < 768) assert.ok(Math.abs(m.publish[1] - publish[1]) <= 1 && m.publish[3] === publish[3], `Publish's row at ${width}: ${m.publish}`)
     else assert.ok(Math.abs(m.publish[0] + m.publish[2] - (publish[0] + publish[2])) <= 2 && Math.abs(m.publish[1] - publish[1]) <= 1, `Publish's right edge at ${width}: ${m.publish} against ${publish}`)
     assert.ok(Math.abs(m.publish[2] - publish[2]) <= 2, `Publish's width at ${width}: ${m.publish[2]}`)

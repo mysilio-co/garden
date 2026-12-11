@@ -1,14 +1,9 @@
-// Characterization tests for search in a garden's header in the old app (the `main` branch). Measured in the
-// old app signed in, on a garden whose search index was built, and held against this app. Against the old
-// app: the variables in legacy-rig.mjs. The old app's search reads an index its server route builds; the
-// rig builds it once by that route. The old app's Community Garden and People results need the network,
-// which the rig leaves out, so they're not tested here.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens } from './helpers.mjs'
 import { LEGACY, openGardenPage, makeNote } from './legacy-rig.mjs'
 
-// The garden's own name, as the old app heads its results: the garden's title, or this app's one garden.
+/** The garden's own name, as the old app heads its results: the garden's title, or this app's one garden. */
 const GARDEN_NAME = LEGACY ? process.env.GARDEN_PARITY_LEGACY_GARDEN : 'Your garden'
 
 let server, browser, base
