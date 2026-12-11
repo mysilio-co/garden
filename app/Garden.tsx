@@ -492,9 +492,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
               Compost ({compost.length})
             </button>
           </div>
-          <p className={sideNote}>{gardenOffered && sync.state !== 'browser-only'
-            ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'
-            : 'Notes are kept in this browser. Only Publish puts a note in public.'}</p>
+          {gardenOffered && sync.state !== 'browser-only' ? null : (
+            <p className={sideNote}>Notes are kept in this browser. Only Publish puts a note in public.</p>
+          )}
           <SyncLine sync={sync} grant={requestGardenScope} />
           {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
             <div className={`${sideNote} held-line`}>
