@@ -21,8 +21,6 @@ import { ChangedElsewhere, ensureGarden, listGarden, readCover, removeFromGarden
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
-import { fileName, noteToMarkdown } from '@/lib/markdown'
-import { zip } from '@/lib/zip'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import type { OAuthSession } from '@/lib/oauth'
@@ -355,24 +353,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     return uriOf(create(it.title))
   }
 
-  function exportAll() {
-    const all = notesRef.current
-    const taken = new Set<string>()
-    const names = new Map(all.map((n) => [uriOf(n), fileName(n.title, taken, n.rkey)]))
-    const titleOf = (uri: string) => names.get(uri)?.replace(/\.md$/, '') ?? null
-    const enc = new TextEncoder()
-    const files = all.map((n) => ({
-      name: (n.compostedAt ? 'compost/' : '') + names.get(uriOf(n))!,
-      data: enc.encode(noteToMarkdown(n, titleOf)),
-    }))
-    const blob = new Blob([zip(files) as BlobPart], { type: 'application/zip' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `garden-${new Date().toISOString().slice(0, 10)}.zip`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  }
-
   async function startPublish(n: Note) {
     if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
     let pubs: Publication[] = []
@@ -509,7 +489,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'compost' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'compost' })}>
               Compost ({compost.length})
             </button>
-            <button type="button" className={`${btn('transparent', { size: 'sm' })} w-full text-left`} onClick={exportAll} disabled={!notes?.length}>Export as markdown (.zip)</button>
           </div>
           <p className={sideNote}>{gardenOffered && sync.state !== 'browser-only'
             ? 'Notes live in your private garden on your own server, readable by you alone, with a copy in this browser so it opens offline. Only Publish puts a note in public.'

@@ -17,7 +17,6 @@ only signing in.
   their own PDS as a `site.standard.document` with its Leaflet content, under the note's own record key, so links to
   it from other notes resolve once both are published. Signing in asks only for `atproto`; the first Publish asks the
   server once more for `repo:site.standard.document`, and nothing else. Unpublish deletes the record.
-- Export as markdown (`lib/markdown.ts`, `lib/zip.ts`): every note as a file in a zip, links as `[[Title]]`.
 - `app/tokens.css` holds the Mysilio Garden design system's tokens this app uses, with the 2023 app's values.
 
 Build settings: `HANDLE_RESOLVER` (default `https://bsky.social`, which sees the handle and the visitor's address; a
