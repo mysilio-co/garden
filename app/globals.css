@@ -53,7 +53,8 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .note-body ul, .note-body ol { padding-left: 24px; margin-bottom: 0; }
 .note-body hr { border: 0; border-top: 2px solid var(--gray-200); margin: var(--space-6) 0; }
 .note-body mark { background: #fbe7a8; }
-.note-body a { color: var(--ocean); text-decoration: underline; }
+/* legacy Plate/Editor.jsx's LinkElement: text-my-purple underline. */
+.note-body a { color: var(--my-purple); text-decoration: underline; }
 .note-body a.note-link { color: var(--my-dark-green); text-decoration: none; border-bottom: 2px solid var(--my-green); cursor: pointer; font-weight: 500; }
 .note-body p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--gray-400); float: left; height: 0; pointer-events: none; }
 .leaflet-raw { border: 1px dashed var(--gray-300); border-radius: var(--rounded-lg); padding: var(--space-2) var(--space-4); background: var(--gray-50); white-space: pre-wrap; }
