@@ -1,6 +1,3 @@
-# Garden's tests on every push and pull request: the unit tests (which also run before every
-# Vercel build, as `prebuild`), the browser tests (a real Chromium on a test-only build) and the
-# publication site's tests (its server mode against a stand-in PDS; the rig test skips here).
 name: test
 on: [push, pull_request]
 permissions:
@@ -8,17 +5,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    # Node 24 is what Garden is built and tested on, and what package.json's engines gives Vercel.
-    # Node 26 runs as an early look at the next major and can't fail the run.
-    strategy:
-      matrix:
-        node: [24, 26]
-    continue-on-error: ${{ matrix.node == 26 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npx playwright-core install --with-deps chromium

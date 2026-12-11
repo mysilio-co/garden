@@ -54,9 +54,8 @@ minute.
 No telemetry: every Next.js script in package.json sets `NEXT_TELEMETRY_DISABLED=1`, so builds, dev and start
 send nothing to Next.js, and `.npmrc` turns off npm's update checks, funding notices and audits.
 
-Node: Garden is built and tested on Node 24, and package.json's `engines` (`24.x`) gives Vercel the same major.
-vercel.json has no Node field; Vercel reads `engines`. The workflow also runs on Node 26, as a look ahead that
-can't fail the run.
+Node: Garden is built and tested on one Node version, 24: package.json's `engines` (`24.x`) for Vercel, and the
+workflow's `node-version: 24`. vercel.json has no Node field.
 
 Deploying: Vercel's settings for this app are kept in `vercel.json` and `package.json`, never changed in Vercel's
 dashboard. `vercel.json` sets the framework preset to Other (`null`), the install and build commands, and `out/` as
