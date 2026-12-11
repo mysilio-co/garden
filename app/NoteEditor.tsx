@@ -8,7 +8,7 @@ import { contentToDoc, docToContent, type Content } from '@/lib/leaflet'
 import { CodeIcon, LinkIcon } from '@heroicons/react/outline'
 import { CodeBlock, FormatListBulleted, FormatListNumbered, FormatQuote, HeadingOne, HeadingThree, HeadingTwo, HighlightIcon, Letter } from './legacy/icons'
 import { FloatingLink, useFloatingLink } from './legacy/FloatingLink'
-import { FacetRaw, Highlight, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, type LinkItem, type LinkPickerState } from '@/lib/extensions'
+import { FacetRaw, Highlight, LinkOut, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, type LinkItem, type LinkPickerState } from '@/lib/extensions'
 
 interface Props {
   noteKey: string
@@ -39,6 +39,7 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
         LeafletAttrs,
         Placeholder.configure({ placeholder: 'Start writing. Type [[ to link a note.' }),
         NoteLink,
+        LinkOut,
         Highlight,
         FacetRaw,
         LeafletRaw,

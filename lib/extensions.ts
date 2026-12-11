@@ -2,7 +2,9 @@
 // between notes (Leaflet's atMention facet), facets Garden doesn't know, and blocks Garden doesn't know.
 import { Extension, Mark, Node, mergeAttributes, type Editor, type Range } from '@tiptap/core'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
-import { PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import { plainOf, type Json } from './leaflet'
 
 export const LeafletAttrs = Extension.create({
@@ -153,5 +155,63 @@ export const WikiLink = Extension.create<WikiLinkOptions>({
         },
       }),
     ]
+  },
+})
+
+// The legacy app's LinkElement put a 16 px external-link icon after every link, opening it in a new tab
+// (legacy components/Plate/Editor.jsx, icons.jsx ExternalLinkIcon). Here it's a widget after each run of text
+// carrying one link, outside the note's content, so it never reaches the saved record.
+const linkOutKey = new PluginKey('linkOut')
+function linkOutIcon(href: string): HTMLElement {
+  const a = document.createElement('a')
+  a.href = href
+  a.target = '_blank'
+  a.rel = 'noopener noreferrer'
+  a.contentEditable = 'false'
+  a.setAttribute('aria-label', `Open ${href} in a new tab`) // legacy's had no name; this one doesn't repeat the bar's
+  a.className = 'link-out'
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('viewBox', '0 0 20 20')
+  svg.setAttribute('fill', 'currentColor')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('class', 'inline w-4 h-4')
+  for (const d of ['M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z',
+    'M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z']) {
+    const path = document.createElementNS(ns, 'path')
+    path.setAttribute('d', d)
+    svg.appendChild(path)
+  }
+  a.appendChild(svg)
+  return a
+}
+function linkOutDecorations(doc: PMNode): DecorationSet {
+  const decos: Decoration[] = []
+  let run: { href: string; end: number } | null = null
+  const flush = () => {
+    if (run) { const href = run.href; decos.push(Decoration.widget(run.end, () => linkOutIcon(href), { side: 1, key: `link-out:${run.end}:${href}`, ignoreSelection: true })) }
+    run = null
+  }
+  doc.descendants((node, pos) => {
+    if (!node.isText) { if (!node.isInline) flush(); return }
+    const link = node.marks.find((m) => m.type.name === 'link')
+    const href = link ? String(link.attrs.href ?? '') : null
+    if (run && (href !== run.href || pos !== run.end)) flush()
+    if (href) run = { href, end: pos + node.nodeSize }
+  })
+  flush()
+  return DecorationSet.create(doc, decos)
+}
+export const LinkOut = Extension.create({
+  name: 'linkOut',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key: linkOutKey,
+      state: {
+        init: (_, state) => linkOutDecorations(state.doc),
+        apply: (tr, old) => (tr.docChanged ? linkOutDecorations(tr.doc) : old),
+      },
+      props: { decorations(state) { return linkOutKey.getState(state) } },
+    })]
   },
 })
