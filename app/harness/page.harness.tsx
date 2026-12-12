@@ -1,0 +1,108 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Garden from '../Garden'
+import type { OAuthSession } from '@/lib/oauth'
+import { PUBLISH_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
+
+const DID = 'did:plc:harnessharnessharnessxx'
+
+type Call = { path: string; body: unknown }
+declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
+
+function cidOf(value: unknown): string {
+  let h = 5381
+  for (const ch of JSON.stringify(value)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0
+  return `bafyharness${h.toString(36)}`
+}
+
+function fakeSession(): OAuthSession {
+  window.harnessCalls = []
+  type Rec = { rkey: string; collection: string; value: unknown }
+  type StoredBlob = { mimeType: string; base64: string }
+  let saved: { repo?: [string, { uri: string; value: unknown }][]; spaces?: [string, [string, Rec][]][]; blobs?: [string, StoredBlob][] } = {}
+  try { saved = JSON.parse(sessionStorage.getItem('harness:server') ?? '{}') } catch {}
+  const repo = new Map<string, { uri: string; value: unknown }>(saved.repo ?? [])
+  const spaces = new Map<string, Map<string, Rec>>((saved.spaces ?? []).map(([k, v]) => [k, new Map(v)]))
+  const blobs = new Map<string, StoredBlob>(saved.blobs ?? [])
+  const keep = () => { try { sessionStorage.setItem('harness:server', JSON.stringify({ repo: [...repo], spaces: [...spaces].map(([k, v]) => [k, [...v]]), blobs: [...blobs] })) } catch {} }
+  window.harnessSpaces = spaces
+  window.harnessRepo = repo
+  window.harnessKeep = keep
+  let offline = false
+  window.harnessOffline = (on: boolean) => {
+    offline = on
+    window.dispatchEvent(new Event(on ? 'offline' : 'online'))
+  }
+  const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
+  return {
+    did: DID,
+    async getTokenInfo() { return { scope: PUBLISH_SCOPE } },
+    async fetchHandler(path: string, init?: RequestInit) {
+      if (offline) throw new TypeError('Failed to fetch')
+      if (path.includes('com.atproto.repo.uploadBlob') && init?.body instanceof Blob) {
+        const bytes = new Uint8Array(await init.body.arrayBuffer())
+        let binary = ''
+        for (const b of bytes) binary += String.fromCharCode(b)
+        const base64 = btoa(binary)
+        const cid = cidOf(base64).replace('bafyharness', 'bafyblob')
+        blobs.set(cid, { mimeType: init.body.type, base64 })
+        window.harnessCalls.push({ path, body: null })
+        queueMicrotask(keep)
+        return json({ blob: { $type: 'blob', ref: { $link: cid }, mimeType: init.body.type, size: bytes.length } })
+      }
+      if (path.includes('com.atproto.space.getBlob')) {
+        window.harnessCalls.push({ path, body: null })
+        const stored = blobs.get(String(new URL(path, 'http://x').searchParams.get('cid')))
+        if (!stored) return new Response(JSON.stringify({ error: 'BlobNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        const binary = atob(stored.base64)
+        return new Response(Uint8Array.from(binary, (c) => c.charCodeAt(0)), { status: 200, headers: { 'content-type': stored.mimeType } })
+      }
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      window.harnessCalls.push({ path, body })
+      queueMicrotask(keep)
+      if (path.includes('com.atproto.space.') && new URLSearchParams(window.location.search).get('spaces') === '404')
+        return new Response(JSON.stringify({ error: 'MethodNotImplemented', message: 'Method Not Implemented' }), { status: 404, headers: { 'content-type': 'application/json' } })
+      if (path.includes('com.atproto.space.')) {
+        const q = new URL(path, 'http://x').searchParams
+        const ref = String(body?.space ?? q.get('space') ?? '')
+        const missing = () => new Response(JSON.stringify({ error: 'SpaceNotFound', message: 'no such space' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        if (path.includes('space.createSpace')) {
+          const made = `at:space/${DID}/${body.spaceType}/${body.skey}`
+          if (!spaces.has(made)) spaces.set(made, new Map())
+          return json({ space: made })
+        }
+        const space = spaces.get(ref)
+        if (!space) return missing()
+        if (path.includes('space.getSpace')) return json({ space: ref, policy: { $type: 'com.atproto.personalspace.policy' } })
+        if (path.includes('space.putRecord')) { space.set(body.rkey, { rkey: body.rkey, collection: body.collection, value: body.record }); return json({ uri: `${ref}/${DID}/${body.collection}/${body.rkey}`, cid: cidOf(body.record) }) }
+        if (path.includes('space.deleteRecord')) { space.delete(body.rkey); return json({}) }
+        if (path.includes('space.getRecord')) {
+          const r = space.get(String(q.get('rkey')))
+          return r ? json({ uri: `${ref}/${DID}/${r.collection}/${r.rkey}`, cid: cidOf(r.value), value: r.value }) : new Response(JSON.stringify({ error: 'RecordNotFound', message: 'no such record' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        }
+        if (path.includes('space.listRecords')) return json({ records: [...space.values()].filter((r) => !q.get('collection') || r.collection === q.get('collection')).map((r) => ({ ...r, cid: cidOf(r.value) })) })
+        return json({})
+      }
+      if (path.includes('listRecords')) {
+        const collection = new URL(path, 'http://x').searchParams.get('collection')
+        return json({ records: [...repo.values()].filter((r) => r.uri.split('/')[3] === collection) })
+      }
+      if (path.includes('putRecord')) {
+        const uri = `at://${DID}/${body.collection}/${body.rkey}`
+        repo.set(uri, { uri, value: body.record })
+        return json({ uri, cid: 'bafyharness' })
+      }
+      if (path.includes('deleteRecord')) repo.delete(`at://${DID}/${body.collection}/${body.rkey}`)
+      return json({})
+    },
+    async signOut() {},
+  } as unknown as OAuthSession
+}
+
+export default function Harness() {
+  const [session, setSession] = useState<OAuthSession | null>(null)
+  useEffect(() => setSession(fakeSession()), [])
+  if (!session) return null
+  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()} />
+}

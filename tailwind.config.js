@@ -1,8 +1,5 @@
 module.exports = {
-  content: [
-    './components/**/*.{js,ts,jsx,tsx}',
-    './pages/**/*.{js,ts,jsx,tsx}',
-  ],
+  content: ['./app/**/*.{js,ts,jsx,tsx}', './lib/**/*.{ts,tsx}'],
   theme: {
     extend: {
       height: {

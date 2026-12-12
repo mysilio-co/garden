@@ -1,0 +1,85 @@
+import { emptyContent, type Content } from './leaflet'
+import { nextTid } from './tid'
+
+export interface Note {
+  key: string
+  did: string
+  rkey: string
+  title: string
+  content: Content
+  tags: string[]
+  createdAt: string
+  updatedAt: string
+  compostedAt?: string
+  publishedAt?: string
+  publishedSite?: string
+  publishedUpdatedAt?: string
+  publishedPath?: string
+  garden?: 'main' | 'compost'
+  syncedAt?: string
+  cid?: string
+  inGarden?: boolean
+  cover?: Blob
+  coverImage?: BlobRef
+}
+
+/** A blob as a record refers to it. */
+export interface BlobRef { $type: 'blob'; ref: { $link: string }; mimeType: string; size: number }
+
+const DB = 'mysilio-garden'
+const STORE = 'notes'
+
+function open(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1)
+    req.onupgradeneeded = () => {
+      const s = req.result.createObjectStore(STORE, { keyPath: 'key' })
+      s.createIndex('did', 'did')
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return open().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const t = db.transaction(STORE, mode)
+        const req = run(t.objectStore(STORE))
+        t.oncomplete = () => { db.close(); resolve(req.result) }
+        t.onerror = () => { db.close(); reject(t.error) }
+      }),
+  )
+}
+
+export function listNotes(did: string): Promise<Note[]> {
+  return tx('readonly', (s) => s.index('did').getAll(did) as IDBRequest<Note[]>)
+}
+
+export function putNote(note: Note): Promise<IDBValidKey> {
+  return tx('readwrite', (s) => s.put(note))
+}
+
+export function putNotes(notes: Note[]): Promise<void> {
+  return open().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const t = db.transaction(STORE, 'readwrite')
+        const s = t.objectStore(STORE)
+        for (const n of notes) s.put(n)
+        t.oncomplete = () => { db.close(); resolve() }
+        t.onerror = () => { db.close(); reject(t.error) }
+      }),
+  )
+}
+
+export function deleteNote(key: string): Promise<undefined> {
+  return tx('readwrite', (s) => s.delete(key) as IDBRequest<undefined>)
+}
+
+export function newNote(did: string, title: string): Note {
+  const rkey = nextTid()
+  const now = new Date().toISOString()
+  return { key: `${did}/${rkey}`, did, rkey, title, content: emptyContent(), tags: [], createdAt: now, updatedAt: now }
+}

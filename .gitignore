@@ -13,6 +13,9 @@ yalc.lock
 # next.js
 /.next/
 /out/
+/out-harness/
+/out-site/
+/.next-site/
 
 # production
 /build
@@ -37,3 +40,8 @@ yarn-error.log*
 
 bin
 content
+
+# the new app
+/public/oauth/
+next-env.d.ts
+*.tsbuildinfo

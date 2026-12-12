@@ -1,0 +1,54 @@
+import {
+  BrowserOAuthClient,
+  atprotoLoopbackClientMetadata,
+  buildLoopbackClientId,
+  type OAuthSession,
+} from '@atproto/oauth-client-browser'
+
+const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? ''
+export const HANDLE_RESOLVER = process.env.NEXT_PUBLIC_HANDLE_RESOLVER || 'https://bsky.social'
+const PLC_DIRECTORY = process.env.NEXT_PUBLIC_PLC_DIRECTORY || undefined
+const ALLOW_HTTP = process.env.NEXT_PUBLIC_ALLOW_HTTP === '1'
+
+import { PUBLISH_SCOPE, SIGN_IN_SCOPE } from './scopes'
+
+export { PUBLISH_SCOPE, SIGN_IN_SCOPE }
+const SCOPE = PUBLISH_SCOPE
+
+/** On a deployment, send a visitor on any other address of it to the one the client metadata names. */
+export function wrongOrigin(): string | null {
+  if (!SITE_ORIGIN || window.location.origin === SITE_ORIGIN) return null
+  return SITE_ORIGIN + window.location.pathname + window.location.search
+}
+
+export function makeClient(onSessionDeleted?: (did: string) => void): BrowserOAuthClient {
+  const common = {
+    onSessionDeleted: onSessionDeleted && ((did: string) => onSessionDeleted(did)),
+    handleResolver: HANDLE_RESOLVER,
+    plcDirectoryUrl: PLC_DIRECTORY,
+    allowHttp: ALLOW_HTTP,
+  }
+  if (SITE_ORIGIN) {
+    return new BrowserOAuthClient({
+      ...common,
+      clientMetadata: {
+        client_id: `${SITE_ORIGIN}/oauth/client-metadata.json`,
+        client_name: 'Mysilio Garden',
+        client_uri: SITE_ORIGIN,
+        redirect_uris: [`${SITE_ORIGIN}/`],
+        scope: SCOPE,
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none',
+        application_type: 'web',
+        dpop_bound_access_tokens: true,
+      },
+    })
+  }
+  const clientId = `${buildLoopbackClientId(window.location)}&scope=${encodeURIComponent(SCOPE)}`
+  return new BrowserOAuthClient({ ...common, clientMetadata: atprotoLoopbackClientMetadata(clientId) })
+}
+
+export { forgetHandle, knownHandle, rememberHandle } from './handles'
+
+export type { OAuthSession }
