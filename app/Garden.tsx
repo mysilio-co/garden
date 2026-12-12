@@ -525,7 +525,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     </>
   )
 
-  const aNoteIsStillLoading = notes === null && (view.kind === 'note' || view.kind === 'title')
+  const aNoteIsStillLoading = notes === null && !storeError && (view.kind === 'note' || view.kind === 'title')
   if (aNoteIsStillLoading) {
     return (
       <div className="page" id="page">
