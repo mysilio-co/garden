@@ -96,7 +96,7 @@ test('**bold**, *italic*, _italic_, __underline__ and ==highlight== mark the wor
   assert.ok(markOn('ital').italic && markOn('also').italic, 'italic')
   assert.ok(markOn('under').underline, 'underline')
   assert.equal(markOn('hi').bg, YELLOW_200)
-  const s = markOn('struck')
+  const s = p.marks.find((x) => x.text.includes('struck'))
   assert.deepEqual([s.weight, s.italic, s.underline, s.strike, s.bg], [400, false, false, false, null], '~~ marks nothing')
 })
 
