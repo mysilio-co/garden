@@ -205,7 +205,11 @@ test('Escape or a click outside closes the dialog', async () => {
   await context.close()
 })
 
-test('"cancel" leaves the dialog open, at the first step and in the cropper', async () => {
+const THE_REBUILD_CLOSES_ON_CANCEL = !LEGACY && "the rebuild's cancel closes the dialog; the old app's is a gap it fixes"
+const THE_OLD_CANCEL_DOES_NOT_CLOSE = LEGACY && "the old app's cancel doesn't close the dialog, a gap the rebuild closes"
+const WAITS_ON_THE_ACCESSIBILITY_PIECE = !LEGACY && 'waits on the accessibility piece'
+
+test('"cancel" leaves the dialog open, at the first step and in the cropper', { skip: THE_REBUILD_CLOSES_ON_CANCEL }, async () => {
   const { page, context } = await openNote(1366)
   await openDialog(page)
   await page.getByRole('dialog').getByRole('button', { name: 'cancel', exact: true }).click()
@@ -227,5 +231,19 @@ test('the cover button is named "Cover image" for a screen reader', { skip: THE_
   const named = await page.getByRole('button', { name: 'Cover image', exact: true }).boundingBox()
   assert.ok(named, 'no button named Cover image')
   assert.deepEqual([named.x, named.y].map(Math.round), buttons[0].slice(0, 2), 'the named button is not the column\'s first')
+  await context.close()
+})
+
+test('"cancel" closes the dialog, at the first step and in the cropper', { skip: THE_OLD_CANCEL_DOES_NOT_CLOSE, todo: WAITS_ON_THE_ACCESSIBILITY_PIECE }, async () => {
+  const { page, context } = await openNote(1366)
+  await openDialog(page)
+  await page.getByRole('dialog').getByRole('button', { name: 'cancel', exact: true }).click()
+  await page.waitForTimeout(1200)
+  assert.equal(await dialog(page), null, 'the first step stayed open')
+  await openDialog(page)
+  await pickImage(page)
+  await page.getByRole('dialog').getByRole('button', { name: 'cancel', exact: true }).click()
+  await page.waitForTimeout(1200)
+  assert.equal(await dialog(page), null, 'the cropper stayed open')
   await context.close()
 })

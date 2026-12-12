@@ -428,6 +428,22 @@ test('below 390 px New stays inside the screen', async () => {
   }
 })
 
+test('at phone widths the account menu at the foot of the nav stays inside the screen', { todo: 'waits on the accessibility piece' }, async () => {
+  for (const width of [320, 360, 390]) {
+    const { page, context } = await open({ width, height: 700 })
+    await page.getByRole('button', { name: 'Open sidebar' }).click()
+    const drawer = page.getByRole('dialog')
+    await drawer.waitFor()
+    await page.waitForTimeout(400)
+    await drawer.locator('button').filter({ hasText: /^\s*\.\.\.\s*$/ }).first().click()
+    await page.waitForTimeout(600)
+    const rightEdges = await page.evaluate(() => [...document.querySelectorAll('.menu-item, [role=menuitem]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().right)))
+    assert.ok(rightEdges.length, `the menu did not open at ${width}`)
+    for (const right of rightEdges) assert.ok(right <= width, `a menu item at ${width} ends at ${right}`)
+    await context.close()
+  }
+})
+
 test('Enter in a title moves into the text, and the words typed next are kept', async () => {
   const { page, context } = await open()
   await newNote(page, 'Moss')

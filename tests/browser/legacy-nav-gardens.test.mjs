@@ -51,11 +51,27 @@ test('the nav lists each garden by name, Compost among them, each its own entry 
   await context.close()
 })
 
-test("no garden's entry is marked as the current one, with the pointer away from the nav", { todo: "the old app marks none; this app marks the current garden on gray-400, a question that waits on a decision" }, async () => {
+const THE_REBUILD_MARKS_THE_CURRENT_GARDEN = !LEGACY && "the rebuild marks the current garden; the old app's lack of a mark is a gap it closes"
+const THE_OLD_APP_MARKS_NO_GARDEN = LEGACY && 'the old app marks no garden as current, a gap the rebuild closes'
+const GRAY_400 = 'rgb(156, 163, 175)'
+
+test("no garden's entry is marked as the current one, with the pointer away from the nav", { skip: THE_REBUILD_MARKS_THE_CURRENT_GARDEN }, async () => {
   const { page, context } = await gardenPageWithMoss()
   await page.mouse.move(700, 500)
   await page.waitForTimeout(400)
   for (const e of gardenEntries(await sidebarLines(page))) assert.deepEqual([e.bg, e.color], ['rgba(0, 0, 0, 0)', GRAY_200], e.text)
+  await context.close()
+})
+
+test("the current garden's entry is marked, on gray-400 and with aria-current", { skip: THE_OLD_APP_MARKS_NO_GARDEN }, async () => {
+  const { page, context } = await gardenPageWithMoss()
+  await page.mouse.move(700, 500)
+  await page.waitForTimeout(400)
+  const [current, ...others] = gardenEntries(await sidebarLines(page))
+  assert.equal(current.bg, GRAY_400, `${current.text}'s background`)
+  for (const e of others) assert.equal(e.bg, 'rgba(0, 0, 0, 0)', `${e.text}'s background`)
+  const marked = await page.getByRole('button', { name: current.text, exact: true }).first().getAttribute('aria-current')
+  assert.equal(marked, 'page', `${current.text} carries no aria-current`)
   await context.close()
 })
 
