@@ -30,6 +30,11 @@ function solidColourPng(width, height, rgb) {
 
 async function openTheGardensPage(page) {
   const entry = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Your garden', exact: true })
+  const drawerButton = page.getByRole('button', { name: 'Open sidebar' }).filter({ visible: true }).first()
+  await Promise.race([
+    entry.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+    drawerButton.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+  ])
   if (await entry.isVisible().catch(() => false)) await entry.click()
   else {
     await page.getByRole('button', { name: 'Open sidebar' }).click()
