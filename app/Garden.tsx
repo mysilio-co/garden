@@ -10,6 +10,7 @@ import Search from './legacy/Search'
 import Modal from './legacy/Modal'
 import Cards from './legacy/Cards'
 import { ConnectionsPanel, WithConnections } from './legacy/Connections'
+import { Loader } from './legacy/elements'
 import { CoverImageButton, useObjectUrl } from './legacy/CoverImage'
 import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
@@ -523,6 +524,15 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       <NewButton exact={exact} onClick={() => go({ kind: 'note', rkey: create().rkey })} />
     </>
   )
+
+  const aNoteIsStillLoading = notes === null && (view.kind === 'note' || view.kind === 'title')
+  if (aNoteIsStillLoading) {
+    return (
+      <div className="page" id="page">
+        <Loader className="flex flex-row justify-center mt-36" label="Loading" />
+      </div>
+    )
+  }
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}

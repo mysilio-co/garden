@@ -545,7 +545,7 @@ test('a note goes into the private garden as a draft whose site is the garden, o
   await context.close()
 })
 
-test("a reload onto a note's address never shows the garden header's New or Search before the note", { todo: 'the note page shows the garden header while the notes load; the fix is its own piece' }, async () => {
+test("a reload onto a note's address never shows the garden header's New or Search before the note", async () => {
   const { page, context } = await open()
   await newNote(page, 'Fern')
   await page.keyboard.press('Enter')
