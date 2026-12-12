@@ -38,17 +38,17 @@ button:disabled { cursor: progress; opacity: 0.8; }
 .note-body { min-height: 320px; padding: var(--space-4) 0; outline: none; font-size: 18px; line-height: 28px; }
 .note-body:focus-visible { outline: none; }
 .note-body > * + * { margin-top: 0.75em; }
-.note-body h1 { font-size: 30px; line-height: 38px; font-weight: 700; }
-.note-body h2 { font-size: 24px; line-height: 32px; font-weight: 700; }
-.note-body h3 { font-size: 20px; line-height: 28px; font-weight: 700; }
-.note-body h4, .note-body h5, .note-body h6 { font-size: 18px; font-weight: 700; }
-.note-body blockquote { margin: 0; padding-left: var(--space-4); border-left: 4px solid var(--my-green); color: var(--gray-700); }
-.note-body pre { background: var(--gray-800); color: var(--gray-100); padding: var(--space-4); border-radius: var(--rounded-lg); font-family: var(--font-mono); font-size: 14px; line-height: 20px; overflow-x: auto; }
-.note-body code { font-family: var(--font-mono); font-size: 0.9em; background: var(--gray-100); padding: 1px 4px; border-radius: 4px; }
+.note-body h1 { font-size: 30px; line-height: 36px; font-weight: 400; }
+.note-body h2 { font-size: 24px; line-height: 32px; font-weight: 400; }
+.note-body h3 { font-size: 20px; line-height: 28px; font-weight: 400; }
+.note-body h4, .note-body h5, .note-body h6 { font-size: 18px; font-weight: 400; }
+.note-body pre { background: var(--gray-100); padding: 8px 16px; margin: 8px 0 0 16px; font-family: var(--font-mono); overflow-x: auto; }
+.note-body code { font-family: var(--font-mono); background: var(--gray-200); }
 .note-body pre code { background: none; padding: 0; }
-.note-body ul, .note-body ol { padding-left: 24px; margin-bottom: 0; }
+.note-body ul { padding-left: 20px; list-style-type: disc; }
+.note-body ol { padding-left: 20px; list-style-type: decimal; }
 .note-body hr { border: 0; border-top: 2px solid var(--gray-200); margin: var(--space-6) 0; }
-.note-body mark { background: #fbe7a8; }
+.note-body mark { background: #fef08a; }
 .note-body a { color: var(--my-purple); text-decoration: underline; }
 .note-body a.link-out { color: inherit; text-decoration: none; }
 .note-body a.concept-out { color: inherit; text-decoration: none; }

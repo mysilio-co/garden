@@ -8,7 +8,7 @@ import { contentToDoc, docToContent, type Content } from '@/lib/leaflet'
 import { CodeIcon, LinkIcon } from '@heroicons/react/outline'
 import { CodeBlock, FormatListBulleted, FormatListNumbered, FormatQuote, HeadingOne, HeadingThree, HeadingTwo, HighlightIcon, Letter } from './legacy/icons'
 import { FloatingLink, useFloatingLink } from './legacy/FloatingLink'
-import { Concept, FacetRaw, Highlight, LinkOut, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, onlyConcepts, type LinkItem, type LinkPickerState } from '@/lib/extensions'
+import { BoldByStarsOnly, Concept, FacetRaw, OldAppHeading, OldAppTyping, StrikeWithoutTyping, Highlight, LinkOut, LeafletAttrs, LeafletRaw, NoteLink, WikiLink, onlyConcepts, type LinkItem, type LinkPickerState } from '@/lib/extensions'
 
 interface Props {
   noteKey: string
@@ -35,7 +35,11 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
       editable: initial.editable,
       content: initial.doc,
       extensions: [
-        StarterKit.configure({ link: { openOnClick: false, autolink: true }, heading: { levels: [1, 2, 3, 4, 5, 6] } }),
+        StarterKit.configure({ link: { openOnClick: false, autolink: true }, heading: false, bold: false, strike: false }),
+        OldAppHeading.configure({ levels: [1, 2, 3, 4, 5, 6] }),
+        BoldByStarsOnly,
+        StrikeWithoutTyping,
+        OldAppTyping,
         LeafletAttrs,
         Placeholder.configure({ placeholder: 'Start writing. Type [[ to link a note.' }),
         NoteLink,

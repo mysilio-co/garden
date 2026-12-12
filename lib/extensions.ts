@@ -1,4 +1,7 @@
-import { Extension, Mark, Node, mergeAttributes, type Editor, type Range } from '@tiptap/core'
+import { Extension, InputRule, Mark, Node, markInputRule, mergeAttributes, textInputRule, textblockTypeInputRule, type Editor, type Range } from '@tiptap/core'
+import { Bold, starInputRegex as boldStarInputRegex } from '@tiptap/extension-bold'
+import { Heading } from '@tiptap/extension-heading'
+import { Strike } from '@tiptap/extension-strike'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -330,5 +333,88 @@ export const Concept = Mark.create<ConceptOptions>({
         return { destroy: () => clearTimeout(id) }
       },
     })]
+  },
+})
+
+export const OldAppHeading = Heading.extend({
+  addInputRules() {
+    return [1, 2, 3].map((level) => textblockTypeInputRule({ find: new RegExp(`^(#{${level}})\\s$`), type: this.type, getAttributes: { level } }))
+  },
+})
+
+export const BoldByStarsOnly = Bold.extend({
+  addInputRules() {
+    return [markInputRule({ find: boldStarInputRegex, type: this.type })]
+  },
+})
+
+export const StrikeWithoutTyping = Strike.extend({
+  addInputRules() {
+    return []
+  },
+})
+
+const dropTheSigns = (find: RegExp) => new InputRule({
+  find,
+  handler: ({ state, range, match }) => {
+    const signed = match[1]
+    const plain = match[2]
+    const from = range.from + match[0].indexOf(signed)
+    state.tr.insertText(plain, from, range.to)
+  },
+})
+
+const dropTheWholeMatch = (find: RegExp) => new InputRule({
+  find,
+  handler: ({ state, range }) => { state.tr.delete(range.from, range.to) },
+})
+
+const isQuoteOpening = (before: string) => before === '' || /[\s([{\u2014\u2013-]$/.test(before)
+
+const smartQuote = (straight: string, opening: string, closing: string) => new InputRule({
+  find: new RegExp(`${straight}$`),
+  handler: ({ state, range }) => {
+    const $from = state.doc.resolve(range.from)
+    const before = $from.parent.textBetween(Math.max(0, $from.parentOffset - 1), $from.parentOffset, undefined, '\ufffc')
+    state.tr.insertText(isQuoteOpening(before) ? opening : closing, range.from, range.to)
+  },
+})
+
+export const OldAppTyping = Extension.create({
+  name: 'oldAppTyping',
+  priority: 1000,
+  addInputRules() {
+    const { codeBlock } = this.editor.schema.nodes
+    const { underline, highlight } = this.editor.schema.marks
+    return [
+      dropTheWholeMatch(/^#{4,6}\s$/),
+      dropTheWholeMatch(/^\[[ x]?\]\s$/),
+      textblockTypeInputRule({ find: /^```$/, type: codeBlock }),
+      markInputRule({ find: /(?:^|\s)(__(?!\s+__)((?:[^_]+))__(?!\s+__))$/, type: underline }),
+      markInputRule({ find: /(?:^|\s)(==(?!\s+==)((?:[^=]+))==(?!\s+==))$/, type: highlight }),
+      dropTheSigns(/(?:^|\s)(~~(?!\s+~~)((?:[^~]+))~~(?!\s+~~))$/),
+      smartQuote('"', '\u201c', '\u201d'),
+      smartQuote("'", '\u2018', '\u2019'),
+      textInputRule({ find: /->$/, replace: '\u2192' }),
+      textInputRule({ find: /<-$/, replace: '\u2190' }),
+      textInputRule({ find: /=>$/, replace: '\u21d2' }),
+      textInputRule({ find: /(?:<=|\u2264=)$/, replace: '\u21d0' }),
+      textInputRule({ find: /--$/, replace: '\u2014' }),
+      textInputRule({ find: /\.\.\.$/, replace: '\u2026' }),
+      textInputRule({ find: />>$/, replace: '\u00bb' }),
+      textInputRule({ find: /<<$/, replace: '\u00ab' }),
+    ]
+  },
+  addKeyboardShortcuts() {
+    return {
+      'Mod-Enter': () => this.editor.isActive('codeBlock') && this.editor.commands.exitCode(),
+      Enter: () => {
+        const { selection } = this.editor.state
+        const { $from, empty } = selection
+        const atTheEndOfAQuotesLine = empty && this.editor.isActive('blockquote') && !this.editor.isActive('codeBlock') && $from.parentOffset === $from.parent.content.size
+        if (!atTheEndOfAQuotesLine) return false
+        return this.editor.chain().splitBlock().lift('blockquote').run()
+      },
+    }
   },
 })
