@@ -609,6 +609,41 @@ test("when the browser won't let Garden keep notes, the garden page and a note's
   }
 })
 
+test("a cover kept only in this browser goes up to the person's server at the next sync, and another browser shows it", async () => {
+  const { page, context } = await open()
+  await newNote(page, 'Fern')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Fronds unrolling.')
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Fern'), MAIN, { timeout: 5000 })
+  await page.waitForTimeout(1500)
+  const coverKeptOnlyHere = [...solidColourPng(800, 400, [40, 120, 80])]
+  await page.evaluate((bytes) => new Promise((resolve, reject) => {
+    const req = indexedDB.open('mysilio-garden', 1)
+    req.onsuccess = () => {
+      const t = req.result.transaction('notes', 'readwrite')
+      const store = t.objectStore('notes')
+      const all = store.getAll()
+      all.onsuccess = () => {
+        const fern = all.result.find((n) => n.title === 'Fern')
+        const { coverImage: _uploaded, ...rest } = fern
+        store.put({ ...rest, cover: new Blob([new Uint8Array(bytes)], { type: 'image/png' }) })
+      }
+      t.oncomplete = () => resolve(); t.onerror = () => reject(t.error)
+    }
+    req.onerror = () => reject(req.error)
+  }), coverKeptOnlyHere)
+  await page.reload()
+  await ready(page)
+  await page.waitForFunction(() => window.harnessCalls.some((c) => c.path.includes('com.atproto.repo.uploadBlob')), null, { timeout: 8000 })
+  await page.waitForFunction((s) => [...(window.harnessSpaces.get(s)?.values() ?? [])].some((r) => r.value?.title === 'Fern' && r.value?.coverImage?.ref), MAIN, { timeout: 5000 })
+  await asSecondBrowser(page)
+  await openNoteFromItsCard(page, /^Fern/)
+  await page.waitForTimeout(1200)
+  const coverShows = await page.evaluate(() => [...document.querySelectorAll('img')].some((e) => e.getBoundingClientRect().width > 300 && e.naturalWidth > 0))
+  assert.ok(coverShows, "the second browser doesn't show Fern's cover")
+  await context.close()
+})
+
 test('another browser signed in as the same person sees the same notes', async () => {
   const { page, context } = await open()
   await newNote(page, 'Fern')
