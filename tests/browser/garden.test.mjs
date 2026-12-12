@@ -597,6 +597,18 @@ test("a saved cover goes to the person's server as the note's coverImage, and an
   await context.close()
 })
 
+test("when the browser won't let Garden keep notes, the garden page and a note's address both say so, not load for ever", async () => {
+  for (const address of ['', '#/note/3zzzzzzzzzzzz']) {
+    const context = await browser.newContext({ viewport: { width: 1360, height: 768 } })
+    await context.addInitScript(() => { indexedDB.open = () => { throw new Error('this browser keeps no notes') } })
+    const page = await context.newPage()
+    await page.goto(`${server.url}/harness${address}`)
+    await page.getByText(/won.t let Garden keep notes/).first().waitFor({ timeout: 5000 }).catch(() => {})
+    assert.ok(await page.getByText(/won.t let Garden keep notes/).first().isVisible().catch(() => false), `no message at '${address}'`)
+    await context.close()
+  }
+})
+
 test('another browser signed in as the same person sees the same notes', async () => {
   const { page, context } = await open()
   await newNote(page, 'Fern')
