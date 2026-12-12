@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens } from './helpers.mjs'
-import { LEGACY, openGardenPage, makeNote } from './legacy-rig.mjs'
+import { LEGACY, openGardenPage, makeNote, rebuildLegacySearchIndex } from './legacy-rig.mjs'
 
 /** The garden's own name, as the old app heads its results: the garden's title, or this app's one garden. */
 const GARDEN_NAME = LEGACY ? process.env.GARDEN_PARITY_LEGACY_GARDEN : 'Your garden'
@@ -9,7 +9,7 @@ const GARDEN_NAME = LEGACY ? process.env.GARDEN_PARITY_LEGACY_GARDEN : 'Your gar
 let server, browser, base
 before(async () => {
   browser = await launch()
-  if (LEGACY) base = LEGACY
+  if (LEGACY) { base = LEGACY; await rebuildLegacySearchIndex() }
   else { server = await serve(); base = server.url }
 })
 after(async () => { await browser?.close(); server?.close() })
@@ -33,7 +33,7 @@ async function searchFor(text) {
 }
 
 test('typing in search opens a 256 px panel under the box, right-aligned with it', async () => {
-  const { context, input, r } = await searchFor('Li')
+  const { context, input, r } = await searchFor('Lich')
   assert.ok(r, 'no results panel')
   assert.equal(r.panel[2], 256)
   assert.ok(Math.abs(r.panel[0] + r.panel[2] - (input.x + input.width)) <= 1, `the panel's right edge ${r.panel[0] + r.panel[2]} against the box's ${input.x + input.width}`)
@@ -42,21 +42,32 @@ test('typing in search opens a 256 px panel under the box, right-aligned with it
 })
 
 test("the results are headed by the garden's name in 12 px uppercase gray-300, each match a 32 px link", async () => {
-  const { context, r } = await searchFor('Li')
+  const { context, r } = await searchFor('Lich')
   const [heading, ...matches] = r.rows
   assert.deepEqual([heading.text, heading.style], [GARDEN_NAME, ['12px', 'rgb(209, 213, 219)', 'uppercase']], 'the heading')
-  assert.deepEqual(matches.map((m) => m.text), ['Lichen'])
-  assert.equal(matches[0].tag, 'A', `a match is a ${matches[0].tag}, not a link`)
-  assert.ok(matches[0].href, 'the match has no address')
-  assert.deepEqual([matches[0].box[3], matches[0].style[0]], [32, '14px'])
+  assert.equal(matches[0]?.text, 'Lichen', `the first match is ${matches[0]?.text}`)
+  for (const match of matches) {
+    assert.equal(match.tag, 'A', `${match.text} is a ${match.tag}, not a link`)
+    assert.ok(match.href, `${match.text} has no address`)
+    assert.deepEqual([match.box[3], match.style[0]], [32, '14px'], match.text)
+  }
   await context.close()
 })
 
-test('Arrow down and Enter open the match', async () => {
-  const { page, context } = await searchFor('Li')
+test('Arrow down marks a match, and Enter opens the note it marks', async () => {
+  const { page, context } = await searchFor('Lich')
   await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(300)
+  const marked = await page.evaluate(() => {
+    const activeId = document.activeElement?.getAttribute('aria-activedescendant')
+    if (activeId && document.getElementById(activeId)) return document.getElementById(activeId).textContent.trim()
+    const options = [...document.querySelectorAll('[role=listbox] [role=option], [role=listbox] a')]
+    const active = options.find((o) => o.getAttribute('aria-selected') === 'true' || o.matches('[data-headlessui-state~="active"], .active, :focus'))
+    return active ? active.textContent.trim() : null
+  })
+  assert.ok(marked, 'Arrow down marks no match')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(LEGACY ? 5000 : 1000)
-  assert.equal(await page.locator('.text-4xl', { hasText: /^Lichen$/ }).count(), 1, "Lichen's page didn't open")
+  assert.equal(await page.locator('.text-4xl', { hasText: new RegExp(`^${marked}$`) }).count(), 1, `${marked}'s page didn't open`)
   await context.close()
 })

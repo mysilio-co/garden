@@ -6,6 +6,17 @@
  * own login and consent pages.
  */
 export const LEGACY = process.env.GARDEN_PARITY_LEGACY
+export const LEGACY_SEARCH_INDEX_SETUP = process.env.GARDEN_PARITY_LEGACY_SEARCH_INDEX_SETUP
+
+/**
+ * Rebuilds the old app's search index by its own server route. The old app rebuilds it from a webhook
+ * after every edit; the rig has no webhook, so tests that edit notes leave it stale.
+ */
+export async function rebuildLegacySearchIndex() {
+  if (!LEGACY_SEARCH_INDEX_SETUP) return
+  const response = await fetch(LEGACY_SEARCH_INDEX_SETUP)
+  if (!response.ok) throw new Error(`the old app's search index setup answered ${response.status}`)
+}
 
 /** Nothing leaves the machine; the old app's web fonts come from Google Fonts, so those may load. */
 export async function localOnly(context) {
