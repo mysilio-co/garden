@@ -37,9 +37,15 @@ before(async () => {
   blocks = await page.evaluate(() => {
     const root = [...document.querySelectorAll('[contenteditable="true"]')].pop()
     const st = (e) => { const s = getComputedStyle(e); return { size: s.fontSize, weight: s.fontWeight, bg: s.backgroundColor, border: `${s.borderLeftWidth} ${s.borderLeftStyle} ${s.borderLeftColor}`, color: s.color, mono: /mono/i.test(s.fontFamily), padLeft: s.paddingLeft } }
-    const effectiveMarksOfEachLeaf = (block) => [...block.querySelectorAll('*')].filter((x) => x.children.length === 0 && x.textContent.trim()).map((x) => {
+    const textNodesOf = (block) => {
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+      const nodes = []
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.trim()) nodes.push(n)
+      return nodes
+    }
+    const effectiveMarksOfEachLeaf = (block) => textNodesOf(block).map((x) => {
       let weight = 400, italic = false, underline = false, strike = false, bg = null
-      for (let a = x; a && a !== block.parentElement; a = a.parentElement) {
+      for (let a = x.parentElement; a && a !== block.parentElement; a = a.parentElement) {
         const s = getComputedStyle(a)
         weight = Math.max(weight, Number(s.fontWeight)); italic ||= s.fontStyle === 'italic'
         underline ||= s.textDecorationLine.includes('underline'); strike ||= s.textDecorationLine.includes('line-through')
