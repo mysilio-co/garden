@@ -184,7 +184,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
 export function NewButton({ onClick, exact = false }: { onClick: () => void; exact?: boolean }) {
   return (
     <button type="button" aria-label="New note" onClick={onClick}
-      className={`${exact ? 'w-full' : 'flex-shrink-0'} inline-flex justify-center items-center rounded-full h-10 px-4 py-2 bg-white bg-opacity-10 text-sm font-medium text-white hover:bg-opacity-20 hover:shadow-btn focus:outline-none`}>
+      className={`new-note ${exact ? 'w-full' : 'flex-shrink-0'} inline-flex justify-center items-center rounded-full h-10 px-4 py-2 bg-white bg-opacity-10 text-sm font-medium text-white hover:bg-opacity-20 hover:shadow-btn focus:outline-none`}>
       <span>New</span>
       <AddCircleIconInline />
     </button>

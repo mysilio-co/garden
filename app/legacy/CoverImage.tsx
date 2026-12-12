@@ -126,7 +126,7 @@ function ImageUploadAndEditor({ onSave, onClose }: { onSave: (image: Blob) => Pr
 /** The column's cover image button, with its dialog inside it. */
 export function CoverImageButton({ onSave }: { onSave: (image: Blob) => Promise<void> | void }) {
   const [open, setOpen] = useState(false)
-  const cancel = () => { setOpen(false); setOpen(true) }
+  const cancel = () => setOpen(false)
   return (
     <button type="button" aria-label="Cover image" onClick={() => setOpen(true)}
       className="w-10 h-10 flex flex-row items-center justify-center hover:text-gray-400">

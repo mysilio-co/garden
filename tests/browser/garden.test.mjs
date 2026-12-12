@@ -419,7 +419,7 @@ test("the header stacks below 640 px as legacy's GardenHeader does, one row from
   }
 })
 
-test('below 390 px New stays inside the screen', { todo: 'the old app lets it run off the edge; waits on a decision' }, async () => {
+test('below 390 px New stays inside the screen', async () => {
   for (const width of [320, 360]) {
     const { page, context } = await open({ width, height: 700 })
     const b = await page.getByRole('button', { name: 'New note' }).boundingBox()

@@ -74,3 +74,10 @@ button:disabled { cursor: progress; opacity: 0.8; }
 
 #view-heading:focus { outline: none; }
 #view-heading:focus-visible { outline: 3px solid var(--my-yellow); outline-offset: 2px; }
+
+@media (max-width: 389.98px) {
+  .garden-actions { width: 100%; min-width: 0; }
+  .garden-actions .header-search { flex: 1 1 0%; min-width: 0; }
+  .garden-actions .new-note { width: auto; flex: none; }
+  .garden-actions .header-search > div, .garden-actions .header-search > div > div, .garden-actions .ipt-header-search { width: 100%; min-width: 0; }
+}

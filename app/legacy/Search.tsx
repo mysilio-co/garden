@@ -20,7 +20,7 @@ export default function Search({ search, setSearch, title, results, onSelect, ex
   search: string; setSearch: (s: string) => void; title: string; results: SearchResult[]; onSelect: (r: SearchResult) => void; exact?: boolean
 }) {
   return (
-    <div className={exact ? 'flex flex-row self-center' : 'flex flex-row self-center min-w-0 flex-1 sm:flex-none'}>
+    <div className={exact ? 'header-search flex flex-row self-center' : 'header-search flex flex-row self-center min-w-0 flex-1 sm:flex-none'}>
       <div className={exact ? 'relative overflow-y-visible' : 'relative overflow-y-visible w-full'}>
         <Combobox value={null as SearchResult | null} onChange={(r: SearchResult | null) => { if (r) onSelect(r) }}>
           <div className="relative">

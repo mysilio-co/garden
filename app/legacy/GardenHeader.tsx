@@ -20,7 +20,7 @@ export default function GardenHeader({ title, openSidebar, actions }: {
           </button>
         </div>
       </div>
-      <div className="flex flex-row items-center gap-2 self-start">
+      <div className="garden-actions flex flex-row items-center gap-2 self-start">
         {actions}
         <button type="button" onClick={openSidebar}
           className="hidden sm:inline-flex lg:hidden flex-shrink-0 h-12 w-12 items-center justify-center rounded-md text-gray-200 hover:text-white">
