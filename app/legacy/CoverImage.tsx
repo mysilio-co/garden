@@ -128,7 +128,7 @@ export function CoverImageButton({ onSave }: { onSave: (image: Blob) => Promise<
   const [open, setOpen] = useState(false)
   const cancel = () => { setOpen(false); setOpen(true) }
   return (
-    <button type="button" onClick={() => setOpen(true)}
+    <button type="button" aria-label="Cover image" onClick={() => setOpen(true)}
       className="w-10 h-10 flex flex-row items-center justify-center hover:text-gray-400">
       <UploadImage className="w-6 h-6 pointer-events-none" aria-hidden="true" />
       <Modal open={open} onClose={() => setOpen(false)}>

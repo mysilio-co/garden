@@ -220,9 +220,8 @@ test('"cancel" leaves the dialog open, at the first step and in the cropper', as
 })
 
 const THE_OLD_APP_LEFT_THE_COVER_BUTTON_UNNAMED = LEGACY && "the old app's cover button has no name, a gap the rebuild closes"
-const THE_NAME_COMES_WITH_THE_COVER_UPLOAD_PIECE = !LEGACY && 'the name comes with the cover-upload piece'
 
-test('the cover button is named "Cover image" for a screen reader', { skip: THE_OLD_APP_LEFT_THE_COVER_BUTTON_UNNAMED, todo: THE_NAME_COMES_WITH_THE_COVER_UPLOAD_PIECE }, async () => {
+test('the cover button is named "Cover image" for a screen reader', { skip: THE_OLD_APP_LEFT_THE_COVER_BUTTON_UNNAMED }, async () => {
   const { page, context } = await openNote(1366)
   const { buttons } = await notePage(page)
   const named = await page.getByRole('button', { name: 'Cover image', exact: true }).boundingBox()

@@ -18,7 +18,7 @@ import { AutomationsView, PublicationFields, PublicationView, PublicationsView }
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
-import { ChangedElsewhere, ensureGarden, listGarden, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
+import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
@@ -209,6 +209,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       }
       for (const { mine, theirs } of m.clashes) await pushNote(keepBoth(mine, theirs))
       for (const n of m.push) await pushNote(n)
+      const pushedNow = new Set(m.push.map((n) => n.key))
+      const coversWaitingToGoUp = m.notes.filter((n) => n.cover && !n.coverImage && n.inGarden && !pushedNow.has(n.key))
+      if (coversWaitingToGoUp.length && await mayUploadImages(session)) for (const n of coversWaitingToGoUp) await pushNote(n)
       setSync({ state: 'saved' })
     } catch (e) {
       failed(e)

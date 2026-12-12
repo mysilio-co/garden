@@ -19,11 +19,13 @@ function cidOf(value: unknown): string {
 function fakeSession(): OAuthSession {
   window.harnessCalls = []
   type Rec = { rkey: string; collection: string; value: unknown }
-  let saved: { repo?: [string, { uri: string; value: unknown }][]; spaces?: [string, [string, Rec][]][] } = {}
+  type StoredBlob = { mimeType: string; base64: string }
+  let saved: { repo?: [string, { uri: string; value: unknown }][]; spaces?: [string, [string, Rec][]][]; blobs?: [string, StoredBlob][] } = {}
   try { saved = JSON.parse(sessionStorage.getItem('harness:server') ?? '{}') } catch {}
   const repo = new Map<string, { uri: string; value: unknown }>(saved.repo ?? [])
   const spaces = new Map<string, Map<string, Rec>>((saved.spaces ?? []).map(([k, v]) => [k, new Map(v)]))
-  const keep = () => { try { sessionStorage.setItem('harness:server', JSON.stringify({ repo: [...repo], spaces: [...spaces].map(([k, v]) => [k, [...v]]) })) } catch {} }
+  const blobs = new Map<string, StoredBlob>(saved.blobs ?? [])
+  const keep = () => { try { sessionStorage.setItem('harness:server', JSON.stringify({ repo: [...repo], spaces: [...spaces].map(([k, v]) => [k, [...v]]), blobs: [...blobs] })) } catch {} }
   window.harnessSpaces = spaces
   window.harnessRepo = repo
   window.harnessKeep = keep
@@ -37,8 +39,26 @@ function fakeSession(): OAuthSession {
     did: DID,
     async getTokenInfo() { return { scope: PUBLISH_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
-      const body = init?.body ? JSON.parse(String(init.body)) : null
       if (offline) throw new TypeError('Failed to fetch')
+      if (path.includes('com.atproto.repo.uploadBlob') && init?.body instanceof Blob) {
+        const bytes = new Uint8Array(await init.body.arrayBuffer())
+        let binary = ''
+        for (const b of bytes) binary += String.fromCharCode(b)
+        const base64 = btoa(binary)
+        const cid = cidOf(base64).replace('bafyharness', 'bafyblob')
+        blobs.set(cid, { mimeType: init.body.type, base64 })
+        window.harnessCalls.push({ path, body: null })
+        queueMicrotask(keep)
+        return json({ blob: { $type: 'blob', ref: { $link: cid }, mimeType: init.body.type, size: bytes.length } })
+      }
+      if (path.includes('com.atproto.space.getBlob')) {
+        window.harnessCalls.push({ path, body: null })
+        const stored = blobs.get(String(new URL(path, 'http://x').searchParams.get('cid')))
+        if (!stored) return new Response(JSON.stringify({ error: 'BlobNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        const binary = atob(stored.base64)
+        return new Response(Uint8Array.from(binary, (c) => c.charCodeAt(0)), { status: 200, headers: { 'content-type': stored.mimeType } })
+      }
+      const body = init?.body ? JSON.parse(String(init.body)) : null
       window.harnessCalls.push({ path, body })
       queueMicrotask(keep)
       if (path.includes('com.atproto.space.') && new URLSearchParams(window.location.search).get('spaces') === '404')

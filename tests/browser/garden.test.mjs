@@ -573,7 +573,7 @@ test("a reload onto a note's address never shows the garden header's New or Sear
   await context.close()
 })
 
-test("a saved cover goes to the person's server as the note's coverImage, and another browser shows it", { todo: 'sign-in asks for image uploads in its own piece; until then the cover stays in this browser' }, async () => {
+test("a saved cover goes to the person's server as the note's coverImage, and another browser shows it", async () => {
   const { page, context } = await open()
   await newNote(page, 'Fern')
   await page.waitForTimeout(800)

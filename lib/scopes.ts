@@ -1,7 +1,8 @@
 export const SPACE_TYPE = 'garden.mysilio.space.garden'
 export const GARDEN_COLLECTIONS = ['site.standard.document', 'pub.leaflet.comment', 'at.margin.note', 'community.lexicon.bookmarks.bookmark']
 export const GARDEN_SCOPE = `space:${SPACE_TYPE}?${[...GARDEN_COLLECTIONS.map((c) => `collection=${c}`), 'manage=create', 'manage=update'].join('&')}`
-export const SIGN_IN_SCOPE = ['atproto', GARDEN_SCOPE].join(' ')
+export const IMAGE_UPLOAD_SCOPE = 'blob:image/*'
+export const SIGN_IN_SCOPE = ['atproto', GARDEN_SCOPE, IMAGE_UPLOAD_SCOPE].join(' ')
 export const PUBLISH_COLLECTIONS = ['site.standard.publication', 'site.standard.document']
 export const PUBLISH_SCOPE = [SIGN_IN_SCOPE, ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
 
