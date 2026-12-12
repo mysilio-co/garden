@@ -49,7 +49,7 @@ function EllipsesMenu({ logout, className = '' }: { logout: () => void; classNam
           <span className="align-top relative -top-1">...</span>
         </div>
       </PopoverButton>
-      <PopoverPanel className="absolute w-36 bottom-8 z-40 rounded-md overflow-hidden shadow-lg bg-white ring-1 ring-black ring-opacity-5">
+      <PopoverPanel className="account-menu-panel absolute w-36 bottom-8 z-40 rounded-md overflow-hidden shadow-lg bg-white ring-1 ring-black ring-opacity-5">
         <button type="button" className="menu-item" role="menuitem" onClick={logout}>log out</button>
       </PopoverPanel>
     </Popover>

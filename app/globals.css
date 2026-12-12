@@ -81,3 +81,7 @@ button:disabled { cursor: progress; opacity: 0.8; }
   .garden-actions .new-note { width: auto; flex: none; }
   .garden-actions .header-search > div, .garden-actions .header-search > div > div, .garden-actions .ipt-header-search { width: 100%; min-width: 0; }
 }
+
+@media (max-width: 414.98px) {
+  .account-menu-panel { left: auto; right: 0; }
+}

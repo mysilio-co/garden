@@ -428,7 +428,7 @@ test('below 390 px New stays inside the screen', async () => {
   }
 })
 
-test('at phone widths the account menu at the foot of the nav stays inside the screen', { todo: 'waits on the accessibility piece' }, async () => {
+test('at phone widths the account menu at the foot of the nav stays inside the screen', async () => {
   for (const width of [320, 360, 390]) {
     const { page, context } = await open({ width, height: 700 })
     await page.getByRole('button', { name: 'Open sidebar' }).click()

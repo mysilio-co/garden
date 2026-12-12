@@ -207,7 +207,6 @@ test('Escape or a click outside closes the dialog', async () => {
 
 const THE_REBUILD_CLOSES_ON_CANCEL = !LEGACY && "the rebuild's cancel closes the dialog; the old app's is a gap it fixes"
 const THE_OLD_CANCEL_DOES_NOT_CLOSE = LEGACY && "the old app's cancel doesn't close the dialog, a gap the rebuild closes"
-const WAITS_ON_THE_ACCESSIBILITY_PIECE = !LEGACY && 'waits on the accessibility piece'
 
 test('"cancel" leaves the dialog open, at the first step and in the cropper', { skip: THE_REBUILD_CLOSES_ON_CANCEL }, async () => {
   const { page, context } = await openNote(1366)
@@ -234,7 +233,7 @@ test('the cover button is named "Cover image" for a screen reader', { skip: THE_
   await context.close()
 })
 
-test('"cancel" closes the dialog, at the first step and in the cropper', { skip: THE_OLD_CANCEL_DOES_NOT_CLOSE, todo: WAITS_ON_THE_ACCESSIBILITY_PIECE }, async () => {
+test('"cancel" closes the dialog, at the first step and in the cropper', { skip: THE_OLD_CANCEL_DOES_NOT_CLOSE }, async () => {
   const { page, context } = await openNote(1366)
   await openDialog(page)
   await page.getByRole('dialog').getByRole('button', { name: 'cancel', exact: true }).click()
