@@ -20,6 +20,7 @@ import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
+import { readAvatar } from '@/lib/profile'
 import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
@@ -87,6 +88,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   gardenOffered?: boolean
 }) {
   const did = session.did
+  const [avatarImage, setAvatarImage] = useState<Blob | null>(null)
+  useEffect(() => {
+    let current = true
+    readAvatar(session).then((image) => { if (current) setAvatarImage(image) })
+    return () => { current = false }
+  }, [session])
+  const avatar = useObjectUrl(avatarImage ?? undefined)
   const [notes, setNotes] = useState<Note[] | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
   const [query, setQuery] = useState('')
@@ -538,13 +546,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
 
   return (
-    <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} logout={onSignOut}
+    <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} avatar={avatar} logout={onSignOut}
       onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || view.kind === 'compost'} bare={!!current || missing}
       actions={headerActions(false)}
       header={view.kind === 'home' || view.kind === 'compost' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
-        : missing ? (openSidebar) => <NoteHeader title="" author={`@${handle ?? did}`} onTrash={() => {}} openSidebar={openSidebar} />
+        : missing ? (openSidebar) => <NoteHeader title="" author={`@${handle ?? did}`} avatar={avatar} onTrash={() => {}} openSidebar={openSidebar} />
         : current ? (openSidebar) => (
-          <NoteHeader title={current.title || 'Untitled'} author={`@${handle ?? did}`} createdAt={current.createdAt} updatedAt={current.updatedAt}
+          <NoteHeader title={current.title || 'Untitled'} author={`@${handle ?? did}`} avatar={avatar} createdAt={current.createdAt} updatedAt={current.updatedAt}
             onTrash={current.compostedAt ? undefined : () => toCompost(current)}
             gardens={[theGarden]} currentGarden={theGarden} onMove={() => {}}
             publishHeading={current.publishedAt ? 'Published' : 'Publish to'}
@@ -560,7 +568,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {notes && view.kind === 'home' ? (
             <section className="garden-home">
               <h1 id="view-heading" tabIndex={-1} className="sr-only">Your garden</h1>
-              <Cards notes={live} handle={`@${handle ?? did}`} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
+              <Cards notes={live} handle={`@${handle ?? did}`} avatar={avatar} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
             </section>
           ) : null}
           {notes && view.kind === 'today' ? (
@@ -582,7 +590,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {notes && view.kind === 'compost' ? (
             <section className="garden-home">
               <h1 id="view-heading" tabIndex={-1} className="sr-only">Compost</h1>
-              <Cards notes={compost} handle={`@${handle ?? did}`} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
+              <Cards notes={compost} handle={`@${handle ?? did}`} avatar={avatar} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
             </section>
           ) : null}
           {notes && view.kind === 'note' && !current ? <p>That note isn&apos;t in this browser.</p> : null}

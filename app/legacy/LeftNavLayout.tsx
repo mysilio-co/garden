@@ -56,12 +56,12 @@ function EllipsesMenu({ logout, className = '' }: { logout: () => void; classNam
   )
 }
 
-function AvatarSection({ name, logout, className = '' }: { name: string; logout: () => void; className?: string }) {
+function AvatarSection({ name, avatar, logout, className = '' }: { name: string; avatar?: string; logout: () => void; className?: string }) {
   return (
     <div className={`flex-shrink-0 flex border-t bg-gray-500 border-gray-200 p-4 ${className}`}>
       <div className="flex-1 group block min-w-0">
         <div className="flex items-center">
-          <div><Avatar className="w-12 h-12 object-cover" /></div>
+          <div><Avatar src={avatar} className="w-12 h-12 object-cover" /></div>
           <div className="ml-3 min-w-0">
             <p className="text-sm font-medium text-gray-300 truncate garden-who" title={name}>{name}</p>
           </div>
@@ -96,13 +96,14 @@ function SidebarBody({ navigation, below, onHome }: { navigation: NavItem[]; bel
   )
 }
 
-export default function LeftNavLayout({ navigation, below, pageTitle, actions, header, name, logout, onHome, wide = false, bare = false, children }: {
+export default function LeftNavLayout({ navigation, below, pageTitle, actions, header, name, avatar, logout, onHome, wide = false, bare = false, children }: {
   navigation: NavItem[]
   below?: ReactNode
   pageTitle: string
   actions?: ReactNode
   header?: (openSidebar: () => void) => ReactNode
   name: string
+  avatar?: string
   logout: () => void
   onHome: () => void
   wide?: boolean
@@ -133,7 +134,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
                   <SidebarBody navigation={navigation} below={below} onHome={onHome} />
                 </div>
               </div>
-              <AvatarSection className="z-20" name={name} logout={logout} />
+              <AvatarSection className="z-20" name={name} avatar={avatar} logout={logout} />
             </DialogPanel>
           </TransitionChild>
           <div className="flex-shrink-0 w-14" aria-hidden="true">{/* Force sidebar to shrink to fit close icon */}</div>
@@ -147,7 +148,7 @@ export default function LeftNavLayout({ navigation, below, pageTitle, actions, h
             <div className="flex-1 flex flex-col pb-4 overflow-y-auto">
               <SidebarBody navigation={navigation} below={below} onHome={onHome} />
             </div>
-            <AvatarSection name={name} logout={logout} />
+            <AvatarSection name={name} avatar={avatar} logout={logout} />
           </div>
         </div>
       </div>

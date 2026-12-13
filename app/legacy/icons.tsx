@@ -15,7 +15,8 @@ export const AvatarIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-export function Avatar({ className = '', border = true }: { className?: string; border?: boolean }) {
+export function Avatar({ className = '', border = true, src }: { className?: string; border?: boolean; src?: string }) {
+  if (src) return <img src={src} alt="" className={`rounded-full ${border ? 'border-2 border-white' : ''} ${className}`} />
   return (
     <span className={`inline-block rounded-full overflow-hidden bg-gray-100 cursor-pointer ${border ? 'border-2 border-white' : ''} ${className}`}>
       <AvatarIcon className="h-full w-full text-gray-300" />

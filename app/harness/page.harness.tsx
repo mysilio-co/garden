@@ -8,7 +8,7 @@ import { PUBLISH_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 const DID = 'did:plc:harnessharnessharnessxx'
 
 type Call = { path: string; body: unknown }
-declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
+declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
 
 function cidOf(value: unknown): string {
   let h = 5381
@@ -29,6 +29,7 @@ function fakeSession(): OAuthSession {
   window.harnessSpaces = spaces
   window.harnessRepo = repo
   window.harnessKeep = keep
+  window.harnessBlobs = blobs
   let offline = false
   window.harnessOffline = (on: boolean) => {
     offline = on
@@ -51,7 +52,12 @@ function fakeSession(): OAuthSession {
         queueMicrotask(keep)
         return json({ blob: { $type: 'blob', ref: { $link: cid }, mimeType: init.body.type, size: bytes.length } })
       }
-      if (path.includes('com.atproto.space.getBlob')) {
+      if (path.includes('com.atproto.repo.getRecord')) {
+        const q = new URL(path, 'http://x').searchParams
+        const r = repo.get(`at://${q.get('repo')}/${q.get('collection')}/${q.get('rkey')}`)
+        return r ? json({ uri: r.uri, cid: cidOf(r.value), value: r.value }) : new Response(JSON.stringify({ error: 'RecordNotFound', message: 'no such record' }), { status: 400, headers: { 'content-type': 'application/json' } })
+      }
+      if (path.includes('com.atproto.space.getBlob') || path.includes('com.atproto.sync.getBlob')) {
         window.harnessCalls.push({ path, body: null })
         const stored = blobs.get(String(new URL(path, 'http://x').searchParams.get('cid')))
         if (!stored) return new Response(JSON.stringify({ error: 'BlobNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } })

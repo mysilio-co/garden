@@ -31,9 +31,10 @@ function NoteHeaderPublishDropdown({ heading, items }: { heading: string; items:
   )
 }
 
-export default function NoteHeader({ title, author, createdAt, updatedAt, saving = false, onTrash, gardens, currentGarden, onMove = () => {}, publishHeading = '', publishItems = [], openSidebar }: {
+export default function NoteHeader({ title, author, avatar, createdAt, updatedAt, saving = false, onTrash, gardens, currentGarden, onMove = () => {}, publishHeading = '', publishItems = [], openSidebar }: {
   title: string
   author: string
+  avatar?: string
   createdAt?: string
   updatedAt?: string
   saving?: boolean
@@ -59,7 +60,7 @@ export default function NoteHeader({ title, author, createdAt, updatedAt, saving
           </div>
           <div className="flex mt-3 h-3 text-sm text-white items-center">
             <div className="flex flex-col sm:flex-row sm:gap-2 items-center">
-              <Avatar border={false} className="h-6 w-6" />
+              <Avatar src={avatar} border={false} className="h-6 w-6" />
               <div className="font-bold text-my-yellow">{author}</div>
             </div>
             <div className="ml-2 opacity-50 flex flex-col sm:flex-row sm:gap-2 items-center">
