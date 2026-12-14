@@ -475,8 +475,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       : view.kind === 'publication' ? (pubs?.find((p) => rkeyOf(p.uri) === view.rkey)?.name || 'Publication')
       : view.kind === 'automations' ? 'Automations'
       : view.kind === 'today' ? 'Today'
-      : 'Your garden'
-  const theGarden = { id: 'garden', title: 'Your garden' }
+      : 'Personal'
+  const theGarden = { id: 'garden', title: 'Personal' }
   const navigation: NavItem[] = [
     {
       name: 'Gardens', icon: HomeIcon, onClick: () => go({ kind: 'home' }),
@@ -567,7 +567,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">
-              <h1 id="view-heading" tabIndex={-1} className="sr-only">Your garden</h1>
+              <h1 id="view-heading" tabIndex={-1} className="sr-only">Personal</h1>
               <Cards notes={live} handle={`@${handle ?? did}`} avatar={avatar} hrefOf={(n) => `#/note/${n.rkey}`} open={(n) => go({ kind: 'note', rkey: n.rkey })} />
             </section>
           ) : null}
