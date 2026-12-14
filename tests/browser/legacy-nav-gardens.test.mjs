@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { serve, launch, toGardens } from './helpers.mjs'
 import { LEGACY, openGardenPage, makeNote } from './legacy-rig.mjs'
 
-const GARDEN_ENTRIES_IN_THE_NAV = LEGACY ? ['Nursery', 'Public', 'Private', 'Compost'] : ['Your garden', 'Compost']
+const GARDEN_ENTRIES_IN_THE_NAV = LEGACY ? ['Nursery', 'Public', 'Private', 'Compost'] : ['Personal', 'Compost']
 const GRAY_200 = 'rgb(229, 231, 235)'
 const SIDEBAR_WIDTH = 256
 
@@ -174,7 +174,7 @@ test('New Garden asks for a name; Create stays off with no name or a name in use
   const dialog = page.getByRole('dialog')
   const create = dialog.getByRole('button', { name: 'Create' })
   assert.equal(await create.isDisabled(), true, 'Create is on with no name')
-  await dialog.getByRole('textbox').first().fill('Your garden')
+  await dialog.getByRole('textbox').first().fill('Personal')
   assert.equal(await create.isDisabled(), true, 'Create is on for a name already in use')
   await dialog.getByRole('textbox').first().fill('Fernery')
   assert.equal(await create.isDisabled(), false, 'Create is off with a new name')

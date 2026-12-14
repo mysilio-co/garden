@@ -16,7 +16,7 @@ async function open(viewport = { width: 1360, height: 768 }) {
   return { page, context, errors }
 }
 async function openTheGardensPage(page) {
-  const entry = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Your garden', exact: true })
+  const entry = page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Personal', exact: true })
   const drawerButton = page.getByRole('button', { name: 'Open sidebar' }).filter({ visible: true }).first()
   await Promise.race([
     entry.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
@@ -25,7 +25,7 @@ async function openTheGardensPage(page) {
   if (await entry.isVisible().catch(() => false)) await entry.click()
   else {
     await page.getByRole('button', { name: 'Open sidebar' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Your garden', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Personal', exact: true }).click()
   }
   await page.waitForTimeout(300)
 }
@@ -87,7 +87,7 @@ test('at 390 px the drawer shows every garden entry within the screen', async ()
   const drawer = page.getByRole('dialog')
   await drawer.waitFor()
   await page.waitForTimeout(400)
-  for (const name of [/^Your garden$/, /^Compost/]) {
+  for (const name of [/^Personal$/, /^Compost/]) {
     const entry = await drawer.getByRole('button', { name }).first().boundingBox()
     assert.ok(entry && entry.y >= 0 && entry.y + entry.height <= 844 && entry.x + entry.width <= 390, `${name} is not within the screen`)
   }
@@ -292,10 +292,10 @@ const section = (page, name) => page.getByRole('navigation', { name: 'Sections' 
 
 test('the left nav has Garden, Publications and Automations, and each opens with focus on its heading', async () => {
   const { page, context } = await open()
-  for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Gardens', 'Your garden']]) {
+  for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Gardens', 'Personal']]) {
     await section(page, name).click()
     await page.waitForTimeout(100)
-    const markedCurrent = name === 'Gardens' ? section(page, 'Your garden') : section(page, name)
+    const markedCurrent = name === 'Gardens' ? section(page, 'Personal') : section(page, name)
     assert.equal(await markedCurrent.getAttribute('aria-current'), 'page')
     assert.equal(await active(page), 'view-heading')
     assert.equal(await page.locator('#view-heading').innerText(), heading)
@@ -914,7 +914,7 @@ test('below 1024 px any choice in the drawer closes it: a garden, Today, the com
   await page.keyboard.press('Enter')
   await page.keyboard.type('Green.')
   await page.waitForTimeout(300)
-  for (const name of [/^Your garden$/, /^Today$/, /^Compost/]) {
+  for (const name of [/^Personal$/, /^Today$/, /^Compost/]) {
     await page.getByRole('button', { name: 'Open sidebar' }).click()
     await page.waitForTimeout(400)
     await page.getByRole('dialog').getByRole('button', { name }).first().click()

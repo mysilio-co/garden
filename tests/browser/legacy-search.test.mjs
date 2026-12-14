@@ -4,7 +4,7 @@ import { serve, launch, toGardens } from './helpers.mjs'
 import { LEGACY, openGardenPage, makeNote, rebuildLegacySearchIndex } from './legacy-rig.mjs'
 
 /** The garden's own name, as the old app heads its results: the garden's title, or this app's one garden. */
-const GARDEN_NAME = LEGACY ? process.env.GARDEN_PARITY_LEGACY_GARDEN : 'Your garden'
+const GARDEN_NAME = LEGACY ? process.env.GARDEN_PARITY_LEGACY_GARDEN : 'Personal'
 
 let server, browser, base
 before(async () => {
