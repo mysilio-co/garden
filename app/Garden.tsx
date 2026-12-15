@@ -497,10 +497,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           <ul className="side-list space-y-1">
             <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'today' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'today' })}>Today</button></li>
           </ul>
-          {gardenOffered && sync.state !== 'browser-only' ? null : (
+          {storeError || (gardenOffered && sync.state !== 'browser-only') ? null : (
             <p className={sideNote}>Notes are kept in this browser. Only Publish puts a note in public.</p>
           )}
-          <SyncLine sync={sync} grant={requestGardenScope} />
+          {storeError ? null : <SyncLine sync={sync} grant={requestGardenScope} />}
           {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
             <div className={`${sideNote} held-line`}>
               <p className="text-xs">{held.length === 1 ? '1 note is' : `${held.length} notes are`} kept only in this browser, from before your garden. Moving puts a copy of {held.length === 1 ? 'it' : 'each'} in your private garden on your server, readable by you alone. Nothing moves until you press the button.</p>
