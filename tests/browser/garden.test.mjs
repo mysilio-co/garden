@@ -612,6 +612,25 @@ test("when the browser won't let Garden keep notes, the garden page and a note's
   }
 })
 
+test("when the browser won't let Garden keep notes, the Notes nav says neither that the garden is opening nor that notes are kept in this browser", async () => {
+  for (const query of ['', '?spaces=404']) {
+    const context = await browser.newContext({ viewport: { width: 1360, height: 768 } })
+    await context.addInitScript(() => { indexedDB.open = () => { throw new Error('this browser keeps no notes') } })
+    const page = await context.newPage()
+    await page.goto(`${server.url}/harness${query}`)
+    await page.getByText(/won.t let Garden keep notes/).first().waitFor({ timeout: 5000 })
+    const notesNav = page.getByRole('navigation', { name: 'Notes' })
+    await notesNav.waitFor({ timeout: 5000 })
+    await page.waitForTimeout(1500)
+    assert.equal(await notesNav.getByRole('status').count(), 0, `a sync line shows at '${query}'`)
+    const navText = await notesNav.innerText()
+    assert.doesNotMatch(navText, /Opening your garden/, `the nav says the garden is opening at '${query}'`)
+    assert.doesNotMatch(navText, /kept in this browser/, `the nav says notes are kept in this browser at '${query}'`)
+    assert.ok(await page.getByText(/won.t let Garden keep notes/).first().isVisible(), `no banner at '${query}'`)
+    await context.close()
+  }
+})
+
 test("a cover kept only in this browser goes up to the person's server at the next sync, and another browser shows it", async () => {
   const { page, context } = await open()
   await newNote(page, 'Fern')
