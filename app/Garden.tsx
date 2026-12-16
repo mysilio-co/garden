@@ -547,7 +547,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
         <nav className="side-garden" aria-label="Repositories">
           <ul className="side-list space-y-1">
             <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'repositories' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'repositories' })}>All repositories</button></li>
-            {(repos?.state === 'ready' ? repos.value : []).map((r) => (
+            {(repos?.state === 'ready' ? repos.value.filter((r) => r.confirmed) : []).map((r) => (
               <li key={r.name}><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'repository' && view.route.owner === did && view.route.name === r.name ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`}
                 onClick={() => go({ kind: 'repository', route: { owner: did, name: r.name, tab: 'files', ref: null, path: '' } })}>{r.name}</button></li>
             ))}

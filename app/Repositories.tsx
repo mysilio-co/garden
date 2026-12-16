@@ -49,7 +49,9 @@ export function RepositoriesView({ owner, repos }: { owner: string; repos: Loade
         <ul className="pub-list repo-list">
           {repos.value.map((r) => (
             <li key={r.name}>
-              <a className={`${textLink} font-semibold`} href={repositoryHash({ owner, name: r.name, tab: 'files', ref: null, path: '' })}>{r.name}</a>
+              {r.confirmed
+                ? <a className={`${textLink} font-semibold`} href={repositoryHash({ owner, name: r.name, tab: 'files', ref: null, path: '' })}>{r.name}</a>
+                : <span className="font-semibold">{r.name}</span>}
               {r.knot ? <span className="muted"> on {hostOf(r.knot)}</span> : null}
               {r.description ? <p className="repo-description">{r.description}</p> : null}
               {r.problem ? <p className="muted">{r.problem}</p> : null}
