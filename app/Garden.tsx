@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
-import { BookOpenIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
+import { BookOpenIcon, CodeIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import GardenHeader from './legacy/GardenHeader'
 import NoteHeader from './legacy/NoteHeader'
@@ -15,6 +15,9 @@ import { CoverImageButton, useObjectUrl } from './legacy/CoverImage'
 import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
+import { listRepositories, RepositoriesView, RepositoryView } from './Repositories'
+import { parseRepositoryHash, repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
+import type { Repository } from '@/lib/tangled'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
@@ -29,10 +32,13 @@ import type { OAuthSession } from '@/lib/oauth'
 
 type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'title'; name: string } | { kind: 'compost' }
   | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
+  | { kind: 'repositories' } | { kind: 'repository'; route: RepositoryRoute }
 
-type Section = 'garden' | 'publications' | 'automations'
+type Section = 'garden' | 'publications' | 'repositories' | 'automations'
 const sectionOf = (v: View): Section =>
-  v.kind === 'publications' || v.kind === 'publication' ? 'publications' : v.kind === 'automations' ? 'automations' : 'garden'
+  v.kind === 'publications' || v.kind === 'publication' ? 'publications'
+    : v.kind === 'repositories' || v.kind === 'repository' ? 'repositories'
+    : v.kind === 'automations' ? 'automations' : 'garden'
 
 function readHash(): View {
   const h = typeof window === 'undefined' ? '' : window.location.hash
@@ -46,6 +52,9 @@ function readHash(): View {
   if (h === '#/today') return { kind: 'today' }
   if (h === '#/publications') return { kind: 'publications' }
   if (h === '#/automations') return { kind: 'automations' }
+  const r = parseRepositoryHash(h)
+  if (r === 'list') return { kind: 'repositories' }
+  if (r) return { kind: 'repository', route: r }
   return { kind: 'home' }
 }
 function hashOf(v: View): string {
@@ -57,6 +66,8 @@ function hashOf(v: View): string {
     case 'publications': return '#/publications'
     case 'publication': return `#/publications/${v.rkey}`
     case 'automations': return '#/automations'
+    case 'repositories': return repositoryHash('list')
+    case 'repository': return repositoryHash(v.route)
     default: return '#/'
   }
 }
@@ -108,6 +119,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const [pubs, setPubs] = useState<Publication[] | null>(null)
   const [canWrite, setCanWrite] = useState<boolean | null>(null)
 
+  const [repos, setRepos] = useState<{ state: 'loading' } | { state: 'ready'; value: Repository[] } | { state: 'failed'; message: string } | null>(null)
   const loadPubs = useCallback(() => listPublications(session).then(setPubs).catch(() => setPubs([])), [session])
   useEffect(() => {
     loadPubs()
@@ -457,6 +469,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     ask: () => { try { sessionStorage.setItem(PENDING_VIEW, window.location.hash) } catch {} requestPublishScope() },
   }
   const section = sectionOf(view)
+  useEffect(() => {
+    if (section !== 'repositories' || repos) return
+    setRepos({ state: 'loading' })
+    listRepositories((path) => session.fetchHandler(path, { method: 'GET' }), did)
+      .then((value) => setRepos({ state: 'ready', value }), (e) => setRepos({ state: 'failed', message: e instanceof Error ? e.message : String(e) }))
+  }, [section, repos, session, did])
   const q = query.trim().toLowerCase()
   const listed = live
     .filter((n) => {
@@ -474,6 +492,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       : view.kind === 'publications' ? 'Publications'
       : view.kind === 'publication' ? (pubs?.find((p) => rkeyOf(p.uri) === view.rkey)?.name || 'Publication')
       : view.kind === 'automations' ? 'Automations'
+      : view.kind === 'repositories' ? 'Repositories'
+      : view.kind === 'repository' ? view.route.name
       : view.kind === 'today' ? 'Today'
       : 'Personal'
   const theGarden = { id: 'garden', title: 'Personal' }
@@ -487,6 +507,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       ],
     },
     { name: 'Publications', icon: BookOpenIcon, current: section === 'publications', onClick: () => go({ kind: 'publications' }) },
+    { name: 'Repositories', icon: CodeIcon, current: section === 'repositories', onClick: () => go({ kind: 'repositories' }) },
     { name: 'Automations', icon: LightningBoltIcon, current: section === 'automations', onClick: () => go({ kind: 'automations' }) },
   ]
   const sideNote = 'side-note text-xs text-gray-200 mt-3'
@@ -520,6 +541,18 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             ))}
           </ul>
           <p className={sideNote}>Publications live on your account. Garden writes one only when you press Create, Save or Publish.</p>
+        </nav>
+      ) : null}
+      {section === 'repositories' ? (
+        <nav className="side-garden" aria-label="Repositories">
+          <ul className="side-list space-y-1">
+            <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'repositories' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'repositories' })}>All repositories</button></li>
+            {(repos?.state === 'ready' ? repos.value : []).map((r) => (
+              <li key={r.name}><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'repository' && view.route.owner === did && view.route.name === r.name ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`}
+                onClick={() => go({ kind: 'repository', route: { owner: did, name: r.name, tab: 'files', ref: null, path: '' } })}>{r.name}</button></li>
+            ))}
+          </ul>
+          <p className={sideNote}>Repositories are kept on their knots. Garden only reads them, and writes nothing to your account.</p>
         </nav>
       ) : null}
       {section === 'automations' ? (
@@ -587,6 +620,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             )
           })() : null}
           {view.kind === 'automations' ? <AutomationsView pubs={pubs} /> : null}
+          {view.kind === 'repositories' ? <RepositoriesView owner={did} repos={repos ?? { state: 'loading' }} /> : null}
+          {view.kind === 'repository' ? (
+            <RepositoryView key={`${view.route.owner}/${view.route.name}`} route={view.route}
+              ownPds={view.route.owner === did ? (path) => session.fetchHandler(path, { method: 'GET' }) : null} />
+          ) : null}
           {notes && view.kind === 'compost' ? (
             <section className="garden-home">
               <h1 id="view-heading" tabIndex={-1} className="sr-only">Compost</h1>
