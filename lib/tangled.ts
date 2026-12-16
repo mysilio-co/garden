@@ -65,7 +65,7 @@ async function reach(fetcher: Fetcher, url: string, where: string): Promise<Resp
   try {
     return await fetcher(url)
   } catch {
-    throw new TangledError(`Garden couldn't reach ${where}.`)
+    throw new TangledError(`No answer from ${where}.`)
   }
 }
 
@@ -82,7 +82,7 @@ export async function listDeclarations(pds: PdsFetcher, owner: string): Promise<
   for (let page = 0; page < 20; page++) {
     const query = new URLSearchParams({ repo: owner, collection: DECLARATION, limit: '100', ...(cursor ? { cursor } : {}) })
     let answer: Response
-    try { answer = await pds(`/xrpc/com.atproto.repo.listRecords?${query}`) } catch { throw new TangledError("Garden couldn't reach your server.") }
+    try { answer = await pds(`/xrpc/com.atproto.repo.listRecords?${query}`) } catch { throw new TangledError('No answer from your server.') }
     const body = await readJson<{ records?: { uri?: string; value?: { repo?: unknown } }[]; cursor?: string }>(answer, 'Your server')
     for (const r of body.records ?? []) {
       const name = typeof r.uri === 'string' ? r.uri.split('/').pop() : undefined
@@ -99,7 +99,7 @@ export async function readDeclaration(pds: PdsFetcher, owner: string, name: stri
   try {
     answer = await pds(`/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: owner, collection: DECLARATION, rkey: name })}`)
   } catch {
-    throw new TangledError("Garden couldn't reach the owner's server.")
+    throw new TangledError("No answer from the owner's server.")
   }
   if (answer.status === 400 || answer.status === 404) return null
   const body = await readJson<{ value?: { repo?: unknown } }>(answer, "The owner's server")

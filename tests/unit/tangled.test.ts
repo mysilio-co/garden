@@ -60,7 +60,7 @@ test("an unreachable knot or identity is said, and doesn't stop the list", async
   const down: Fetcher = async () => { throw new TypeError('Failed to fetch') }
   const r = await openRepository(OWNER, { name: 'site', repoDid: REPO }, PLC, down)
   assert.equal(r.confirmed, false)
-  assert.match(r.problem ?? '', /couldn't reach plc\.example\.test/)
+  assert.match(r.problem ?? '', /No answer from plc\.example\.test/)
   const noKnot = await openRepository(OWNER, { name: 'site', repoDid: REPO }, PLC, fetcherFor([[`${PLC}/${REPO}`, () => json({ service: [] })]]))
   assert.match(noKnot.problem ?? '', /names no knot/)
 })
