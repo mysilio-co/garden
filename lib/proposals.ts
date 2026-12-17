@@ -1,4 +1,4 @@
-import { TICKET, resolveDid, serviceEndpoint, type Fetcher } from './tangled'
+import { MANIFEST, TICKET, resolveDid, serviceEndpoint, type Fetcher } from './tangled'
 
 export const PATCH = 'org.tangled.review.patch'
 
@@ -34,7 +34,7 @@ const text = (v: unknown): string => typeof v === 'string' ? v : v && typeof v =
 const uriOf = (v: unknown): string => typeof v === 'string' ? v : v && typeof v === 'object' && typeof (v as { uri?: unknown }).uri === 'string' ? (v as { uri: string }).uri : ''
 const keyOf = (uri: string) => uri.split('/').pop() ?? ''
 
-export function proposalsFrom(tickets: Listed[], patches: Listed[], targetRepo: string): Proposal[] {
+export function proposalsFrom(tickets: Listed[], patches: Listed[]): Proposal[] {
   const open = new Map(tickets
     .filter((t) => typeof t.value.targetBranch === 'string' && (t.value.state ?? 'open') === 'open')
     .map((t) => [t.uri, t]))
@@ -53,18 +53,45 @@ export function proposalsFrom(tickets: Listed[], patches: Listed[], targetRepo: 
     const base = typeof newest.value.base === 'string' ? newest.value.base : ''
     if (!head) continue
     const source = newest.value.source as { repo?: unknown } | undefined
+    if (typeof source?.repo !== 'string') continue
     out.push({
       ticket, title: text(open.get(ticket)?.value.title), base, head,
-      sourceRepo: typeof source?.repo === 'string' ? source.repo : targetRepo,
+      sourceRepo: source.repo,
       patchKeys: list.map((p) => keyOf(p.uri)).sort(),
     })
   }
   return out.sort((a, b) => a.ticket.localeCompare(b.ticket))
 }
 
-export async function listProposals(knot: string, targetRepo: string, fetcher: Fetcher): Promise<Proposal[]> {
+export async function latestEditor(knot: string, uri: string, fetcher: Fetcher): Promise<string | null> {
+  const params = new URLSearchParams({ uri, limit: '1', order: 'desc' })
+  const answer = await fetcher(`${knot}/xrpc/org.tangled.repo.listRecordVersions?${params}`)
+  if (!answer.ok) return null
+  const body = (await answer.json()) as { versions?: { editor?: unknown }[] }
+  const editor = body.versions?.[0]?.editor
+  return typeof editor === 'string' ? editor : null
+}
+
+export async function repositoryOwner(repoDid: string, plcDirectory: string, fetcher: Fetcher): Promise<string | null> {
+  const knot = await knotOf(repoDid, plcDirectory, fetcher).catch(() => null)
+  if (!knot) return null
+  const params = new URLSearchParams({ repo: repoDid, collection: MANIFEST, rkey: 'self' })
+  const answer = await fetcher(`${knot}/xrpc/com.atproto.repo.getRecord?${params}`).catch(() => null)
+  if (!answer?.ok) return null
+  const body = (await answer.json()) as { value?: { declaration?: { owner?: unknown } } }
+  const owner = body.value?.declaration?.owner
+  return typeof owner === 'string' ? owner : null
+}
+
+export async function listProposals(knot: string, targetRepo: string, agents: string[], plcDirectory: string, fetcher: Fetcher): Promise<Proposal[]> {
+  if (!agents.length) return []
   const [tickets, patches] = await Promise.all([listAll(knot, targetRepo, TICKET, fetcher), listAll(knot, targetRepo, PATCH, fetcher)])
-  return proposalsFrom(tickets, patches, targetRepo)
+  const allowed = new Set(agents)
+  const checked = await Promise.all(proposalsFrom(tickets, patches).map(async (p) => {
+    const [editor, owner] = await Promise.all([latestEditor(knot, p.ticket, fetcher), repositoryOwner(p.sourceRepo, plcDirectory, fetcher)])
+    return editor && editor === owner && allowed.has(editor) ? p : null
+  }))
+  return checked.filter((p): p is Proposal => p !== null)
 }
 
 export function unchangedSinceShown(now: Proposal | undefined, shown: Proposal): boolean {

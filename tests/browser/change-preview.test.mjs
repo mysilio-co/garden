@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, ready, toGardens } from './helpers.mjs'
-import { serveTangled, declareRepositories, PROPOSED, SITE, KNOT } from './tangled-fixtures.mjs'
+import { serveTangled, declareRepositories, PROPOSED, SITE, KNOT, AGENT, FORK, OTHER_OWNER, DISPUTED } from './tangled-fixtures.mjs'
 
 const POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
 const DOMAIN = 'example.test'
@@ -10,9 +10,9 @@ let server, browser
 before(async () => { server = await serve(); browser = await launch() })
 after(async () => { await browser?.close(); server?.close() })
 
-async function builder({ noProposal = false, domain = true, viewport = { width: 1360, height: 768 } } = {}) {
+async function builder({ noProposal = false, domain = true, viewport = { width: 1360, height: 768 }, agents = [AGENT], ticketEditor, patchSource } = {}) {
   const context = await browser.newContext({ viewport })
-  const seen = await serveTangled(context, { noProposal })
+  const seen = await serveTangled(context, { noProposal, ticketEditor, patchSource })
   await context.route(`https://${DOMAIN}/**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><h1>Live site</h1>' }))
   const requests = []
   const page = await context.newPage()
@@ -27,6 +27,10 @@ async function builder({ noProposal = false, domain = true, viewport = { width: 
     await page.getByLabel('Domain', { exact: true }).blur()
   }
   await page.getByLabel('Repository').selectOption({ label: 'site' })
+  for (const agent of agents) {
+    await page.getByLabel('Agent id').fill(agent)
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+  }
   await page.locator('.garden-band').getByRole('button', { name: 'Website', exact: true }).click()
   await page.getByRole('region', { name: 'Website builder' }).waitFor()
   return { page, context, seen, requests }
@@ -59,7 +63,7 @@ test("the preview reads the proposal's files at its exact version from the agent
   assert.ok(reads.length > 0, 'no file reads')
   for (const q of reads) {
     assert.equal(q.get('ref'), PROPOSED.head, `a read used ref ${q.get('ref')}`)
-    assert.equal(q.get('repo'), SITE.repoDid)
+    assert.equal(q.get('repo'), FORK.repoDid)
   }
   await context.close()
 })
@@ -121,7 +125,7 @@ test('a proposal that changed after it was shown is not approved; Garden asks fo
   await context.route(`${KNOT}/xrpc/com.atproto.repo.listRecords**`, (route) => {
     const q = new URL(route.request().url()).searchParams
     if (q.get('collection') !== 'org.tangled.review.patch' || q.get('cursor')) return route.fallback()
-    const patch = (cid, head, at) => ({ uri: `at://${SITE.repoDid}/org.tangled.review.patch/${cid}`, cid, value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head, source: { repo: SITE.repoDid, branch: 'draft' }, createdAt: at } })
+    const patch = (cid, head, at) => ({ uri: `at://${SITE.repoDid}/org.tangled.review.patch/${cid}`, cid, value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head, source: { repo: FORK.repoDid, branch: 'draft' }, createdAt: at } })
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ records: [patch('bafypatch1', PROPOSED.head, '2026-12-16T08:00:00Z'), patch('bafypatch2', PROPOSED.head, '2026-12-16T09:00:00Z')] }) })
   })
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
@@ -148,4 +152,18 @@ test('nothing in the builder says issue, pull request, branch, commit or merge',
   const titles = await page.getByRole('region', { name: 'Website builder' }).locator('[title],[aria-label]').evaluateAll((els) => els.map((e) => `${e.getAttribute('title') ?? ''} ${e.getAttribute('aria-label') ?? ''}`).join(' '))
   assert.doesNotMatch(titles, words)
   await context.close()
+})
+
+test("a change is shown only when one of the garden's agents last edited it and it comes from that agent's own copy", async () => {
+  for (const [why, options] of [
+    ['another account edited the request', { ticketEditor: OTHER_OWNER }],
+    ["the change comes from another account's copy", { patchSource: DISPUTED.repoDid }],
+    ['the garden lists no agent', { agents: [] }],
+  ]) {
+    const { page, context } = await builder(options)
+    await page.waitForTimeout(2000)
+    assert.equal(await frameEl(page).count(), 0, `a proposal showed when ${why}`)
+    assert.equal(await page.getByRole('button', { name: 'Approve', exact: true }).count(), 0, `Approve showed when ${why}`)
+    await context.close()
+  }
 })

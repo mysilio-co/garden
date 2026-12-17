@@ -9,6 +9,8 @@ export const KNOT = 'https://knot.harness.test'
 export const SITE = { name: 'site', repoDid: 'did:plc:harnesssiterepositoryxx' }
 export const DISPUTED = { name: 'borrowed', repoDid: 'did:plc:harnessborrowedrepositor' }
 export const OTHER_OWNER = 'did:plc:someoneelsesomeoneelsexx'
+export const AGENT = 'did:plc:harnessagentagentagentxx'
+export const FORK = { name: 'site', repoDid: 'did:plc:harnessforkforkforkforkx' }
 
 const signature = (name, when) => ({ name, email: `${name.toLowerCase()}@example.test`, when })
 export const COMMITS = [
@@ -41,7 +43,7 @@ const TREES = {
   },
 }
 const REFS = { [DRAFT_COMMIT.hash]: 'draft', [COMMITS[0].hash]: 'main' }
-export const PROPOSED = { ticket: `at://${SITE.repoDid}/org.tangled.track.ticket/3`, head: DRAFT_COMMIT.hash, base: COMMITS[0].hash }
+export const PROPOSED = { ticket: `at://${SITE.repoDid}/org.tangled.track.ticket/3`, head: DRAFT_COMMIT.hash, base: COMMITS[0].hash, sourceRepo: FORK.repoDid }
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M8AAAMBAQAY3Y2wAAAAAElFTkSuQmCC'
 export const BLOBS = {
   main: {
@@ -72,10 +74,11 @@ export const ISSUES = [
 
 const didDoc = (did, services) => ({ '@context': ['https://www.w3.org/ns/did/v1'], id: did, alsoKnownAs: [], service: services })
 const knotServices = [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: KNOT }, { id: '#tangled_knot', type: 'TangledKnot', serviceEndpoint: KNOT }]
-const DIDS = { [SITE.repoDid]: didDoc(SITE.repoDid, knotServices), [DISPUTED.repoDid]: didDoc(DISPUTED.repoDid, knotServices) }
+const DIDS = { [SITE.repoDid]: didDoc(SITE.repoDid, knotServices), [DISPUTED.repoDid]: didDoc(DISPUTED.repoDid, knotServices), [FORK.repoDid]: didDoc(FORK.repoDid, knotServices) }
 const MANIFESTS = {
   [SITE.repoDid]: { $type: 'org.tangled.repo.manifest', description: 'The harness site', declaration: { owner: OWNER, name: SITE.name } },
   [DISPUTED.repoDid]: { $type: 'org.tangled.repo.manifest', description: 'Someone else’s', declaration: { owner: OTHER_OWNER, name: DISPUTED.name } },
+  [FORK.repoDid]: { $type: 'org.tangled.repo.manifest', description: 'The agent’s copy', declaration: { owner: AGENT, name: FORK.name } },
 }
 
 const cors = { 'access-control-allow-origin': '*' }
@@ -97,6 +100,7 @@ export async function serveTangled(context, options = {}) {
     const q = url.searchParams
     const method = url.pathname.replace('/xrpc/', '')
     const repo = q.get('repo')
+    if (method === 'org.tangled.repo.listRecordVersions') return json(route, { uri: q.get('uri'), versions: [{ cid: 'bafyversion', changeId: 'chg', editor: options.ticketEditor ?? AGENT, createdAt: '2026-12-16T08:00:00Z' }] })
     if (!MANIFESTS[repo]) return xrpcError(route, 'RepoNotFound')
     const ref = q.get('ref') === 'HEAD' || !q.get('ref') ? 'main' : REFS[q.get('ref')] ?? q.get('ref')
     switch (method) {
@@ -108,7 +112,7 @@ export async function serveTangled(context, options = {}) {
         }
         return xrpcError(route, 'RecordNotFound')
       case 'com.atproto.repo.listRecords':
-        if (q.get('collection') === 'org.tangled.review.patch') return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: options.noProposal ? [] : [{ uri: `at://${SITE.repoDid}/org.tangled.review.patch/bafypatch1`, cid: 'bafypatch1', value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head: PROPOSED.head, source: { repo: SITE.repoDid, branch: 'draft' }, createdAt: '2026-12-16T08:00:00Z' } }] })
+        if (q.get('collection') === 'org.tangled.review.patch') return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: options.noProposal ? [] : [{ uri: `at://${SITE.repoDid}/org.tangled.review.patch/bafypatch1`, cid: 'bafypatch1', value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head: PROPOSED.head, source: { repo: options.patchSource ?? FORK.repoDid, branch: 'draft' }, createdAt: '2026-12-16T08:00:00Z' } }] })
         if (q.get('collection') !== 'org.tangled.track.ticket') return json(route, { records: [] })
         return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: ISSUES, cursor: '10' })
       case 'org.tangled.git.listBranches':

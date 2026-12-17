@@ -32,7 +32,7 @@ import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, t
 import { addDeploySecret, createRepository } from '@/lib/tangled-write'
 import { knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
-import type { OAuthSession } from '@/lib/oauth'
+import { HANDLE_RESOLVER, type OAuthSession } from '@/lib/oauth'
 
 type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'title'; name: string } | { kind: 'compost' }
   | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
@@ -498,6 +498,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     listRepositories((path) => session.fetchHandler(path, { method: 'GET' }), did)
       .then((value) => setRepos({ state: 'ready', value }), (e) => setRepos({ state: 'failed', message: e instanceof Error ? e.message : String(e) }))
   }, [section, view.kind, repos, session, did])
+  const agentDids = async (ids: string[]) => (await Promise.all(ids.map(async (id) => {
+    if (id.startsWith('did:')) return id
+    const answer = await publicFetch(`${HANDLE_RESOLVER}/xrpc/com.atproto.identity.resolveHandle?${new URLSearchParams({ handle: id })}`).catch(() => null)
+    const body = answer?.ok ? ((await answer.json()) as { did?: unknown }) : null
+    return typeof body?.did === 'string' ? body.did : null
+  }))).filter((d): d is string => d !== null)
   const siteRepo = repos?.state === 'ready' && site.repository
     ? repos.value.find((r) => r.confirmed && r.owner === site.repository?.owner && r.name === site.repository?.name) ?? null : null
   const proposalSource = useMemo<ProposalSource | null>(() => {
@@ -505,12 +511,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     const knot = siteRepo.knot
     const knotFor = async (p: Proposal) => (p.sourceRepo === siteRepo.repoDid ? knot : (await knotOf(p.sourceRepo, PLC_DIRECTORY, publicFetch)) ?? knot)
     return {
-      list: () => listProposals(knot, siteRepo.repoDid, publicFetch),
+      list: async () => listProposals(knot, siteRepo.repoDid, await agentDids(site.agents), PLC_DIRECTORY, publicFetch),
       pages: async (p) => listPages(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       files: async (p) => knotFiles(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       ...(approveProposal ? { approve: approveProposal } : {}),
     }
-  }, [siteRepo?.knot, siteRepo?.repoDid, approveProposal])
+  }, [siteRepo?.knot, siteRepo?.repoDid, approveProposal, site.agents])
   const repositoryWriter: RepositoryWriter = {
     allowed: canManageRepos,
     ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestRepositoryScope?.() },

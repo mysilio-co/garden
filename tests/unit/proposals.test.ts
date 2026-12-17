@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dataUrl, isExternal, knotFiles, resolvePath, typeOf } from '@/lib/preview'
-import { proposalsFrom, unchangedSinceShown, type Proposal } from '@/lib/proposals'
+import { listProposals, proposalsFrom, unchangedSinceShown, type Proposal } from '@/lib/proposals'
 
 const REPO = 'did:plc:repositoryrepositoryrepo'
 const FORK = 'did:plc:forkforkforkforkforkforkf'
@@ -45,17 +45,17 @@ test("a site's files are read at the exact version proposed, and a missing one i
   assert.deepEqual([q.get('repo'), q.get('ref'), q.get('path')], [FORK, 'c0ffee', 'a/b.css'])
 })
 
-test('a proposal is an open ticket with a target, its newest patch by date, from the fork it names', () => {
+test('a proposal is an open ticket with a target, its newest patch by date, from the fork it names, and a patch naming no fork is none', () => {
   const found = proposalsFrom(
-    [ticket('1'), ticket('2', { state: 'closed' }), ticket('3', { targetBranch: undefined }), ticket('4')],
+    [ticket('1'), ticket('2', { state: 'closed' }), ticket('3', { targetBranch: undefined }), ticket('4'), ticket('5')],
     [
       patch('k1', '1', 'h-old', { createdAt: '2026-12-16T01:00:00Z' }),
       patch('k2', '1', 'h-new', { createdAt: '2026-12-16T02:00:00Z', source: { repo: FORK, branch: 'x' } }),
       patch('k3', '2', 'h-closed'),
       patch('k4', '3', 'h-issue'),
       patch('k5', '4', ''),
+      patch('k6', '5', 'h-nofork'),
     ],
-    REPO,
   )
   assert.deepEqual(found, [{ ticket: `at://${REPO}/org.tangled.track.ticket/1`, title: 'Change 1', base: 'b0', head: 'h-new', sourceRepo: FORK, patchKeys: ['k1', 'k2'] }])
 })
@@ -68,4 +68,26 @@ test('Approve holds only while the proposal is exactly what was shown', () => {
   assert.equal(unchangedSinceShown({ ...shown, patchKeys: ['k1', 'k2'] }, shown), false)
   assert.equal(unchangedSinceShown({ ...shown, patchKeys: ['k0'] }, shown), false)
   assert.equal(unchangedSinceShown({ ...shown, patchKeys: [''] }, { ...shown, patchKeys: [''] }), false)
+})
+
+test("only a proposal whose ticket an agent of the garden last edited, from that agent's own repository, is shown", async () => {
+  const AGENT = 'did:plc:agentagentagentagentagen'
+  const OTHER = 'did:plc:otherotherotherotherother'
+  const KNOT = 'https://knot.example.test'
+  const forks: Record<string, string> = { 'did:plc:forkofagent': AGENT, 'did:plc:forkofother': OTHER }
+  const editors: Record<string, string> = { '1': AGENT, '2': OTHER, '3': AGENT, '4': OTHER }
+  const sources: Record<string, string> = { '1': 'did:plc:forkofagent', '2': 'did:plc:forkofagent', '3': 'did:plc:forkofother', '4': 'did:plc:forkofother' }
+  const fetcher = async (url: string) => {
+    const u = new URL(url)
+    const q = u.searchParams
+    if (u.host === 'plc.example.test') return new Response(JSON.stringify({ id: u.pathname.slice(1), service: [{ id: '#tangled_knot', type: 'TangledKnot', serviceEndpoint: KNOT }] }))
+    if (u.pathname.endsWith('listRecords') && q.get('collection') === 'org.tangled.track.ticket') return new Response(JSON.stringify({ records: ['1', '2', '3', '4'].map((n) => ticket(n)) }))
+    if (u.pathname.endsWith('listRecords')) return new Response(JSON.stringify({ records: ['1', '2', '3', '4'].map((n) => patch(`k${n}`, n, `h${n}`, { source: { repo: sources[n] } })) }))
+    if (u.pathname.endsWith('listRecordVersions')) return new Response(JSON.stringify({ versions: [{ editor: editors[String(q.get('uri')).split('/').pop()!] }] }))
+    if (u.pathname.endsWith('getRecord')) return new Response(JSON.stringify({ value: { declaration: { owner: forks[String(q.get('repo'))], name: 'site' } } }))
+    return new Response('', { status: 404 })
+  }
+  const shown = await listProposals(KNOT, REPO, [AGENT], 'https://plc.example.test', fetcher)
+  assert.deepEqual(shown.map((p) => p.head), ['h1'])
+  assert.deepEqual(await listProposals(KNOT, REPO, [], 'https://plc.example.test', fetcher), [])
 })

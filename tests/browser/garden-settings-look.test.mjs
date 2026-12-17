@@ -40,7 +40,7 @@ test("an agent's Remove button can be read against the settings page", async () 
 })
 
 test('on a phone, Approve for a proposed change sits inside the screen', async () => {
-  const { serveTangled, declareRepositories } = await import('./tangled-fixtures.mjs')
+  const { serveTangled, declareRepositories, AGENT } = await import('./tangled-fixtures.mjs')
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   await serveTangled(context)
   const page = await context.newPage()
@@ -50,6 +50,8 @@ test('on a phone, Approve for a proposed change sits inside the screen', async (
   await toGardens(page)
   await page.locator('.garden-band').getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Repository').selectOption({ label: 'site' })
+  await page.getByLabel('Agent id').fill(AGENT)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.locator('.garden-band').getByRole('button', { name: 'Website', exact: true }).click()
   await page.getByTitle('Proposed site preview').waitFor({ timeout: 15000 })
   const approve = await page.getByRole('button', { name: 'Approve', exact: true }).boundingBox()
