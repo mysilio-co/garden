@@ -9,6 +9,7 @@ import { repositoryHash } from '@/lib/tangled-routes'
 import { buildPreview, PREVIEW_SANDBOX, type Preview, type SiteFiles } from '@/lib/preview'
 import { unchangedSinceShown, type Proposal } from '@/lib/proposals'
 import { repositoryNameProblem } from '@/lib/tangled-write'
+import { ChatError, chatRecord, readChat, type ChatMessage, type ChatTransport } from '@/lib/chat'
 
 export type GardenSite = {
   domain: string
@@ -19,9 +20,7 @@ export type GardenSite = {
 
 export const noSite: GardenSite = { domain: '', publication: null, repository: null, agents: [] }
 
-export type ChatMessage = { id: string; from: string; text: string; at: string; mine: boolean }
-
-export type ChatBackend = { send: (site: GardenSite, text: string) => Promise<ChatMessage[]> }
+export type ChatPane = { transport: ChatTransport; askGrant?: () => void }
 
 export type GardenMode = 'content' | 'website'
 
@@ -104,7 +103,7 @@ type Step = { kind: 'reading' } | { kind: 'none' } | { kind: 'failed'; message: 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function WebsiteBuilder({ site, pubs, chat, proposals }: {
-  site: GardenSite; pubs: Publication[] | null; chat?: ChatBackend; proposals?: ProposalSource | null
+  site: GardenSite; pubs: Publication[] | null; chat?: ChatPane | null; proposals?: ProposalSource | null
 }) {
   const url = siteUrl(site, pubs)
   const ownHost = typeof window === 'undefined' ? '' : window.location.host
@@ -231,27 +230,40 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
   )
 }
 
-function Chat({ site, chat }: { site: GardenSite; chat?: ChatBackend }) {
+const CHAT_REFRESH_MS = 15000
+
+function Chat({ site, chat }: { site: GardenSite; chat?: ChatPane | null }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
-  const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  const [state, setState] = useState<{ busy: boolean; error?: string; needsGrant?: boolean }>({ busy: false })
   const end = useRef<HTMLDivElement>(null)
+  const agents = site.agents.filter((a) => a.startsWith('did:'))
+  const agentKey = agents.join(' ')
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
-  const connected = !!chat && site.agents.length > 0
+  useEffect(() => {
+    if (!chat) return
+    let stop = false
+    const load = () => readChat(chat.transport, agents).then((m) => { if (!stop) setMessages(m) }, () => {})
+    load()
+    const timer = setInterval(load, CHAT_REFRESH_MS)
+    return () => { stop = true; clearInterval(timer) }
+  }, [chat, agentKey])
+  const connected = !!chat && agents.length > 0
+  const byUri = new Map(messages.map((m) => [m.uri, m]))
   async function send(e: FormEvent) {
     e.preventDefault()
     const text = draft.trim()
-    if (!text || !chat || state.busy) return
-    const mine: ChatMessage = { id: `me-${Date.now()}`, from: 'you', text, at: new Date().toISOString(), mine: true }
-    setMessages((m) => [...m, mine])
-    setDraft('')
+    if (!text || !chat || !connected || state.busy) return
     setState({ busy: true })
     try {
-      const replies = await chat.send(site, text)
-      setMessages((m) => [...m, ...replies])
+      await chat.transport.ensureSpace()
+      await chat.transport.send(chatRecord(text, agents[0]))
+      setDraft('')
+      setMessages(await readChat(chat.transport, agents))
       setState({ busy: false })
     } catch (err) {
-      setState({ busy: false, error: err instanceof Error ? err.message : String(err) })
+      const scope = err instanceof ChatError && err.code === 'ScopeMissingError'
+      setState({ busy: false, error: scope ? undefined : err instanceof Error ? err.message : String(err), needsGrant: scope })
     }
   }
   return (
@@ -263,15 +275,21 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatBackend }) {
         </span>
       </div>
       <div className="builder-chat-log" role="log" aria-live="polite">
-        {messages.map((m) => (
-          <div key={m.id} className={`chat-message ${m.mine ? 'chat-mine' : 'chat-theirs'}`}>
-            {m.mine ? null : <span className="chat-from">{m.from}</span>}
-            <p>{m.text}</p>
-          </div>
-        ))}
+        {messages.map((m) => {
+          const mine = m.from === chat?.transport.owner
+          const parent = m.parent ? byUri.get(m.parent) : undefined
+          return (
+            <div key={m.uri} className={`chat-message ${mine ? 'chat-mine' : 'chat-theirs'}`}>
+              {mine ? null : <span className="chat-from" title={m.from}>{initialsOf(m.from)}</span>}
+              {parent && !mine ? <span className="chat-quote">{parent.text.slice(0, 80)}</span> : null}
+              <p>{m.text}</p>
+            </div>
+          )
+        })}
         {state.busy ? <p className="muted chat-status" role="status">…</p> : null}
         {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
-        {!connected ? <p className="muted chat-status" role="status">{site.agents.length ? 'Not connected' : 'No agents'}</p> : null}
+        {state.needsGrant && chat?.askGrant ? <p className="chat-status"><button type="button" className="builder-reload" onClick={chat.askGrant}>Continue to your server</button></p> : null}
+        {!connected ? <p className="muted chat-status" role="status">{agents.length ? 'Not connected' : 'No agents'}</p> : null}
         <div ref={end} />
       </div>
       <form className="builder-chat-form" onSubmit={send}>
@@ -279,7 +297,7 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatBackend }) {
         <textarea id="chat-input" className="ipt" rows={2} value={draft} disabled={!connected}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} />
-        <button type="submit" className={btn('primary', { disabled: !connected || !draft.trim() })} disabled={!connected || !draft.trim()}>Send</button>
+        <button type="submit" className={btn('primary', { disabled: !connected || !draft.trim() || state.busy })} disabled={!connected || !draft.trim() || state.busy}>Send</button>
       </form>
     </aside>
   )
@@ -292,19 +310,35 @@ export type RepositoryWriter = {
   addSecret: (key: string, value: string) => Promise<void>
 }
 
-export function GardenSettings({ title, site, pubs, repos, onChange, writer }: {
+export type MemberWriter = { add: (id: string) => Promise<string>; remove: (did: string) => Promise<void> }
+
+export function GardenSettings({ title, site, pubs, repos, onChange, writer, members }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
-  onChange: (site: GardenSite) => void; writer?: RepositoryWriter
+  onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter
 }) {
   const [agent, setAgent] = useState('')
+  const [memberState, setMemberState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const confirmed = (repos ?? []).filter((r) => r.confirmed)
   const repoValue = site.repository ? `${site.repository.owner}/${site.repository.name}` : ''
-  function addAgent(e: FormEvent) {
+  async function addAgent(e: FormEvent) {
     e.preventDefault()
     const id = agent.trim().replace(/^@/, '')
-    if (!id || site.agents.includes(id)) return
-    onChange({ ...site, agents: [...site.agents, id] })
-    setAgent('')
+    if (!id || site.agents.includes(id) || memberState.busy) return
+    if (!members) { onChange({ ...site, agents: [...site.agents, id] }); setAgent(''); return }
+    setMemberState({ busy: true })
+    try {
+      const did = await members.add(id)
+      if (!site.agents.includes(did)) onChange({ ...site, agents: [...site.agents, did] })
+      setAgent('')
+      setMemberState({ busy: false })
+    } catch (err) { setMemberState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
+  }
+  async function removeAgent(a: string) {
+    if (!members) { onChange({ ...site, agents: site.agents.filter((x) => x !== a) }); return }
+    setMemberState({ busy: true })
+    try { await members.remove(a); onChange({ ...site, agents: site.agents.filter((x) => x !== a) }); setMemberState({ busy: false }) } catch (err) {
+      setMemberState({ busy: false, error: err instanceof Error ? err.message : String(err) })
+    }
   }
   return (
     <section className="home garden-settings">
@@ -344,7 +378,7 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer }: {
                 <span className="garden-band-agent" aria-hidden="true">{initialsOf(a)}</span>
                 <code>{a}</code>
                 <button type="button" className="builder-reload" aria-label={`Remove ${a}`}
-                  onClick={() => onChange({ ...site, agents: site.agents.filter((x) => x !== a) })}>Remove</button>
+                  disabled={memberState.busy} onClick={() => removeAgent(a)}>Remove</button>
               </li>
             ))}
           </ul>
@@ -353,8 +387,9 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer }: {
           <label htmlFor="garden-agent" className="sr-only">Agent id</label>
           <input id="garden-agent" className="ipt" placeholder="did:plc:… or handle" value={agent} onChange={(e) => setAgent(e.target.value)}
             autoComplete="off" spellCheck={false} />
-          <button type="submit" className={btn()} disabled={!agent.trim()}>Add</button>
+          <button type="submit" className={btn()} disabled={!agent.trim() || memberState.busy}>{memberState.busy ? 'Adding…' : 'Add'}</button>
         </form>
+        {memberState.error ? <p className="ipt-error-message" role="status">{memberState.error}</p> : null}
       </fieldset>
       <nav className="settings-links" aria-label="Garden">
         <a href="#/publications">Publications</a>

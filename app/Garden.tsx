@@ -28,7 +28,8 @@ import { grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite, type ProposalSource, type RepositoryWriter } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type RepositoryWriter } from './GardenSite'
+import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
 import { addDeploySecret, createRepository, mergeChange } from '@/lib/tangled-write'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
@@ -102,11 +103,11 @@ type Pub =
 
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, requestRepositoryScope, gardenOffered = true, chat, approveProposal }: {
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, requestRepositoryScope, gardenOffered = true, chatMemberReader, approveProposal }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
   gardenOffered?: boolean
-  chat?: ChatBackend
+  chatMemberReader?: MemberReader
   approveProposal?: (p: Proposal, targetHead: string) => Promise<void>
   requestRepositoryScope?: () => void
 }) {
@@ -131,6 +132,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const [pubs, setPubs] = useState<Publication[] | null>(null)
   const [site, setSite] = useState<GardenSite>(noSite)
   const [canManageRepos, setCanManageRepos] = useState<boolean | null>(null)
+  const chatTransport = useMemo(() => (gardenOffered ? sessionTransport(session, chatMemberReader ?? credentialReader(session, PLC_DIRECTORY)) : null), [session, gardenOffered, chatMemberReader])
+  useEffect(() => {
+    if (!chatTransport) return
+    chatTransport.members().then((members) => { if (members.length) setSite((s) => ({ ...s, agents: [...new Set([...s.agents, ...members])] })) }, () => {})
+  }, [chatTransport])
+
   useEffect(() => {
     session.getTokenInfo(false).then((info) => setCanManageRepos(grantsRepositories(String(info.scope))), () => setCanManageRepos(false))
   }, [session])
@@ -536,6 +543,16 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       await addDeploySecret(session, { knot: chosen.knot, repoDid: chosen.repoDid }, key, value)
     },
   }
+  const memberWriter: MemberWriter = {
+    add: async (id) => {
+      const [did] = await agentDids([id])
+      if (!did) throw new Error(`No account for ${id}`)
+      await chatTransport!.ensureSpace()
+      await chatTransport!.putMembers([did])
+      return did
+    },
+    remove: async (did) => { await chatTransport!.removeMembers([did]) },
+  }
   const q = query.trim().toLowerCase()
   const listed = live
     .filter((n) => {
@@ -653,10 +670,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode}
               onMode={(m) => go({ kind: m === 'website' ? 'website' : 'home' })} settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
           ) : null}
-          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chat} proposals={proposalSource} /> : null}
+          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chatTransport ? { transport: chatTransport, askGrant: requestGardenScope } : null} proposals={proposalSource} /> : null}
           {view.kind === 'garden-settings' ? (
             <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite}
-              writer={requestRepositoryScope ? repositoryWriter : undefined} />
+              writer={requestRepositoryScope ? repositoryWriter : undefined} members={chatTransport ? memberWriter : undefined} />
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">

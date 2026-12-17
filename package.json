@@ -18,7 +18,9 @@
     "start": "NEXT_TELEMETRY_DISABLED=1 next start"
   },
   "dependencies": {
+    "@atproto/crypto": "0.5.9",
     "@atproto/oauth-client-browser": "0.5.18",
+    "@atproto/space": "0.1.0",
     "@fontsource/catamaran": "5.3.0",
     "@fontsource/inter": "5.3.0",
     "@headlessui/react": "2.2.4",

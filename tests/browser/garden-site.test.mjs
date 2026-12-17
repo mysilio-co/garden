@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
 
 const DOMAIN = 'example.test'
-const AGENT = 'agents.example.test'
+const AGENT = 'did:plc:agentsexampletestagentsx'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -41,6 +41,7 @@ async function setUpSite(page, { domain = `https://${DOMAIN}/blog`, agent = true
   if (agent) {
     await page.getByLabel('Agent id').fill(AGENT)
     await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('button', { name: `Remove ${AGENT}` }).waitFor()
   }
 }
 
@@ -81,12 +82,13 @@ test('settings take a domain, cut to its host, and list agents with no duplicate
   const agents = page.getByRole('group', { name: 'Agents' })
   await page.getByLabel('Agent id').fill(`@${AGENT}`)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await agents.getByRole('button', { name: `Remove ${AGENT}` }).waitFor()
   assert.equal(await agents.getByRole('button', { name: `Remove ${AGENT}` }).count(), 1, 'the same agent was listed twice')
   assert.equal(await band(page).getByRole('link', { name: new RegExp(DOMAIN.replace('.', '\\.')) }).getAttribute('href'), `https://${DOMAIN}/`)
   assert.match(await band(page).innerText(), /Last deploy/)
   assert.ok(await band(page).getByLabel('1 agent').isVisible())
   await agents.getByRole('button', { name: `Remove ${AGENT}` }).click()
-  assert.equal(await agents.getByRole('button', { name: `Remove ${AGENT}` }).count(), 0)
+  await agents.getByRole('button', { name: `Remove ${AGENT}` }).waitFor({ state: 'detached' })
   assert.equal(await band(page).getByLabel(/agents?$/).count(), 0)
   await context.close()
 })
@@ -139,7 +141,7 @@ test('with no website the builder says so', async () => {
   await context.close()
 })
 
-test('the chat says No agents, then Not connected once agents are listed, and sends nothing yet', async () => {
+test('the chat says No agents and sends nothing, then opens for a message once an agent is listed', async () => {
   const { page, context } = await open()
   await setUpSite(page, { agent: false })
   await toggle(page, 'Website').click()
@@ -149,18 +151,21 @@ test('the chat says No agents, then Not connected once agents are listed, and se
   await band(page).getByRole('link', { name: 'Settings' }).click()
   await page.getByLabel('Agent id').fill(AGENT)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: `Remove ${AGENT}` }).waitFor()
   await toggle(page, 'Website').click()
-  await chat(page).getByText('Not connected').waitFor()
-  assert.ok(await chat(page).getByLabel('Message').isDisabled())
-  assert.ok(await chat(page).getByRole('button', { name: 'Send' }).isDisabled())
+  await chat(page).getByText('No agents').waitFor({ state: 'detached' })
+  assert.ok(await chat(page).getByLabel('Message').isEnabled())
+  assert.ok(await chat(page).getByRole('button', { name: 'Send' }).isDisabled(), 'Send is enabled with nothing written')
   await context.close()
 })
 
-test("settings and the builder write nothing to the person's server", async () => {
+test("the builder writes nothing to the person's server, and settings write only the agent's membership of the chat space", async () => {
   const { page, context } = await open()
   await page.waitForTimeout(1200)
-  const before = await writes(page)
   await setUpSite(page)
+  const made = await page.evaluate(() => window.harnessCalls.filter((c) => /createSpace|memberspace\.(put|remove)Members/.test(c.path)).map((c) => c.body.skey ?? c.body.members?.map((m) => m.did).join(' ')))
+  assert.deepEqual(made.filter((m) => m !== 'main'), ['chat', AGENT])
+  const before = await writes(page)
   await toggle(page, 'Website').click()
   await builder(page).waitFor()
   await page.waitForTimeout(800)

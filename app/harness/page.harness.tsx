@@ -8,7 +8,7 @@ import { FULL_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 const DID = 'did:plc:harnessharnessharnessxx'
 
 type Call = { path: string; body: unknown }
-declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
+declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>>; harnessMembers: Map<string, Map<string, { did: string; read: boolean; write: boolean }>>; harnessChatReplies?: { repo: string; rkey: string; value: Record<string, unknown> }[] } }
 
 function cidOf(value: unknown): string {
   let h = 5381
@@ -20,13 +20,16 @@ function fakeSession(): OAuthSession {
   window.harnessCalls = []
   type Rec = { rkey: string; collection: string; value: unknown }
   type StoredBlob = { mimeType: string; base64: string }
-  let saved: { repo?: [string, { uri: string; value: unknown }][]; spaces?: [string, [string, Rec][]][]; blobs?: [string, StoredBlob][] } = {}
+  type Member = { did: string; read: boolean; write: boolean }
+  let saved: { repo?: [string, { uri: string; value: unknown }][]; spaces?: [string, [string, Rec][]][]; blobs?: [string, StoredBlob][]; members?: [string, [string, Member][]][] } = {}
   try { saved = JSON.parse(sessionStorage.getItem('harness:server') ?? '{}') } catch {}
   const repo = new Map<string, { uri: string; value: unknown }>(saved.repo ?? [])
   const spaces = new Map<string, Map<string, Rec>>((saved.spaces ?? []).map(([k, v]) => [k, new Map(v)]))
   const blobs = new Map<string, StoredBlob>(saved.blobs ?? [])
-  const keep = () => { try { sessionStorage.setItem('harness:server', JSON.stringify({ repo: [...repo], spaces: [...spaces].map(([k, v]) => [k, [...v]]), blobs: [...blobs] })) } catch {} }
+  const members = new Map<string, Map<string, Member>>((saved.members ?? []).map(([k, v]) => [k, new Map(v)]))
+  const keep = () => { try { sessionStorage.setItem('harness:server', JSON.stringify({ repo: [...repo], spaces: [...spaces].map(([k, v]) => [k, [...v]]), blobs: [...blobs], members: [...members].map(([k, v]) => [k, [...v]]) })) } catch {} }
   window.harnessSpaces = spaces
+  window.harnessMembers = members
   window.harnessRepo = repo
   window.harnessKeep = keep
   window.harnessBlobs = blobs
@@ -69,6 +72,17 @@ function fakeSession(): OAuthSession {
       queueMicrotask(keep)
       if (path.includes('com.atproto.space.') && new URLSearchParams(window.location.search).get('spaces') === '404')
         return new Response(JSON.stringify({ error: 'MethodNotImplemented', message: 'Method Not Implemented' }), { status: 404, headers: { 'content-type': 'application/json' } })
+      if (path.includes('com.atproto.memberspace.')) {
+        const q = new URL(path, 'http://x').searchParams
+        const ref = String(body?.space ?? q.get('space') ?? '')
+        if (!spaces.has(ref)) return new Response(JSON.stringify({ error: 'SpaceNotFound', message: 'no such space' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        const members = window.harnessMembers.get(ref) ?? new Map<string, { did: string; read: boolean; write: boolean }>()
+        window.harnessMembers.set(ref, members)
+        if (path.includes('memberspace.putMembers')) for (const m of body.members) members.set(m.did, m)
+        if (path.includes('memberspace.removeMembers')) for (const d of body.dids) members.delete(d)
+        if (path.includes('memberspace.listMembers')) return json({ members: [...members.values()] })
+        return json({})
+      }
       if (path.includes('com.atproto.space.')) {
         const q = new URL(path, 'http://x').searchParams
         const ref = String(body?.space ?? q.get('space') ?? '')
@@ -83,6 +97,11 @@ function fakeSession(): OAuthSession {
         if (path.includes('space.getSpace')) return json({ space: ref, policy: { $type: 'com.atproto.personalspace.policy' } })
         if (path.includes('space.putRecord')) { space.set(body.rkey, { rkey: body.rkey, collection: body.collection, value: body.record }); return json({ uri: `${ref}/${DID}/${body.collection}/${body.rkey}`, cid: cidOf(body.record) }) }
         if (path.includes('space.deleteRecord')) { space.delete(body.rkey); return json({}) }
+        if (path.includes('space.createRecord')) {
+          const rkey = `3m${Date.now().toString(36)}${space.size}`
+          space.set(rkey, { rkey, collection: body.collection, value: body.record })
+          return json({ uri: `${ref}/${DID}/${body.collection}/${rkey}`, cid: cidOf(body.record) })
+        }
         if (path.includes('space.getRecord')) {
           const r = space.get(String(q.get('rkey')))
           return r ? json({ uri: `${ref}/${DID}/${r.collection}/${r.rkey}`, cid: cidOf(r.value), value: r.value }) : new Response(JSON.stringify({ error: 'RecordNotFound', message: 'no such record' }), { status: 400, headers: { 'content-type': 'application/json' } })
@@ -123,6 +142,8 @@ export default function Harness() {
   if (!session) return null
   return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()}
     requestRepositoryScope={() => {}}
+    chatMemberReader={async (space, repo) => (window.harnessChatReplies ?? []).filter((r) => r.repo === repo)
+      .map((r) => ({ uri: `${space}/${repo}/place.stream.chat.message/${r.rkey}`, cid: `bafyreply${r.rkey}`, repo, value: r.value }))}
     approveProposal={new URLSearchParams(window.location.search).has('merge') ? undefined
       : async (p, targetHead) => { window.harnessCalls.push({ path: 'harness.approve', body: { ...p, targetHead } }); await new Promise((r) => setTimeout(r, 400)) }} />
 }
