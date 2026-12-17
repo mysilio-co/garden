@@ -45,7 +45,7 @@ test("New repository makes it on the hosted knot with the hosted spindle, by the
   assert.ok(create, 'createRepo was not called on the hosted knot')
   assert.ok(create.url.startsWith(HOSTED_KNOT))
   assert.equal(create.method, 'POST')
-  assert.equal(create.authorization, 'Bearer harness-token did:web:knot1.tangled.sh org.tangled.repo.createRepo')
+  assert.equal(create.authorization, 'Bearer harness-token did:web:knot1.tangled.sh#tangled_knot org.tangled.repo.createRepo')
   assert.equal(create.body.name, DOMAIN)
   assert.equal(create.body.spindle, 'did:web:spindle.tangled.network')
   const declared = await page.evaluate(([owner, name]) => window.harnessRepo.get(`at://${owner}/org.tangled.repo.declaration/${name}`)?.value, [OWNER, DOMAIN])
@@ -62,7 +62,7 @@ test('when the knot refuses, nothing is declared and Garden says so', async () =
   await context.close()
 })
 
-test('when the declaration fails, the repository just made on the knot is deleted again', async () => {
+test('when the declaration fails, the repository just made stays on the knot, named, and nothing is deleted', async () => {
   const seed = ([owner, name]) => {
     const uri = `at://${owner}/org.tangled.repo.declaration/${name}`
     window.harnessRepo.set(uri, { uri, value: { $type: 'org.tangled.repo.declaration', repo: 'did:plc:someotherrepositoryxxxx', createdAt: '2026-12-01T00:00:00Z' } })
@@ -70,11 +70,10 @@ test('when the declaration fails, the repository just made on the knot is delete
   }
   const { page, context, hosted } = await settings({ seed: `(${seed})(${JSON.stringify([OWNER, DOMAIN])})` })
   await createRepository(page)
-  await form(page, 'New repository').getByRole('status').waitFor({ timeout: 10000 })
-  const del = hosted.find((e) => xrpc(e) === 'org.tangled.repo.deleteRepo')
-  assert.ok(del, 'the knot was not asked to delete the repository')
-  assert.equal(del.body.repo, NEW_REPO_DID)
-  assert.equal(del.authorization, 'Bearer harness-token did:web:knot1.tangled.sh org.tangled.repo.deleteRepo')
+  const status = form(page, 'New repository').getByRole('status')
+  await status.waitFor({ timeout: 10000 })
+  assert.match(await status.textContent(), new RegExp(`^${DOMAIN.replace(/\./g, '\\.')} is on knot1\\.tangled\\.sh but not declared in your account`))
+  assert.equal(hosted.filter((e) => xrpc(e) === 'org.tangled.repo.deleteRepo').length, 0, 'the knot was asked to delete a repository')
   await context.close()
 })
 
