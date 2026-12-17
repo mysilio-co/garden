@@ -47,22 +47,21 @@ test('a service DID is the host as did:web, a port encoded', () => {
 test('a new repository is made on the knot with the spindle, by a token for that call, then declared in the account under its name', async () => {
   const { s, calls } = signer()
   const { post, posts } = poster()
-  const made = await createRepository(s, { name: 'Site.one', description: ' Mine ' }, post, KNOT, SPINDLE)
+  const made = await createRepository(s, { name: 'Site.one', description: ' Mine ' }, post, KNOT, SPINDLE, 'did:web:knot.example.test#tangled_knot')
   assert.deepEqual(made, { name: 'Site.one', repoDid: NEW })
   assert.equal(posts[0].url, `${KNOT}/xrpc/org.tangled.repo.createRepo`)
-  assert.equal(posts[0].auth, 'Bearer t did:web:knot.example.test org.tangled.repo.createRepo')
+  assert.equal(posts[0].auth, 'Bearer t did:web:knot.example.test#tangled_knot org.tangled.repo.createRepo')
   assert.deepEqual({ ...posts[0].body, createdAt: 'x' }, { name: 'Site.one', createdAt: 'x', spindle: 'did:web:spindle.example.test', description: 'Mine' })
   const declared = calls.find((c) => c.path.includes('createRecord'))?.body as Record<string, unknown>
   assert.deepEqual({ ...declared, record: { ...(declared.record as object), createdAt: 'x' } },
     { repo: OWNER, collection: 'org.tangled.repo.declaration', rkey: 'site.one', record: { $type: 'org.tangled.repo.declaration', repo: NEW, createdAt: 'x' } })
 })
 
-test('when the account refuses the declaration, the repository is deleted from the knot and the error stands', async () => {
+test('when the account refuses the declaration, the repository stays on the knot, named in the error, and nothing is deleted', async () => {
   const { s } = signer(400)
   const { post, posts } = poster()
-  await assert.rejects(createRepository(s, { name: 'site' }, post, KNOT, SPINDLE), /Record already exists/)
-  assert.deepEqual(posts.map((p) => p.url.split('/').pop()), ['org.tangled.repo.createRepo', 'org.tangled.repo.deleteRepo'])
-  assert.deepEqual(posts[1].body, { repo: NEW })
+  await assert.rejects(createRepository(s, { name: 'site' }, post, KNOT, SPINDLE), /^Error: site is on knot\.example\.test but not declared in your account: .*Record already exists/)
+  assert.deepEqual(posts.map((p) => p.url.split('/').pop()), ['org.tangled.repo.createRepo'])
 })
 
 test("a deploy secret goes to the spindle with a token the knot mints for the repository, never the person's own", async () => {

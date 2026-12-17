@@ -1,4 +1,5 @@
 import { DECLARATION } from './tangled'
+import { HOSTED_KNOT_AUDIENCE } from './scopes'
 
 export type Poster = (url: string, init: RequestInit) => Promise<Response>
 const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' })
@@ -61,15 +62,14 @@ async function call<T>(post: Poster, base: string, method: string, token: string
 }
 
 export async function createRepository(signer: Signer, input: { name: string; description?: string }, post: Poster = postPublicly,
-  knot = HOSTED_KNOT, spindle = HOSTED_SPINDLE): Promise<{ name: string; repoDid: string }> {
+  knot = HOSTED_KNOT, spindle = HOSTED_SPINDLE, knotAudience = HOSTED_KNOT_AUDIENCE): Promise<{ name: string; repoDid: string }> {
   const name = input.name.trim()
   const problem = repositoryNameProblem(name)
   if (problem) throw new RepositoryError(problem)
   const description = input.description?.trim() || undefined
   if (description && [...description].length > DESCRIPTION_LIMIT) throw new RepositoryError(`At most ${DESCRIPTION_LIMIT} characters of description.`)
-  const knotDid = serviceDidForHost(knot)
   const createdAt = new Date().toISOString()
-  const made = await call<{ did?: string }>(post, knot, 'org.tangled.repo.createRepo', await serviceToken(signer, knotDid, 'org.tangled.repo.createRepo'), {
+  const made = await call<{ did?: string }>(post, knot, 'org.tangled.repo.createRepo', await serviceToken(signer, knotAudience, 'org.tangled.repo.createRepo'), {
     name, createdAt, spindle: serviceDidForHost(spindle), ...(description ? { description } : {}),
   })
   if (!made.did) throw new RepositoryError(`${new URL(knot).host} made no repository.`)
@@ -79,8 +79,7 @@ export async function createRepository(signer: Signer, input: { name: string; de
       body: JSON.stringify({ repo: signer.did, collection: DECLARATION, rkey: name.toLowerCase(), record: { $type: DECLARATION, repo: made.did, createdAt } }),
     }), 'Your server')
   } catch (e) {
-    try { await call(post, knot, 'org.tangled.repo.deleteRepo', await serviceToken(signer, knotDid, 'org.tangled.repo.deleteRepo'), { repo: made.did }) } catch {}
-    throw e
+    throw new RepositoryError(`${name} is on ${new URL(knot).host} but not declared in your account: ${e instanceof Error ? e.message : String(e)}`)
   }
   return { name, repoDid: made.did }
 }
