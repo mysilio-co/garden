@@ -210,7 +210,7 @@ export function GardenSettings({ title, site, pubs, repos, onChange }: {
               <li key={a}>
                 <span className="garden-band-agent" aria-hidden="true">{initialsOf(a)}</span>
                 <code>{a}</code>
-                <button type="button" className={btn('transparent', { size: 'sm' })} aria-label={`Remove ${a}`}
+                <button type="button" className="builder-reload" aria-label={`Remove ${a}`}
                   onClick={() => onChange({ ...site, agents: site.agents.filter((x) => x !== a) })}>Remove</button>
               </li>
             ))}
