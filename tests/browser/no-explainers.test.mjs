@@ -41,7 +41,7 @@ async function newNote(page, title, text) {
 async function explainers(page) {
   await page.waitForTimeout(800)
   const blocks = await page.evaluate(() => {
-    const skip = '.ProseMirror, input, textarea, select, pre, code, [contenteditable="true"], script, style, noscript, svg, title'
+    const skip = '.ProseMirror, .chat-message, input, textarea, select, pre, code, [contenteditable="true"], script, style, noscript, svg, title'
     const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0 }
     const blockOf = (el) => { while (el && el !== document.body && getComputedStyle(el).display.startsWith('inline')) el = el.parentElement; return el }
     const texts = new Map()
@@ -199,6 +199,27 @@ test("a garden's site header, the website builder and the garden's settings expl
   await page.getByRole('button', { name: 'New repository', exact: true }).click()
   await page.getByRole('form', { name: 'New repository' }).waitFor()
   await look(page, 'the New repository form')
+  look.none()
+  await context.close()
+})
+
+test('the chat with an agent listed and a message sent explains nothing', async () => {
+  const look = screens()
+  const { page, context } = await open()
+  await ready(page)
+  await toGardens(page)
+  await page.locator('.garden-band').getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByLabel('Agent id').fill('did:plc:harnessagentagentagentxx')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Remove did:plc:harnessagentagentagentxx' }).waitFor()
+  await look(page, "the garden's settings with an agent")
+  await page.locator('.garden-band').getByRole('button', { name: 'Website', exact: true }).click()
+  await page.getByRole('complementary', { name: 'Chat' }).waitFor()
+  await look(page, 'the chat, empty')
+  await page.getByLabel('Message', { exact: true }).fill('Please add an about page.')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.chat-mine').waitFor({ timeout: 10000 })
+  await look(page, 'the chat with a message')
   look.none()
   await context.close()
 })
