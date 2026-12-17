@@ -36,3 +36,15 @@ test('on a server without private gardens, no later ask brings the garden back',
     assert.ok(!asked.some((s) => s.startsWith('space:')), `${kind} asks for a garden on a server without one`)
   }
 })
+
+test('a space scope the client no longer declares is never asked again', () => {
+  const older = 'space:garden.mysilio.space.garden?collection=site.standard.document&collection=pub.leaflet.comment&collection=at.margin.note&collection=community.lexicon.bookmarks.bookmark&manage=create&manage=update'
+  for (const kind of ['publish', 'repositories'] as const) assert.ok(!parts(scopeToAsk(kind, `atproto ${older} blob:image/*`, false)).includes(older), `${kind} re-asks the older space scope`)
+})
+
+test('on a server without private gardens, a space part already granted is not asked again', () => {
+  for (const kind of ['publish', 'repositories'] as const) {
+    const asked = parts(scopeToAsk(kind, FULL_SCOPE, true))
+    assert.ok(!asked.some((s) => s.startsWith('space:')), `${kind} re-asks a space part`)
+  }
+})
