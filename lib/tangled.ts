@@ -46,6 +46,18 @@ export function serviceEndpoint(doc: DidDocument, fragment: string): string | nu
   return typeof found?.serviceEndpoint === 'string' ? found.serviceEndpoint.replace(/\/+$/, '') : null
 }
 
+/** The origin of the knot a repository's identity names, without the path its endpoint may carry. */
+export function knotEndpoint(doc: DidDocument): string | null {
+  const endpoint = serviceEndpoint(doc, 'tangled_knot')
+  if (!endpoint) return null
+  try {
+    const url = new URL(endpoint)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null
+  } catch {
+    return null
+  }
+}
+
 export function didDocumentUrl(did: string, plcDirectory: string): string {
   if (did.startsWith('did:plc:')) return `${plcDirectory.replace(/\/+$/, '')}/${did}`
   if (did.startsWith('did:web:')) return `https://${decodeURIComponent(did.slice('did:web:'.length))}/.well-known/did.json`
@@ -118,7 +130,7 @@ export async function openRepository(owner: string, declaration: Declaration, pl
   const base = { ...declaration, owner, knot: null, description: '', confirmed: false }
   let knot: string | null
   try {
-    knot = serviceEndpoint(await resolveDid(declaration.repoDid, plcDirectory, fetcher), 'tangled_knot')
+    knot = knotEndpoint(await resolveDid(declaration.repoDid, plcDirectory, fetcher))
   } catch (e) {
     return { ...base, problem: e instanceof Error ? e.message : String(e) }
   }

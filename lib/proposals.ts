@@ -1,4 +1,4 @@
-import { MANIFEST, TICKET, resolveDid, serviceEndpoint, type Fetcher } from './tangled'
+import { MANIFEST, TICKET, knotEndpoint, resolveDid, type Fetcher } from './tangled'
 
 export const PATCH = 'org.tangled.review.patch'
 
@@ -100,7 +100,7 @@ export function unchangedSinceShown(now: Proposal | undefined, shown: Proposal):
 }
 
 export async function knotOf(repoDid: string, plcDirectory: string, fetcher: Fetcher): Promise<string | null> {
-  return serviceEndpoint(await resolveDid(repoDid, plcDirectory, fetcher), 'tangled_knot')
+  return knotEndpoint(await resolveDid(repoDid, plcDirectory, fetcher))
 }
 
 export async function branchHead(knot: string, repoDid: string, branch: string, fetcher: Fetcher): Promise<string> {
