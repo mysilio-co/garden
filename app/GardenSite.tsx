@@ -97,7 +97,7 @@ export type ProposalSource = {
 type Shown = { proposal: Proposal; page: string; pages: string[]; preview: Preview; targetHead: string }
 type Step = { kind: 'reading' } | { kind: 'none' } | { kind: 'failed'; message: string }
   | { kind: 'proposed'; shown: Shown | null; building: boolean; problem?: string; approveFailed?: boolean }
-  | { kind: 'approving'; shown: Shown } | { kind: 'approved' }
+  | { kind: 'approving'; shown: Shown } | { kind: 'approved'; shown: Shown }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -153,17 +153,15 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
         return
       }
       await proposals.approve(shown.proposal, shown.targetHead)
-      setStep({ kind: 'approved' })
-      setView('live')
-      setReloads((n) => n + 1)
+      setStep({ kind: 'approved', shown })
     } catch (e) {
       setStep({ kind: 'proposed', shown, building: false, problem: `Not approved: ${messageOf(e)}`, approveFailed: true })
     }
   }
 
-  const shown = step.kind === 'proposed' || step.kind === 'approving' ? step.shown : null
+  const shown = step.kind === 'proposed' || step.kind === 'approving' || step.kind === 'approved' ? step.shown : null
   const hasProposal = step.kind === 'proposed' || step.kind === 'approving'
-  const showingProposed = hasProposal && view === 'proposed'
+  const showingProposed = (hasProposal && view === 'proposed') || step.kind === 'approved'
 
   return (
     <section className="builder" aria-label="Website builder">
@@ -196,7 +194,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
           {showingProposed && step.kind === 'proposed' && step.approveFailed && shown && proposals?.elsewhere ? (
             <a className="builder-reload builder-elsewhere" href={proposals.elsewhere(shown.proposal)} target="_blank" rel="noopener noreferrer">Open on Tangled</a>
           ) : null}
-          {showingProposed ? (
+          {step.kind === 'approved' ? null : showingProposed ? (
             <button type="button" className={btn('primary', { size: 'sm', disabled: !proposals?.approve || !shown || step.kind === 'approving' })}
               disabled={!proposals?.approve || !shown || step.kind === 'approving'} onClick={() => shown && approve(shown)}>
               {step.kind === 'approving' ? 'Approving…' : 'Approve'}

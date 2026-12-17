@@ -106,7 +106,7 @@ test('Live shows the live site, and Proposed brings the change back', async () =
   await context.close()
 })
 
-test('Approve sends exactly the version previewed, then says it is approved and shows the live site', async () => {
+test('Approve sends exactly the version previewed, then says it is approved and keeps showing that version, not the site address', async () => {
   const { page, context } = await builder()
   await frameEl(page).waitFor({ timeout: 15000 })
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
@@ -115,7 +115,11 @@ test('Approve sends exactly the version previewed, then says it is approved and 
   assert.equal(sent.length, 1)
   assert.equal(sent[0].head, PROPOSED.head)
   assert.equal(sent[0].ticket, PROPOSED.ticket)
-  await page.frameLocator(`iframe[title="${DOMAIN} preview"]`).getByRole('heading', { name: 'Live site' }).waitFor({ timeout: 5000 })
+  await page.waitForTimeout(500)
+  await frame(page).getByRole('heading', { name: 'Walk on the ridge' }).waitFor({ timeout: 5000 })
+  assert.equal(await page.locator(`iframe[title="${DOMAIN} preview"]`).count(), 0, 'the frame switched to the site address')
+  assert.equal(await page.getByRole('button', { name: 'Approve', exact: true }).count(), 0, 'Approve is still offered')
+  assert.equal(await page.getByRole('status').filter({ hasText: /^Approved$/ }).count(), 1)
   await context.close()
 })
 
