@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
+import type { ChatBackend } from '../GardenSite'
 import type { OAuthSession } from '@/lib/oauth'
 import { PUBLISH_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 
 const DID = 'did:plc:harnessharnessharnessxx'
 
 type Call = { path: string; body: unknown }
-declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>> } }
+declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>>; harnessChatSent?: { agents: string[]; text: string }[] } }
 
 function cidOf(value: unknown): string {
   let h = 5381
@@ -110,5 +111,13 @@ export default function Harness() {
   const [session, setSession] = useState<OAuthSession | null>(null)
   useEffect(() => setSession(fakeSession()), [])
   if (!session) return null
-  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()} />
+  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()} chat={harnessChat} />
+}
+
+const harnessChat: ChatBackend = {
+  async send(site, text) {
+    window.harnessChatSent = [...(window.harnessChatSent ?? []), { agents: site.agents, text }]
+    await new Promise((r) => setTimeout(r, 300))
+    return [{ id: `agent-${Date.now()}`, from: site.agents[0], text: `Received: ${text}`, at: new Date().toISOString(), mine: false }]
+  },
 }

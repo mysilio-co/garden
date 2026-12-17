@@ -28,11 +28,13 @@ import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
+import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite } from './GardenSite'
 import type { OAuthSession } from '@/lib/oauth'
 
 type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'title'; name: string } | { kind: 'compost' }
   | { kind: 'publications' } | { kind: 'publication'; rkey: string } | { kind: 'automations' }
   | { kind: 'repositories' } | { kind: 'repository'; route: RepositoryRoute }
+  | { kind: 'website' } | { kind: 'garden-settings' }
 
 type Section = 'garden' | 'publications' | 'repositories' | 'automations'
 const sectionOf = (v: View): Section =>
@@ -52,6 +54,8 @@ function readHash(): View {
   if (h === '#/today') return { kind: 'today' }
   if (h === '#/publications') return { kind: 'publications' }
   if (h === '#/automations') return { kind: 'automations' }
+  if (h === '#/website') return { kind: 'website' }
+  if (h === '#/settings') return { kind: 'garden-settings' }
   const r = parseRepositoryHash(h)
   if (r === 'list') return { kind: 'repositories' }
   if (r) return { kind: 'repository', route: r }
@@ -66,6 +70,8 @@ function hashOf(v: View): string {
     case 'publications': return '#/publications'
     case 'publication': return `#/publications/${v.rkey}`
     case 'automations': return '#/automations'
+    case 'website': return '#/website'
+    case 'garden-settings': return '#/settings'
     case 'repositories': return repositoryHash('list')
     case 'repository': return repositoryHash(v.route)
     default: return '#/'
@@ -93,10 +99,11 @@ type Pub =
 
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true }: {
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true, chat }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
   gardenOffered?: boolean
+  chat?: ChatBackend
 }) {
   const did = session.did
   const [avatarImage, setAvatarImage] = useState<Blob | null>(null)
@@ -117,6 +124,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const [pub, setPub] = useState<Pub | null>(null)
   const [storeError, setStoreError] = useState<string | null>(null)
   const [pubs, setPubs] = useState<Publication[] | null>(null)
+  const [site, setSite] = useState<GardenSite>(noSite)
   const [canWrite, setCanWrite] = useState<boolean | null>(null)
 
   const [repos, setRepos] = useState<{ state: 'loading' } | { state: 'ready'; value: Repository[] } | { state: 'failed'; message: string } | null>(null)
@@ -470,11 +478,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
   const section = sectionOf(view)
   useEffect(() => {
-    if (section !== 'repositories' || repos) return
+    if ((section !== 'repositories' && view.kind !== 'garden-settings') || repos) return
     setRepos({ state: 'loading' })
     listRepositories((path) => session.fetchHandler(path, { method: 'GET' }), did)
       .then((value) => setRepos({ state: 'ready', value }), (e) => setRepos({ state: 'failed', message: e instanceof Error ? e.message : String(e) }))
-  }, [section, repos, session, did])
+  }, [section, view.kind, repos, session, did])
   const q = query.trim().toLowerCase()
   const listed = live
     .filter((n) => {
@@ -496,13 +504,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       : view.kind === 'repository' ? view.route.name
       : view.kind === 'today' ? 'Today'
       : 'Personal'
+  const bandMode: GardenMode | null = view.kind === 'website' ? 'website' : view.kind === 'home' ? 'content' : null
   const theGarden = { id: 'garden', title: 'Personal' }
   const navigation: NavItem[] = [
     {
       name: 'Gardens', icon: HomeIcon, onClick: () => go({ kind: 'home' }),
-      current: section === 'garden' && view.kind !== 'home' && view.kind !== 'compost' && !current,
+      current: section === 'garden' && view.kind !== 'home' && view.kind !== 'compost' && view.kind !== 'website' && view.kind !== 'garden-settings' && !current,
       subItems: [
-        { name: theGarden.title, current: view.kind === 'home' || (!!current && !current.compostedAt), onClick: () => go({ kind: 'home' }) },
+        { name: theGarden.title, current: view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings' || (!!current && !current.compostedAt), onClick: () => go({ kind: 'home' }) },
         { name: 'Compost', current: view.kind === 'compost' || !!current?.compostedAt, onClick: () => go({ kind: 'compost' }) },
       ],
     },
@@ -572,9 +581,9 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   return (
     <LeftNavLayout navigation={navigation} below={below} pageTitle={pageTitle} name={`@${handle ?? did}`} avatar={avatar} logout={onSignOut}
-      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || view.kind === 'compost'} bare={!!current || missing}
+      onHome={() => go({ kind: 'home' })} wide={view.kind === 'home' || view.kind === 'compost' || view.kind === 'website' || view.kind === 'garden-settings'} bare={!!current || missing}
       actions={headerActions(false)}
-      header={view.kind === 'home' || view.kind === 'compost' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
+      header={view.kind === 'home' || view.kind === 'compost' || view.kind === 'website' || view.kind === 'garden-settings' ? (openSidebar) => <GardenHeader title={pageTitle} openSidebar={openSidebar} actions={headerActions(true)} />
         : missing ? (openSidebar) => <NoteHeader title="" author={`@${handle ?? did}`} avatar={avatar} onTrash={() => {}} openSidebar={openSidebar} />
         : current ? (openSidebar) => (
           <NoteHeader title={current.title || 'Untitled'} author={`@${handle ?? did}`} avatar={avatar} createdAt={current.createdAt} updatedAt={current.updatedAt}
@@ -589,6 +598,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
             <p className="note-banner">This browser won&apos;t keep notes.</p>
+          ) : null}
+          {view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings' ? (
+            <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode}
+              contentHref="#/" websiteHref="#/website" settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
+          ) : null}
+          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chat} /> : null}
+          {view.kind === 'garden-settings' ? (
+            <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite} />
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">
