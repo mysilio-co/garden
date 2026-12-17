@@ -5,17 +5,18 @@ import { serveTangled, serveHostedTangled, HOSTED_KNOT, HOSTED_SPINDLE, NEW_REPO
 
 const DOMAIN = 'example.test'
 const SECRET = 'cf-token-value-never-shown-7f3a'
+const STARTER = 'did:plc:sitestarterrepoxxxxxxxxxx'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
 after(async () => { await browser?.close(); server?.close() })
 
-async function settings({ createFails = false, seed } = {}) {
+async function settings({ createFails = false, seed, query = '' } = {}) {
   const context = await browser.newContext({ viewport: { width: 1360, height: 768 } })
   await serveTangled(context)
   const hosted = await serveHostedTangled(context, { createFails })
   const page = await context.newPage()
-  await page.goto(`${server.url}/harness`)
+  await page.goto(`${server.url}/harness${query}`)
   await ready(page)
   if (seed) await page.evaluate(seed)
   await toGardens(page)
@@ -110,5 +111,28 @@ test("the deploy secret goes to the hosted spindle with a token the knot mints f
   assert.equal(hosted.filter((e) => JSON.stringify(e).includes(SECRET)).length, 1, 'the value went to more than the one spindle call')
   assert.doesNotMatch(JSON.stringify(await page.evaluate(() => window.harnessCalls)), new RegExp(SECRET), "the value reached the person's server")
   assert.doesNotMatch(await page.content(), new RegExp(SECRET), 'the value is in the page')
+  await context.close()
+})
+
+test('with a starter, New repository asks the knot to clone it, with main as the branch', async () => {
+  const { page, context, hosted } = await settings({ query: `?starter=${STARTER}` })
+  await createRepository(page)
+  await form(page, 'New repository').waitFor({ state: 'detached', timeout: 10000 })
+  const create = hosted.find((e) => xrpc(e) === 'org.tangled.repo.createRepo')
+  assert.ok(create, 'createRepo was not called on the hosted knot')
+  assert.deepEqual(create.body.source, { $type: 'org.tangled.repo.defs#sourceTangled', did: STARTER })
+  assert.equal(create.body.defaultBranch, 'main')
+  assert.equal(create.body.name, DOMAIN)
+  await context.close()
+})
+
+test('without a starter, New repository sends no source, and main as the branch', async () => {
+  const { page, context, hosted } = await settings()
+  await createRepository(page)
+  await form(page, 'New repository').waitFor({ state: 'detached', timeout: 10000 })
+  const create = hosted.find((e) => xrpc(e) === 'org.tangled.repo.createRepo')
+  assert.ok(create, 'createRepo was not called on the hosted knot')
+  assert.equal('source' in create.body, false, 'a source was sent with no starter')
+  assert.equal(create.body.defaultBranch, 'main')
   await context.close()
 })
