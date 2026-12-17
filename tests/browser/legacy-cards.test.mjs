@@ -30,7 +30,7 @@ const style = (loc, prop) => loc.evaluate((el, p) => getComputedStyle(el)[p], pr
 
 test("an empty garden says legacy's line", async () => {
   const { page, context } = await open()
-  await page.getByText('You have nothing in your garden yet. Add something using the New button in the header above.').waitFor({ timeout: 5000 })
+  await page.getByText('Nothing here yet.').waitFor({ timeout: 5000 })
   await context.close()
 })
 

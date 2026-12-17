@@ -26,8 +26,8 @@ export const signInScope = (withoutSpaces: boolean) => (withoutSpaces ? 'atproto
  * the person. `error` is the OAuth error code on the way back, if any; `grantedScope` the scope granted. */
 export function afterSignIn(o: { askedForGarden: boolean; grantedScope?: string; error?: string | null; errorMessage?: string }): { withoutSpaces: boolean; message?: string } {
   if (o.error === 'invalid_scope' && o.askedForGarden)
-    return { withoutSpaces: true, message: "Your server doesn't offer private gardens yet. Sign in again, and Garden will keep your notes in this browser." }
-  if (o.error === 'access_denied') return { withoutSpaces: false, message: 'Sign-in was cancelled. Nothing was saved.' }
+    return { withoutSpaces: true, message: "Your server has no private gardens; sign in again." }
+  if (o.error === 'access_denied') return { withoutSpaces: false, message: 'Sign-in cancelled.' }
   if (o.error) return { withoutSpaces: false, message: `Sign-in didn't finish: ${o.errorMessage ?? o.error}` }
   if (o.askedForGarden && o.grantedScope !== undefined && !grantsGarden(o.grantedScope)) return { withoutSpaces: true }
   return { withoutSpaces: false }

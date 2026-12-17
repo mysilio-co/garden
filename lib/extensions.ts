@@ -35,7 +35,7 @@ export const NoteLink = Mark.create({
     return [{ tag: 'a[data-at-uri]' }]
   },
   renderHTML({ HTMLAttributes }) {
-    return ['a', mergeAttributes(HTMLAttributes, { class: 'note-link', title: 'Ctrl+click (Cmd+click on a Mac), or Ctrl+Enter, to open' }), 0]
+    return ['a', mergeAttributes(HTMLAttributes, { class: 'note-link', title: 'Ctrl+click to open' }), 0]
   },
 })
 

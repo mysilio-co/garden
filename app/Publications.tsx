@@ -15,9 +15,8 @@ export function PublicationsView({ pubs, notesIn, open, create, writer }: {
   return (
     <section className="home">
       <h1 id="view-heading" tabIndex={-1}>Publications</h1>
-      <p>A publication is a set of your published notes, with the web address where its site will be. Each note you publish goes into one.</p>
       {pubs === null ? <p className="muted">Reading your publications…</p> : null}
-      {pubs && pubs.length === 0 && !adding ? <p className="muted">You have no publications yet. Your first Publish makes one, or you can make one here.</p> : null}
+      {pubs && pubs.length === 0 && !adding ? <p className="muted">No publications yet.</p> : null}
       {pubs && pubs.length ? (
         <ul className="pub-list">
           {pubs.map((p) => (
@@ -61,9 +60,7 @@ export function PublicationView({ pub, notes, openNote, save, writer }: {
       <h2>Notes in it</h2>
       {notes.length ? (
         <ul>{notes.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => openNote(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
-      ) : <p className="muted">None from this garden yet. Publish a note and choose this publication.</p>}
-      <h2>Its site</h2>
-      <p className="muted">A site at {pub.url} can show the notes in {pub.name || 'this publication'}. Garden publishes them to your account; the site itself lives in its own repo.</p>
+      ) : <p className="muted">None yet.</p>}
     </section>
   )
 }
@@ -72,18 +69,16 @@ export function AutomationsView({ pubs }: { pubs: Publication[] | null }) {
   return (
     <section className="home">
       <h1 id="view-heading" tabIndex={-1}>Automations</h1>
-      <p>Flows you set up will show here. None is set up yet, and nothing here runs.</p>
       {pubs && pubs.length ? (
         <ul className="flow-list">
           {pubs.map((p) => (
             <li key={p.uri}>
               <strong>Publish the site for {p.name || p.url}</strong>
               <span className="flow-state">Not running</span>
-              <p className="muted">Not set up. A site&apos;s own repo can publish it when its design changes.</p>
             </li>
           ))}
         </ul>
-      ) : pubs ? <p className="muted">You have no publications yet, so there is no site to publish.</p> : <p className="muted">Reading your publications…</p>}
+      ) : pubs ? <p className="muted">None yet.</p> : <p className="muted">Reading your publications…</p>}
     </section>
   )
 }
@@ -98,7 +93,6 @@ function PublicationForm({ title, submit, initial, onSave, onCancel, writer }: {
     return (
       <div className="pub-form">
         <h2>{title}</h2>
-        <p>To write a publication, your server needs to let Garden write your publications (<code>site.standard.publication</code>) and the notes in them (<code>site.standard.document</code>). Nothing else. Your server will ask you, and nothing is written until you press {submit}.</p>
         <div className="flex flex-row flex-wrap gap-1">
           <button type="button" className={btn()} onClick={onCancel}>Cancel</button>
           <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>

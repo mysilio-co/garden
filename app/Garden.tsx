@@ -155,7 +155,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     const copy: Note = { ...newNote(did, title), content: mine.content, tags: mine.tags, inGarden: true }
     setNotes((prev) => [...(prev ?? []).map((x) => (x.key === theirs.key ? { ...x, ...theirs } : x)), copy])
     putNotes([theirs, copy])
-    setClash(`"${theirs.title || 'Untitled'}" was changed elsewhere. Both versions are kept: this browser's is "${copy.title}".`)
+    setClash(`"${theirs.title || 'Untitled'}" changed elsewhere; this browser's copy is "${copy.title}"`)
     bump([theirs.key])
     return copy
   }, [did, bump])
@@ -415,7 +415,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
 
   async function doUnpublish(n: Note) {
     if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
-    if (!confirm(`Remove "${n.title || 'Untitled'}" from your account? Copies other apps already made may stay.`)) return
+    if (!confirm(`Unpublish "${n.title || 'Untitled'}"?`)) return
     setPub({ step: 'working', note: n, action: 'unpublish' })
     try {
       await unpublish(session, n)
@@ -518,13 +518,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           <ul className="side-list space-y-1">
             <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'today' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'today' })}>Today</button></li>
           </ul>
-          {storeError || (gardenOffered && sync.state !== 'browser-only') ? null : (
-            <p className={sideNote}>Notes are kept in this browser. Only Publish puts a note in public.</p>
-          )}
           {storeError ? null : <SyncLine sync={sync} grant={requestGardenScope} />}
           {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
             <div className={`${sideNote} held-line`}>
-              <p className="text-xs">{held.length === 1 ? '1 note is' : `${held.length} notes are`} kept only in this browser, from before your garden. Moving puts a copy of {held.length === 1 ? 'it' : 'each'} in your private garden on your server, readable by you alone. Nothing moves until you press the button.</p>
+              <p className="text-xs">{held.length === 1 ? '1 note' : `${held.length} notes`} only in this browser</p>
               <button type="button" className={`${btn('transparent', { size: 'sm' })} mt-1`} onClick={moveHeld}>Move {held.length === 1 ? 'it' : 'them'} to your garden</button>
             </div>
           ) : null}
@@ -540,7 +537,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 onClick={() => go({ kind: 'publication', rkey: rkeyOf(p.uri) })}>{p.name || p.url}</button></li>
             ))}
           </ul>
-          <p className={sideNote}>Publications live on your account. Garden writes one only when you press Create, Save or Publish.</p>
         </nav>
       ) : null}
       {section === 'repositories' ? (
@@ -552,11 +548,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
                 onClick={() => go({ kind: 'repository', route: { owner: did, name: r.name, tab: 'files', ref: null, path: '' } })}>{r.name}</button></li>
             ))}
           </ul>
-          <p className={sideNote}>Repositories are kept on their knots. Garden only reads them, and writes nothing to your account.</p>
         </nav>
-      ) : null}
-      {section === 'automations' ? (
-        <p className={sideNote}>Automations will run the flows your publications set up. Nothing runs yet.</p>
       ) : null}
     </>
   )
@@ -596,7 +588,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
         ) : undefined}>
           {notes === null && !storeError ? <p>Opening your garden…</p> : null}
           {storeError ? (
-            <p className="note-banner">This browser won&apos;t let Garden keep notes ({storeError}). A private window often blocks it; try a normal window.</p>
+            <p className="note-banner">This browser won&apos;t keep notes.</p>
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">
@@ -658,7 +650,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <article className="note" key={`${current.key}:${outside[current.key] ?? 0}`}>
               {current.compostedAt ? (
                 <p className="note-banner">This note is in the compost. <button type="button" className={inlineLink} onClick={() => restore(current)}>Restore it</button>{' '}
-                  <button type="button" className={inlineLink} onClick={() => { if (confirm(`Delete "${current.title || 'Untitled'}" for good? This can't be undone.`)) { destroy(current); go({ kind: 'compost' }) } }}>Delete for good</button></p>
+                  <button type="button" className={inlineLink} onClick={() => { if (confirm(`Delete "${current.title || 'Untitled'}" for good?`)) { destroy(current); go({ kind: 'compost' }) } }}>Delete for good</button></p>
               ) : null}
               <label className="visually-hidden" htmlFor="title">Title</label>
               <input id="title" className="note-title" placeholder="Untitled" defaultValue={current.title}
@@ -730,15 +722,8 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
   return (
     <Modal open onClose={onClose} titleId="pub-title" footer={footer}
       title={<>{removing ? 'Unpublish' : 'Publish'} &ldquo;{title}&rdquo;</>}>
-      {pub.step === 'ask-scope' ? (
-        <>
-          <p>To publish, your server needs to let Garden write two kinds of record to your account: your publication (<code>site.standard.publication</code>) and the notes you publish in it (<code>site.standard.document</code>). Nothing else.</p>
-          <p>Your server will ask you. When you come back, this dialog opens again and nothing is published until you press Publish.</p>
-        </>
-      ) : null}
       {pub.step === 'confirm' ? (
         <>
-          <p>This writes the note to <strong>@{handle}</strong> as a public record in a publication. Anyone can read it, and apps that read Standard.site records, such as leaflet.pub, can show it.</p>
           <fieldset className="space-y-2 text-sm">
             <legend className="text-sm font-medium text-gray-900 mb-2">Publication</legend>
             {pub.pubs.map((p) => (
@@ -748,15 +733,14 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
             {pub.choice === 'new' ? (
               <div className="pl-6">
                 <PublicationFields draft={pub.draftOfNewPublication} onDraft={onDraft} urlPlaceholder={`https://${handle}`} />
-                <p className="text-sm text-gray-500 mt-2">The web address is where the publication&apos;s site will be. Garden writes the publication to your account when you press Publish, not before.</p>
               </div>
             ) : null}
           </fieldset>
           {unpublishedLinks.length ? (
             <fieldset className="space-y-2 text-sm bg-gray-100 rounded-lg px-4 py-3">
-              <legend className="float-left w-full font-medium text-gray-900 mb-2">It links to notes that aren&apos;t published: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}</legend>
-              <label className="flex items-baseline gap-2 clear-left"><input type="radio" name="links" className="text-my-green focus:ring-my-green" checked={!pub.keepLinks} onChange={() => onKeepLinks(false)} /> Publish those links as plain text: the words stay, with no address</label>
-              <label className="flex items-baseline gap-2"><input type="radio" name="links" className="text-my-green focus:ring-my-green" checked={pub.keepLinks} onChange={() => onKeepLinks(true)} /> Keep them as links. The public record names each note&apos;s address, and the link works once that note is published</label>
+              <legend className="float-left w-full font-medium text-gray-900 mb-2">Links to unpublished notes: {unpublishedLinks.map((n) => n.title || 'Untitled').join(', ')}</legend>
+              <label className="flex items-baseline gap-2 clear-left"><input type="radio" name="links" className="text-my-green focus:ring-my-green" checked={!pub.keepLinks} onChange={() => onKeepLinks(false)} /> As plain text</label>
+              <label className="flex items-baseline gap-2"><input type="radio" name="links" className="text-my-green focus:ring-my-green" checked={pub.keepLinks} onChange={() => onKeepLinks(true)} /> As links</label>
             </fieldset>
           ) : null}
           {problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
@@ -764,9 +748,9 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
       ) : null}
       {pub.step === 'working' ? <p>Writing to your account…</p> : null}
       {pub.step === 'done' ? (
-        <p>Published{pub.publication ? <> in <strong>{pub.publication}</strong></> : null}. The record is <code className="break-all">{pub.uri}</code>.</p>
+        <p>Published{pub.publication ? <> in <strong>{pub.publication}</strong></> : null}.</p>
       ) : null}
-      {pub.step === 'unpublished' ? <p>Removed from your account. The note stays here in your garden.</p> : null}
+      {pub.step === 'unpublished' ? <p>Unpublished.</p> : null}
       {pub.step === 'error' ? <p>That didn&apos;t work: {pub.message}</p> : null}
     </Modal>
   )
@@ -795,9 +779,6 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
     return (
       <section className="home">
         <h1 id="view-heading" tabIndex={-1}>Today</h1>
-        <p>Nothing planted yet. A note can be a thought, a quote, a question; it can stay rough.</p>
-        <p>Type <code>[[</code> in a note to link another, by title. A title that doesn&apos;t exist yet becomes a note waiting to be written, and every note lists the notes that link to it.</p>
-        <p>When a note is ready, Publish puts it on your own account, where apps like leaflet.pub can show it.</p>
         <p><button type="button" className={btn('primary')} onClick={create}>Plant the first note</button></p>
       </section>
     )
@@ -811,7 +792,7 @@ function Home({ notes, open, create }: { notes: Note[]; open: (n: Note) => void;
       <h2>Notes waiting to be written</h2>
       {toWrite.length ? (
         <ul>{toWrite.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
-      ) : <p className="muted">None. A link to a new title makes one.</p>}
+      ) : <p className="muted">None.</p>}
       <h2>Touched today</h2>
       {touched.length ? (
         <ul>{touched.map((n) => <li key={n.key}><button type="button" className={textLink} onClick={() => open(n)}>{n.title || 'Untitled'}</button></li>)}</ul>
@@ -853,10 +834,10 @@ function SyncLine({ sync, grant }: { sync: { state: SyncState; message?: string 
     reading: 'Opening your garden…',
     saving: 'Saving to your garden…',
     saved: 'Saved to your garden.',
-    offline: 'Offline. Changes are kept in this browser and saved to your garden when you are back online.',
-    'needs-grant': 'Your server needs to let Garden keep your notes in your private garden.',
-    error: `Couldn't reach your garden${sync.message ? `: ${sync.message}` : ''}. Changes are kept in this browser.`,
-    'browser-only': "Your server doesn't offer private gardens yet, so your notes are kept in this browser.",
+    offline: 'Offline.',
+    'needs-grant': 'Private garden not allowed yet.',
+    error: `Couldn't reach your garden${sync.message ? `: ${sync.message}` : ''}`,
+    'browser-only': 'Kept in this browser only.',
   }
   return (
     <p className="side-note sync-line text-xs text-gray-200 mt-2" role="status">

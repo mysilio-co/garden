@@ -13,12 +13,11 @@ const ArrowCircleRight = ({ className = '' }: { className?: string }) => (
   </svg>
 )
 
-export default function Login({ onSubmit, loggingIn, disabled, message, resolverHost }: {
+export default function Login({ onSubmit, loggingIn, disabled, message }: {
   onSubmit: (e: FormEvent<HTMLFormElement>) => void
   loggingIn: boolean
   disabled: boolean
   message?: string
-  resolverHost: string
 }) {
   return (
     <div className="flex flex-row items-stretch relative h-screen w-screen overflow-hidden">
@@ -28,7 +27,7 @@ export default function Login({ onSubmit, loggingIn, disabled, message, resolver
           <div className="text-6xl md:text-8xl font-black -mt-2 md:-mt-6 font-wordmark">mysilio</div>
         </h1>
         <form onSubmit={onSubmit}>
-          <label htmlFor="handle" className="block my-2">Which handle would you like to use to log in?</label>
+          <label htmlFor="handle" className="block my-2">Your handle</label>
           <div className="flex md:w-96">
             <div className="flex-grow pr-3 text-gray-900">
               <div className="relative">
@@ -47,9 +46,6 @@ export default function Login({ onSubmit, loggingIn, disabled, message, resolver
             )}
           </div>
           {message ? <p className="my-2 font-bold" role="status">{message}</p> : null}
-          <div className="flex flex-col md:flex-row text-xs my-4">
-            Your own server asks for your password, never Garden. Your handle is looked up through {resolverHost}.
-          </div>
         </form>
         <Logo className="absolute top-0 left-0 -ml-44 -mt-16 transform scale-105 opacity-5 w-4/5 pointer-events-none" />
       </div>

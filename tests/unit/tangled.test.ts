@@ -51,7 +51,7 @@ test('a repository is confirmed only when the knot names the same owner and name
   assert.equal(ok.problem, undefined)
   const other = await openRepository(OWNER, { name: 'site', repoDid: REPO }, PLC, fetcherFor(routes(manifest('did:plc:someoneelse'))))
   assert.equal(other.confirmed, false)
-  assert.match(other.problem ?? '', /doesn't confirm/)
+  assert.match(other.problem ?? '', /Not confirmed/)
   const renamed = await openRepository(OWNER, { name: 'site', repoDid: REPO }, PLC, fetcherFor(routes(manifest(OWNER, 'old'))))
   assert.equal(renamed.confirmed, false)
 })

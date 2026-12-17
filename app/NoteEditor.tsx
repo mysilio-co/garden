@@ -41,7 +41,7 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
         StrikeWithoutTyping,
         OldAppTyping,
         LeafletAttrs,
-        Placeholder.configure({ placeholder: 'Start writing. Type [[ to link a note.' }),
+        Placeholder.configure({ placeholder: 'Start writing' }),
         NoteLink,
         LinkOut,
         Concept.configure({ href: (name) => live.current.conceptHref(name), open: (name) => live.current.onOpenConcept(name) }),
@@ -99,7 +99,7 @@ export default function NoteEditor({ noteKey, content, linkItems, resolveLink, o
     <div className="editor">
       {editor && initial.editable ? <Links editor={editor} keys={linkKeys} /> : null}
       {!initial.editable ? (
-        <p className="editor-readonly">This note's first page isn't a Leaflet linear document, so Garden shows it as it is and doesn't edit it.</p>
+        <p className="editor-readonly">Read only</p>
       ) : null}
       <EditorContent editor={editor} />
       {picker ? (
@@ -201,7 +201,6 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
         {b('Inline code', editor.isActive('code'), () => c().toggleCode().run(), <CodeIcon className={i} aria-hidden="true" />)}
         {b('Highlight', editor.isActive('highlight'), () => c().toggleMark('highlight').run(), <HighlightIcon className={i} />)}
       </div>
-      <span className="hidden md:inline w-0 grow truncate text-right text-xs text-gray-500 px-1">[[ links a note; Ctrl+click opens one</span>
     </div>
   )
 }

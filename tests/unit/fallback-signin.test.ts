@@ -16,13 +16,13 @@ test('a server that grants the sign-in but drops the garden scope is marked as h
 test('a server that answers invalid_scope is marked, and the person is told to sign in again', () => {
   const r = afterSignIn({ askedForGarden: true, error: 'invalid_scope' })
   assert.equal(r.withoutSpaces, true)
-  assert.match(r.message ?? '', /doesn't offer private gardens/)
+  assert.match(r.message ?? '', /no private gardens/)
 })
 
 test('a cancelled sign-in marks nothing', () => {
   const r = afterSignIn({ askedForGarden: true, error: 'access_denied' })
   assert.equal(r.withoutSpaces, false)
-  assert.equal(r.message, 'Sign-in was cancelled. Nothing was saved.')
+  assert.equal(r.message, 'Sign-in cancelled.')
 })
 
 test('a sign-in refused before the redirect with a scope error is retried for identity alone, once', () => {

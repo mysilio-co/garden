@@ -46,7 +46,7 @@ export default function Cards({ notes, handle, avatar, hrefOf, open }: {
   if (!notes.length) {
     return (
       <div>
-        <h2 className="text-2xl mb-2">You have nothing in your garden yet. Add something using the New button in the header above.</h2>
+        <h2 className="text-2xl mb-2">Nothing here yet.</h2>
       </div>
     )
   }

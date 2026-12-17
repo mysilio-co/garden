@@ -41,10 +41,9 @@ export function RepositoriesView({ owner, repos }: { owner: string; repos: Loade
   return (
     <section className="home repos">
       <h1 id="view-heading" tabIndex={-1}>Repositories</h1>
-      <p>Your Tangled repositories. Your account holds a claim to each one, and its code and issues are kept on a knot. Garden only reads them.</p>
       {repos.state === 'loading' ? <p className="muted" role="status">Reading your repositories…</p> : null}
       {repos.state === 'failed' ? <p className="note-banner" role="alert">Garden couldn&apos;t read your repositories. {repos.message}</p> : null}
-      {repos.state === 'ready' && repos.value.length === 0 ? <p className="muted">Your account has no Tangled repositories yet.</p> : null}
+      {repos.state === 'ready' && repos.value.length === 0 ? <p className="muted">No repositories yet.</p> : null}
       {repos.state === 'ready' && repos.value.length ? (
         <ul className="pub-list repo-list">
           {repos.value.map((r) => (
@@ -87,7 +86,6 @@ export function RepositoryView({ route, ownPds, fetcher = publicFetch }: { route
       {opened.state === 'ready' ? (
         <>
           {opened.value.repo.description ? <p>{opened.value.repo.description}</p> : null}
-          <p className="muted">Kept on the knot at {hostOf(opened.value.repo.knot)}. Garden only reads it.</p>
           <nav className="repo-tabs" aria-label="Repository">
             <a href={filesHash(null)} aria-current={onIssues ? undefined : 'page'} className={btn(onIssues ? 'filled' : 'primary', { size: 'sm' })}>Files</a>
             <a href={issuesHash} aria-current={onIssues ? 'page' : undefined} className={btn(onIssues ? 'primary' : 'filled', { size: 'sm' })}>Issues</a>
@@ -192,11 +190,11 @@ function Files({ route, opened, fetcher, filesHash }: {
 function FileBody({ path, content }: { path: string; content: FileContent }) {
   const url = useObjectUrl(content.kind === 'image' ? content.blob : undefined)
   if (content.kind === 'image') return url ? <img className="repo-image" src={url} alt={`The image ${path.split('/').pop()}`} /> : null
-  if (content.kind === 'binary') return <p className="muted">This file isn&apos;t text ({sizeOf(content.size)}), so Garden doesn&apos;t show it.</p>
+  if (content.kind === 'binary') return <p className="muted">Not text ({sizeOf(content.size)})</p>
   return (
     <>
       <pre className="repo-text" tabIndex={0} aria-label={`The text of ${path.split('/').pop()}`}><code>{content.text}</code></pre>
-      {content.truncated ? <p className="muted">Garden shows the first 200,000 characters of this file.</p> : null}
+      {content.truncated ? <p className="muted">First 200,000 characters</p> : null}
     </>
   )
 }
@@ -217,7 +215,7 @@ function Issues({ opened, fetcher, route }: { opened: Opened; fetcher: Fetcher; 
       {read.state === 'ready' && shown.length === 0 ? <p className="muted">This repository has no issues.</p> : null}
       {shown.length ? (
         <>
-          <p className="muted">{open} open, {shown.length - open} closed{read.state === 'ready' && !read.value.complete ? `, among the first ${shown.length} Garden read` : ''}.</p>
+          <p className="muted">{open} open, {shown.length - open} closed{read.state === 'ready' && !read.value.complete ? `, of the first ${shown.length}` : ''}.</p>
           <ul className="repo-issue-list">
             {shown.map((i) => (
               <li key={i.uri}>
@@ -248,7 +246,6 @@ function OneIssue({ opened, fetcher, number, back }: { opened: Opened; fetcher: 
           <p><span className={`repo-state repo-state-${issue.value.state === 'open' ? 'open' : 'closed'}`}>{stateLabel(issue.value.state)}</span>
             {issue.value.createdAt ? <span className="muted"> Opened {shortDate(issue.value.createdAt)}</span> : null}</p>
           {issue.value.body ? <div className="repo-issue-body">{issue.value.body}</div> : <p className="muted">No description.</p>}
-          <p className="muted">Comments aren&apos;t shown in Garden yet.</p>
         </>
       ) : null}
     </article>

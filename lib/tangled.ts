@@ -131,7 +131,7 @@ export async function openRepository(owner: string, declaration: Declaration, pl
     return {
       ...base, knot, confirmed,
       description: typeof manifest.value?.description === 'string' ? manifest.value.description : '',
-      ...(confirmed ? {} : { problem: "The knot doesn't confirm this repository is yours under this name." }),
+      ...(confirmed ? {} : { problem: "Not confirmed by its knot." }),
     }
   } catch (e) {
     return { ...base, knot, problem: e instanceof Error ? e.message : String(e) }

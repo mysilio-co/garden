@@ -6,7 +6,6 @@ import Garden from './Garden'
 import Login from './legacy/Login'
 import { Loader } from './legacy/elements'
 import {
-  HANDLE_RESOLVER,
   PUBLISH_SCOPE,
   SIGN_IN_SCOPE,
   knownHandle,
@@ -24,7 +23,6 @@ type State =
   | { kind: 'redirecting' }
   | { kind: 'signed-in'; session: OAuthSession; handle: string | null }
 
-const resolverHost = new URL(HANDLE_RESOLVER).host
 
 export default function Home() {
   const [state, setState] = useState<State>({ kind: 'starting' })
@@ -120,7 +118,7 @@ export default function Home() {
 
   return (
     <Login onSubmit={signIn} loggingIn={state.kind === 'redirecting'} disabled={state.kind !== 'signed-out'}
-      message={state.kind === 'signed-out' ? state.message : undefined} resolverHost={resolverHost} />
+      message={state.kind === 'signed-out' ? state.message : undefined} />
   )
 }
 

@@ -147,7 +147,7 @@ export function recordFor(note: Note, site: string, now: string, unlink: Set<str
 }
 
 export async function publish(session: OAuthSession, note: Note, site: string, unlink: Set<string> = new Set()): Promise<{ uri: string; cid: string; at: string }> {
-  if (!publicationUri(site)) throw new Error('A note is published in a publication; choose one or name a new one.')
+  if (!publicationUri(site)) throw new Error('Choose a publication.')
   const now = new Date().toISOString()
   const r = await xrpc<{ uri: string; cid: string }>(session, '/xrpc/com.atproto.repo.putRecord', {
     repo: session.did, collection: COLLECTION, rkey: note.rkey, record: recordFor(note, site, now, unlink),
