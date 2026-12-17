@@ -5,6 +5,7 @@ export const PATCH = 'org.tangled.review.patch'
 export type Proposal = {
   ticket: string
   title: string
+  targetBranch: string
   base: string
   head: string
   sourceRepo: string
@@ -55,7 +56,7 @@ export function proposalsFrom(tickets: Listed[], patches: Listed[]): Proposal[] 
     const source = newest.value.source as { repo?: unknown } | undefined
     if (typeof source?.repo !== 'string') continue
     out.push({
-      ticket, title: text(open.get(ticket)?.value.title), base, head,
+      ticket, title: text(open.get(ticket)?.value.title), targetBranch: String(open.get(ticket)?.value.targetBranch), base, head,
       sourceRepo: source.repo,
       patchKeys: list.map((p) => keyOf(p.uri)).sort(),
     })
@@ -100,4 +101,13 @@ export function unchangedSinceShown(now: Proposal | undefined, shown: Proposal):
 
 export async function knotOf(repoDid: string, plcDirectory: string, fetcher: Fetcher): Promise<string | null> {
   return serviceEndpoint(await resolveDid(repoDid, plcDirectory, fetcher), 'tangled_knot')
+}
+
+export async function branchHead(knot: string, repoDid: string, branch: string, fetcher: Fetcher): Promise<string> {
+  const params = new URLSearchParams({ repo: repoDid, name: branch })
+  const answer = await fetcher(`${knot}/xrpc/org.tangled.git.getBranch?${params}`)
+  if (!answer.ok) throw new Error(`${new URL(knot).host} answered ${answer.status}.`)
+  const body = (await answer.json()) as { hash?: unknown }
+  if (typeof body.hash !== 'string') throw new Error(`${new URL(knot).host} named no version.`)
+  return body.hash
 }

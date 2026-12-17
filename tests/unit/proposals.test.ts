@@ -57,11 +57,11 @@ test('a proposal is an open ticket with a target, its newest patch by date, from
       patch('k6', '5', 'h-nofork'),
     ],
   )
-  assert.deepEqual(found, [{ ticket: `at://${REPO}/org.tangled.track.ticket/1`, title: 'Change 1', base: 'b0', head: 'h-new', sourceRepo: FORK, patchKeys: ['k1', 'k2'] }])
+  assert.deepEqual(found, [{ ticket: `at://${REPO}/org.tangled.track.ticket/1`, title: 'Change 1', targetBranch: 'main', base: 'b0', head: 'h-new', sourceRepo: FORK, patchKeys: ['k1', 'k2'] }])
 })
 
 test('Approve holds only while the proposal is exactly what was shown', () => {
-  const shown: Proposal = { ticket: 't', title: '', base: 'b', head: 'h1', sourceRepo: FORK, patchKeys: ['k1'] }
+  const shown: Proposal = { ticket: 't', title: '', targetBranch: 'main', base: 'b', head: 'h1', sourceRepo: FORK, patchKeys: ['k1'] }
   assert.equal(unchangedSinceShown({ ...shown }, shown), true)
   assert.equal(unchangedSinceShown(undefined, shown), false)
   assert.equal(unchangedSinceShown({ ...shown, head: 'h2' }, shown), false)

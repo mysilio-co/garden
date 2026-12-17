@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDeploySecret, createRepository, repositoryNameProblem, serviceDidForHost, type Poster, type Signer } from '@/lib/tangled-write'
+import { addDeploySecret, createRepository, mergeChange, repositoryNameProblem, serviceDidForHost, type Poster, type Signer } from '@/lib/tangled-write'
 
 const OWNER = 'did:plc:ownerownerownerownerowne'
 const NEW = 'did:plc:newrepositorynewreposito'
@@ -75,4 +75,18 @@ test("a deploy secret goes to the spindle with a token the knot mints for the re
   assert.deepEqual(posts[1].body, { repo: NEW, key: 'DEPLOY_TOKEN', value: 'v' })
   await assert.rejects(addDeploySecret(s, { knot: KNOT, repoDid: NEW }, '1BAD', 'v', post, SPINDLE))
   await assert.rejects(addDeploySecret(s, { knot: KNOT, repoDid: NEW }, 'OK', '', post, SPINDLE))
+})
+
+test('Approve merges exactly the shown version into the branch head that was read, by a push token for the hosted knot', async () => {
+  const { s } = signer()
+  const { post, posts } = poster()
+  await mergeChange(s, { targetRepo: 'did:plc:target', targetBranch: 'main', targetCommit: 'base1', sourceRepo: 'did:plc:fork', sourceCommit: 'head1', message: 'Deeper rust' }, post, 'https://api.example.test', 'did:web:knot.example.test#tangled_knot')
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].url, 'https://api.example.test/xrpc/org.tangled.temp.git.mergeCommit')
+  assert.equal(posts[0].auth, 'Bearer t did:web:knot.example.test#tangled_knot org.tangled.git.receivePack')
+  assert.deepEqual(posts[0].body, {
+    target: { $type: 'org.tangled.temp.git.mergeCommit#target', repo: 'did:plc:target', branch: 'main', commit: 'base1' },
+    source: { $type: 'org.tangled.temp.git.mergeCommit#source', repo: 'did:plc:fork', commit: 'head1' },
+    style: { $type: 'org.tangled.temp.git.mergeCommit#mergeStyleMerge', commit: { message: 'Deeper rust' } },
+  })
 })

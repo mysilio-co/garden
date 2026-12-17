@@ -123,5 +123,6 @@ export default function Harness() {
   if (!session) return null
   return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()}
     requestRepositoryScope={() => {}}
-    approveProposal={async (p) => { window.harnessCalls.push({ path: 'harness.approve', body: p }); await new Promise((r) => setTimeout(r, 400)) }} />
+    approveProposal={new URLSearchParams(window.location.search).has('merge') ? undefined
+      : async (p, targetHead) => { window.harnessCalls.push({ path: 'harness.approve', body: { ...p, targetHead } }); await new Promise((r) => setTimeout(r, 400)) }} />
 }

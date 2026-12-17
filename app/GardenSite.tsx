@@ -91,12 +91,14 @@ export type ProposalSource = {
   list: () => Promise<Proposal[]>
   pages: (p: Proposal) => Promise<string[]>
   files: (p: Proposal) => Promise<SiteFiles>
-  approve?: (p: Proposal) => Promise<void>
+  targetHead: (p: Proposal) => Promise<string>
+  approve?: (p: Proposal, targetHead: string) => Promise<void>
+  elsewhere?: (p: Proposal) => string
 }
 
-type Shown = { proposal: Proposal; page: string; pages: string[]; preview: Preview }
+type Shown = { proposal: Proposal; page: string; pages: string[]; preview: Preview; targetHead: string }
 type Step = { kind: 'reading' } | { kind: 'none' } | { kind: 'failed'; message: string }
-  | { kind: 'proposed'; shown: Shown | null; building: boolean; problem?: string }
+  | { kind: 'proposed'; shown: Shown | null; building: boolean; problem?: string; approveFailed?: boolean }
   | { kind: 'approving'; shown: Shown } | { kind: 'deploying' }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -115,10 +117,10 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
   async function show(source: ProposalSource, proposal: Proposal, page?: string) {
     setStep({ kind: 'proposed', shown: null, building: true })
     try {
-      const pages = await source.pages(proposal)
+      const [pages, targetHead] = await Promise.all([source.pages(proposal), source.targetHead(proposal)])
       const chosen = page ?? pages[0] ?? 'index.html'
       const preview = await buildPreview(await source.files(proposal), chosen)
-      setStep({ kind: 'proposed', shown: { proposal, page: chosen, pages, preview }, building: false })
+      setStep({ kind: 'proposed', shown: { proposal, page: chosen, pages, preview, targetHead }, building: false })
     } catch (e) {
       setStep({ kind: 'proposed', shown: null, building: false, problem: messageOf(e) })
     }
@@ -152,12 +154,12 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
         else setStep({ kind: 'none' })
         return
       }
-      await proposals.approve(shown.proposal)
+      await proposals.approve(shown.proposal, shown.targetHead)
       setStep({ kind: 'deploying' })
       setView('live')
       setReloads((n) => n + 1)
     } catch (e) {
-      setStep({ kind: 'proposed', shown, building: false, problem: messageOf(e) })
+      setStep({ kind: 'proposed', shown, building: false, problem: `Not approved: ${messageOf(e)}`, approveFailed: true })
     }
   }
 
@@ -192,6 +194,9 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
           </span>
           {showingProposed && shown?.preview.missing.length ? (
             <span className="builder-missing" title={shown.preview.missing.join('\n')}>{shown.preview.missing.length} not shown</span>
+          ) : null}
+          {showingProposed && step.kind === 'proposed' && step.approveFailed && shown && proposals?.elsewhere ? (
+            <a className="builder-reload builder-elsewhere" href={proposals.elsewhere(shown.proposal)} target="_blank" rel="noopener noreferrer">Open on Tangled</a>
           ) : null}
           {showingProposed ? (
             <button type="button" className={btn('primary', { size: 'sm', disabled: !proposals?.approve || !shown || step.kind === 'approving' })}

@@ -95,3 +95,17 @@ export async function addDeploySecret(signer: Signer, target: { knot: string; re
   if (!token) throw new RepositoryError(`${new URL(target.knot).host} gave no token.`)
   await call(post, spindle, lxm, token, { repo: target.repoDid, key, value })
 }
+
+export const TANGLED_API = 'https://api.tangled.org'
+const MERGE = 'org.tangled.temp.git.mergeCommit'
+
+export type Merge = { targetRepo: string; targetBranch: string; targetCommit: string; sourceRepo: string; sourceCommit: string; message: string }
+
+export async function mergeChange(signer: Signer, merge: Merge, post: Poster = postPublicly, api = TANGLED_API, knotAudience = HOSTED_KNOT_AUDIENCE): Promise<void> {
+  const token = await serviceToken(signer, knotAudience, 'org.tangled.git.receivePack')
+  await call(post, api, MERGE, token, {
+    target: { $type: `${MERGE}#target`, repo: merge.targetRepo, branch: merge.targetBranch, commit: merge.targetCommit },
+    source: { $type: `${MERGE}#source`, repo: merge.sourceRepo, commit: merge.sourceCommit },
+    style: { $type: `${MERGE}#mergeStyleMerge`, commit: { message: merge.message } },
+  })
+}

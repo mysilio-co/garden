@@ -29,8 +29,8 @@ import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite, type ProposalSource, type RepositoryWriter } from './GardenSite'
-import { addDeploySecret, createRepository } from '@/lib/tangled-write'
-import { knotOf, listProposals, type Proposal } from '@/lib/proposals'
+import { addDeploySecret, createRepository, mergeChange } from '@/lib/tangled-write'
+import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
 import { HANDLE_RESOLVER, type OAuthSession } from '@/lib/oauth'
 
@@ -107,7 +107,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   requestGardenScope: () => void
   gardenOffered?: boolean
   chat?: ChatBackend
-  approveProposal?: (p: Proposal) => Promise<void>
+  approveProposal?: (p: Proposal, targetHead: string) => Promise<void>
   requestRepositoryScope?: () => void
 }) {
   const did = session.did
@@ -514,9 +514,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       list: async () => listProposals(knot, siteRepo.repoDid, await agentDids(site.agents), PLC_DIRECTORY, publicFetch),
       pages: async (p) => listPages(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       files: async (p) => knotFiles(await knotFor(p), p.sourceRepo, p.head, publicFetch),
-      ...(approveProposal ? { approve: approveProposal } : {}),
+      targetHead: (p) => branchHead(knot, siteRepo.repoDid, p.targetBranch, publicFetch),
+      approve: approveProposal ?? (canManageRepos ? (p, targetHead) => mergeChange(session, {
+        targetRepo: siteRepo.repoDid, targetBranch: p.targetBranch, targetCommit: targetHead,
+        sourceRepo: p.sourceRepo, sourceCommit: p.head, message: p.title || 'Approved in Garden',
+      }) : undefined),
+      elsewhere: (p) => `https://tangled.org/${siteRepo.owner}/${siteRepo.name}/pulls/${p.ticket.split('/').pop()}`,
     }
-  }, [siteRepo?.knot, siteRepo?.repoDid, approveProposal, site.agents])
+  }, [siteRepo?.knot, siteRepo?.repoDid, siteRepo?.owner, siteRepo?.name, approveProposal, canManageRepos, session, site.agents])
   const repositoryWriter: RepositoryWriter = {
     allowed: canManageRepos,
     ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestRepositoryScope?.() },

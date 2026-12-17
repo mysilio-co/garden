@@ -115,6 +115,8 @@ export async function serveTangled(context, options = {}) {
         if (q.get('collection') === 'org.tangled.review.patch') return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: options.noProposal ? [] : [{ uri: `at://${SITE.repoDid}/org.tangled.review.patch/bafypatch1`, cid: 'bafypatch1', value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head: PROPOSED.head, source: { repo: options.patchSource ?? FORK.repoDid, branch: 'draft' }, createdAt: '2026-12-16T08:00:00Z' } }] })
         if (q.get('collection') !== 'org.tangled.track.ticket') return json(route, { records: [] })
         return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: ISSUES, cursor: '10' })
+      case 'org.tangled.git.getBranch':
+        return q.get('name') === 'main' ? json(route, { name: 'main', hash: COMMITS[0].hash, message: COMMITS[0].message, author: COMMITS[0].author, totalCommits: 2 }) : xrpcError(route, 'BranchNotFound')
       case 'org.tangled.git.listBranches':
         return json(route, { branches: [{ name: 'draft', oid: DRAFT_COMMIT.hash }, { name: 'main', oid: COMMITS[0].hash }], total: 2, defaultBranch: 'main' })
       case 'org.tangled.git.listCommits':
@@ -181,6 +183,20 @@ export async function serveHostedTangled(context, options = {}) {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST' } })
     record(route)
     return json(route, {})
+  })
+  return seen
+}
+
+export const TANGLED_API = 'https://api.tangled.org'
+
+/** Answers Tangled's merge call at api.tangled.org (`options.mergeFails` refuses it) and returns the requests seen, with their bodies and authorization. */
+export async function serveTangledApi(context, options = {}) {
+  const seen = []
+  await context.route(`${TANGLED_API}/**`, (route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST' } })
+    seen.push({ url: req.url(), authorization: req.headers().authorization ?? null, body: req.postData() ? JSON.parse(req.postData()) : null })
+    return options.mergeFails ? xrpcError(route, 'MergeConflict', 409) : json(route, {})
   })
   return seen
 }
