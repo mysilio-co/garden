@@ -49,6 +49,8 @@ test('when the merge is refused, Garden says so in a few words, links to the cha
   await link.waitFor({ timeout: 10000 })
   assert.equal(merges.length, 1)
   assert.match(await page.locator('.builder-preview-status').textContent(), /^Not approved: /)
+  const clipped = await page.locator('.builder-preview-status').evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+  assert.equal(clipped, false, 'the refusal is cut off')
   assert.equal(await link.getAttribute('href'), `https://tangled.org/${OWNER}/${SITE.name}/pulls/3`)
   assert.equal(await page.getByRole('group', { name: 'Site' }).getByRole('button', { name: 'Proposed', exact: true }).getAttribute('aria-pressed'), 'true')
   await context.close()
