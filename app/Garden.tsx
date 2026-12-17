@@ -29,7 +29,7 @@ import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
 import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite, type ProposalSource, type RepositoryWriter } from './GardenSite'
-import { addDeploySecret, createRepository } from '@/lib/tangled-write'
+import { createRepository } from '@/lib/tangled-write'
 import { knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
 import { HANDLE_RESOLVER, type OAuthSession } from '@/lib/oauth'
@@ -524,11 +524,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const made = await createRepository(session, { name, description })
       setSite((s) => ({ ...s, repository: { owner: did, name: made.name } }))
       setRepos(null)
-    },
-    addSecret: async (key, value) => {
-      const chosen = repos?.state === 'ready' ? repos.value.find((r) => r.owner === site.repository?.owner && r.name === site.repository?.name) : undefined
-      if (!chosen?.knot) throw new Error('No repository')
-      await addDeploySecret(session, { knot: chosen.knot, repoDid: chosen.repoDid }, key, value)
     },
   }
   const q = query.trim().toLowerCase()
