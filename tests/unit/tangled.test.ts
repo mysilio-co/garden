@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  asText, getFile, getIssue, getTree, listAllIssues, listBranches, listDeclarations, listIssues, openRepository, publicPds, readDeclaration, serviceEndpoint, sortIssues,
+  asText, getFile, getIssue, getTree, knotEndpoint, listAllIssues, listBranches, listDeclarations, listIssues, openRepository, publicPds, readDeclaration, serviceEndpoint, sortIssues,
   type Fetcher,
 } from '@/lib/tangled'
 import { parseRepositoryHash, repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
@@ -27,6 +27,16 @@ test("a repository's knot is the #tangled_knot service in its identity, with any
   assert.equal(serviceEndpoint(repoDoc, 'tangled_knot'), KNOT)
   assert.equal(serviceEndpoint({ service: [{ id: `${REPO}#tangled_knot`, serviceEndpoint: KNOT }] }, 'tangled_knot'), KNOT)
   assert.equal(serviceEndpoint({ service: [] }, 'tangled_knot'), null)
+})
+
+test("a knot is called at its endpoint's origin, plain http only on this machine", () => {
+  const doc = (endpoint: string) => ({ service: [{ id: '#tangled_knot', serviceEndpoint: endpoint }] })
+  assert.equal(knotEndpoint(doc(`${KNOT}/repo/r2gtlwcal4a3d57o4rmjp6gbae`)), KNOT)
+  assert.equal(knotEndpoint(doc('http://127.0.0.1:5555/repo/x')), 'http://127.0.0.1:5555')
+  assert.equal(knotEndpoint(doc('http://localhost:2583')), 'http://localhost:2583')
+  assert.equal(knotEndpoint(doc('http://knot.example.test/repo/x')), null)
+  assert.equal(knotEndpoint(doc('ftp://knot.example.test')), null)
+  assert.equal(knotEndpoint({ service: [] }), null)
 })
 
 test("declarations are read from the person's own account, every page, by name", async () => {

@@ -52,7 +52,7 @@ export function knotEndpoint(doc: DidDocument): string | null {
   if (!endpoint) return null
   try {
     const url = new URL(endpoint)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null
+    return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) ? url.origin : null
   } catch {
     return null
   }
