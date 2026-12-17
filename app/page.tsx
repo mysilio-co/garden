@@ -15,7 +15,7 @@ import {
   type OAuthSession,
 } from '@/lib/oauth'
 import { endSession } from '@/lib/session'
-import { afterSignIn, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
+import { afterSignIn, FULL_SCOPE, FULL_SCOPE_NO_GARDEN, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
 
 type State =
   | { kind: 'starting' }
@@ -99,6 +99,7 @@ export default function Home() {
         onSignOut={() => signOut(state.session)}
         requestPublishScope={() => requestScope(state.session, state.handle, serverWithoutSpaces() ? PUBLISH_SCOPE_NO_GARDEN : PUBLISH_SCOPE)}
         gardenOffered={!serverWithoutSpaces()}
+        requestRepositoryScope={() => requestScope(state.session, state.handle, serverWithoutSpaces() ? FULL_SCOPE_NO_GARDEN : FULL_SCOPE)}
         requestGardenScope={async () => {
           const info = await state.session.getTokenInfo(false).catch(() => null)
           const hasPublish = String(info?.scope ?? '').includes('repo:site.standard.document')

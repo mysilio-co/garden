@@ -8,6 +8,7 @@ import type { Repository } from '@/lib/tangled'
 import { repositoryHash } from '@/lib/tangled-routes'
 import { buildPreview, PREVIEW_SANDBOX, type Preview, type SiteFiles } from '@/lib/preview'
 import { unchangedSinceShown, type Proposal } from '@/lib/proposals'
+import { repositoryNameProblem } from '@/lib/tangled-write'
 
 export type GardenSite = {
   domain: string
@@ -279,9 +280,16 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatBackend }) {
   )
 }
 
-export function GardenSettings({ title, site, pubs, repos, onChange }: {
+export type RepositoryWriter = {
+  allowed: boolean | null
+  ask: () => void
+  create: (name: string, description: string) => Promise<void>
+  addSecret: (key: string, value: string) => Promise<void>
+}
+
+export function GardenSettings({ title, site, pubs, repos, onChange, writer }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
-  onChange: (site: GardenSite) => void
+  onChange: (site: GardenSite) => void; writer?: RepositoryWriter
 }) {
   const [agent, setAgent] = useState('')
   const confirmed = (repos ?? []).filter((r) => r.confirmed)
@@ -319,7 +327,9 @@ export function GardenSettings({ title, site, pubs, repos, onChange }: {
           <option value="">None</option>
           {confirmed.map((r) => <option key={`${r.owner}/${r.name}`} value={`${r.owner}/${r.name}`}>{r.name}</option>)}
         </select>
+        {writer ? <NewRepository writer={writer} suggested={domainOf(site.domain)} /> : null}
       </div>
+      {writer && site.repository ? <DeploySecret writer={writer} /> : null}
       <fieldset className="settings-field">
         <legend>Agents</legend>
         {site.agents.length ? (
@@ -347,5 +357,62 @@ export function GardenSettings({ title, site, pubs, repos, onChange }: {
         <a href="#/automations">Automations</a>
       </nav>
     </section>
+  )
+}
+
+function NewRepository({ writer, suggested }: { writer: RepositoryWriter; suggested: string }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  if (!open) return <p><button type="button" className="builder-reload" onClick={() => { setName(suggested); setOpen(true) }}>New repository</button></p>
+  const problem = repositoryNameProblem(name.trim())
+  return (
+    <form className="settings-subform" aria-label="New repository" onSubmit={async (e) => {
+      e.preventDefault()
+      if (problem || state.busy || !writer.allowed) return
+      setState({ busy: true })
+      try { await writer.create(name.trim(), description); setOpen(false); setState({ busy: false }) } catch (err) { setState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
+    }}>
+      <label htmlFor="new-repo-name">Name</label>
+      <input id="new-repo-name" className="ipt" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} />
+      <label htmlFor="new-repo-description">Description</label>
+      <input id="new-repo-description" className="ipt" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={140} />
+      {name && problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
+      {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
+      <div className="settings-actions">
+        <button type="button" className={btn()} onClick={() => { setOpen(false); setState({ busy: false }) }}>Cancel</button>
+        {writer.allowed === false
+          ? <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
+          : <button type="submit" className={btn('primary', { disabled: !!problem || state.busy })} disabled={!!problem || state.busy}>{state.busy ? 'Creating…' : 'Create'}</button>}
+      </div>
+    </form>
+  )
+}
+
+function DeploySecret({ writer }: { writer: RepositoryWriter }) {
+  const [key, setKey] = useState('')
+  const [value, setValue] = useState('')
+  const [state, setState] = useState<{ busy: boolean; saved?: string; error?: string }>({ busy: false })
+  return (
+    <form className="settings-subform settings-secret" aria-label="Deploy secret" onSubmit={async (e) => {
+      e.preventDefault()
+      if (!key.trim() || !value || state.busy || !writer.allowed) return
+      setState({ busy: true })
+      try { await writer.addSecret(key.trim(), value); setValue(''); setState({ busy: false, saved: key.trim() }) } catch (err) { setState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
+    }}>
+      <span className="settings-legend">Deploy secret</span>
+      <label htmlFor="secret-key">Key</label>
+      <input id="secret-key" className="ipt" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} />
+      <label htmlFor="secret-value">Value</label>
+      <input id="secret-value" className="ipt" type="password" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="new-password" spellCheck={false} />
+      {state.saved ? <p className="muted" role="status">Saved {state.saved}</p> : null}
+      {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
+      <div className="settings-actions">
+        {writer.allowed === false
+          ? <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
+          : <button type="submit" className={btn('primary', { disabled: !key.trim() || !value || state.busy })} disabled={!key.trim() || !value || state.busy}>{state.busy ? 'Saving…' : 'Save'}</button>}
+      </div>
+    </form>
   )
 }

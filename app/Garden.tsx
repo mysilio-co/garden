@@ -24,11 +24,12 @@ import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/
 import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { readAvatar } from '@/lib/profile'
-import { markServerWithoutSpaces } from '@/lib/scopes'
+import { grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite, type ProposalSource } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite, type ProposalSource, type RepositoryWriter } from './GardenSite'
+import { addDeploySecret, createRepository } from '@/lib/tangled-write'
 import { knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
 import type { OAuthSession } from '@/lib/oauth'
@@ -101,12 +102,13 @@ type Pub =
 
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true, chat, approveProposal }: {
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, requestRepositoryScope, gardenOffered = true, chat, approveProposal }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
   gardenOffered?: boolean
   chat?: ChatBackend
   approveProposal?: (p: Proposal) => Promise<void>
+  requestRepositoryScope?: () => void
 }) {
   const did = session.did
   const [avatarImage, setAvatarImage] = useState<Blob | null>(null)
@@ -128,6 +130,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   const [storeError, setStoreError] = useState<string | null>(null)
   const [pubs, setPubs] = useState<Publication[] | null>(null)
   const [site, setSite] = useState<GardenSite>(noSite)
+  const [canManageRepos, setCanManageRepos] = useState<boolean | null>(null)
+  useEffect(() => {
+    session.getTokenInfo(false).then((info) => setCanManageRepos(grantsRepositories(String(info.scope))), () => setCanManageRepos(false))
+  }, [session])
   const [canWrite, setCanWrite] = useState<boolean | null>(null)
 
   const [repos, setRepos] = useState<{ state: 'loading' } | { state: 'ready'; value: Repository[] } | { state: 'failed'; message: string } | null>(null)
@@ -505,6 +511,20 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       ...(approveProposal ? { approve: approveProposal } : {}),
     }
   }, [siteRepo?.knot, siteRepo?.repoDid, approveProposal])
+  const repositoryWriter: RepositoryWriter = {
+    allowed: canManageRepos,
+    ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestRepositoryScope?.() },
+    create: async (name, description) => {
+      const made = await createRepository(session, { name, description })
+      setSite((s) => ({ ...s, repository: { owner: did, name: made.name } }))
+      setRepos(null)
+    },
+    addSecret: async (key, value) => {
+      const chosen = repos?.state === 'ready' ? repos.value.find((r) => r.owner === site.repository?.owner && r.name === site.repository?.name) : undefined
+      if (!chosen?.knot) throw new Error('No repository')
+      await addDeploySecret(session, { knot: chosen.knot, repoDid: chosen.repoDid }, key, value)
+    },
+  }
   const q = query.trim().toLowerCase()
   const listed = live
     .filter((n) => {
@@ -624,7 +644,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           ) : null}
           {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chat} proposals={proposalSource} /> : null}
           {view.kind === 'garden-settings' ? (
-            <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite} />
+            <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite}
+              writer={requestRepositoryScope ? repositoryWriter : undefined} />
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">

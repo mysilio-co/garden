@@ -141,3 +141,42 @@ export async function declareRepositories(page) {
     window.harnessKeep()
   }, { owner: OWNER, repos: [SITE, DISPUTED] })
 }
+
+export const HOSTED_KNOT = 'https://knot1.tangled.sh'
+export const HOSTED_SPINDLE = 'https://spindle.tangled.network'
+export const NEW_REPO_DID = 'did:plc:harnessnewrepositoryxxx'
+
+/** Answers the hosted knot's createRepo (`options.createFails` refuses it), deleteRepo and mintToken, and the hosted spindle's addSecret; a repository it makes resolves through the identity directory. Returns the requests seen, with their bodies and authorization. */
+export async function serveHostedTangled(context, options = {}) {
+  const seen = []
+  const made = new Map()
+  const record = (route) => {
+    const req = route.request()
+    const entry = { method: req.method(), url: req.url(), authorization: req.headers().authorization ?? null, body: req.postData() ? JSON.parse(req.postData()) : null }
+    seen.push(entry)
+    return entry
+  }
+  await context.route(`${HOSTED_KNOT}/**`, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST' } })
+    const entry = record(route)
+    const method = new URL(entry.url).pathname.replace('/xrpc/', '')
+    if (method === 'org.tangled.repo.createRepo') {
+      if (options.createFails) return xrpcError(route, 'InvalidRequest')
+      made.set(NEW_REPO_DID, entry.body.name)
+      DIDS[NEW_REPO_DID] = didDoc(NEW_REPO_DID, [{ id: '#tangled_knot', type: 'TangledKnot', serviceEndpoint: HOSTED_KNOT }])
+      return json(route, { did: NEW_REPO_DID, key: 'zHarnessKey' })
+    }
+    if (method === 'org.tangled.repo.deleteRepo') { made.delete(entry.body.repo); return json(route, {}) }
+    if (method === 'org.tangled.repo.mintToken') return json(route, { token: `repo-token ${entry.body.repo} ${entry.body.aud} ${entry.body.lxm}` })
+    const repo = new URL(entry.url).searchParams.get('repo')
+    if (method === 'com.atproto.repo.getRecord' && made.has(repo)) return json(route, { uri: `at://${repo}/org.tangled.repo.manifest/self`, value: { $type: 'org.tangled.repo.manifest', description: '', declaration: { owner: OWNER, name: made.get(repo) } } })
+    if (method === 'com.atproto.repo.listRecords') return json(route, { records: [] })
+    return xrpcError(route, 'RepoNotFound')
+  })
+  await context.route(`${HOSTED_SPINDLE}/**`, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST' } })
+    record(route)
+    return json(route, {})
+  })
+  return seen
+}

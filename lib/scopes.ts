@@ -7,6 +7,17 @@ export const PUBLISH_COLLECTIONS = ['site.standard.publication', 'site.standard.
 export const PUBLISH_SCOPE = [SIGN_IN_SCOPE, ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
 
 export const PUBLISH_SCOPE_NO_GARDEN = ['atproto', ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
+export const REPOSITORY_SCOPES = [
+  'repo:org.tangled.repo.declaration',
+  'rpc:org.tangled.repo.createRepo?aud=*',
+  'rpc:org.tangled.repo.deleteRepo?aud=*',
+  'rpc:org.tangled.repo.mintToken?aud=*',
+  'rpc:org.tangled.secret.addSecret?aud=*',
+  'rpc:org.tangled.git.receivePack?aud=*',
+]
+export const FULL_SCOPE = [PUBLISH_SCOPE, ...REPOSITORY_SCOPES].join(' ')
+export const FULL_SCOPE_NO_GARDEN = [PUBLISH_SCOPE_NO_GARDEN, ...REPOSITORY_SCOPES].join(' ')
+export const grantsRepositories = (scope: string) => { const granted = scope.split(' '); return REPOSITORY_SCOPES.every((s) => granted.includes(s)) }
 const NO_GARDEN = 'garden:server-without-spaces'
 export const serverWithoutSpaces = () => { try { return localStorage.getItem(NO_GARDEN) === '1' } catch { return false } }
 export const markServerWithoutSpaces = () => { try { localStorage.setItem(NO_GARDEN, '1') } catch {} }

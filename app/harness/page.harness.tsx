@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
 import type { OAuthSession } from '@/lib/oauth'
-import { PUBLISH_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
+import { FULL_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 
 const DID = 'did:plc:harnessharnessharnessxx'
 
@@ -38,7 +38,7 @@ function fakeSession(): OAuthSession {
   const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   return {
     did: DID,
-    async getTokenInfo() { return { scope: PUBLISH_SCOPE } },
+    async getTokenInfo() { return { scope: FULL_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       if (offline) throw new TypeError('Failed to fetch')
       if (path.includes('com.atproto.repo.uploadBlob') && init?.body instanceof Blob) {
@@ -94,6 +94,17 @@ function fakeSession(): OAuthSession {
         const collection = new URL(path, 'http://x').searchParams.get('collection')
         return json({ records: [...repo.values()].filter((r) => r.uri.split('/')[3] === collection) })
       }
+      if (path.includes('com.atproto.server.getServiceAuth')) {
+        const q = new URL(path, 'http://x').searchParams
+        return json({ token: `harness-token ${q.get('aud')} ${q.get('lxm')}` })
+      }
+      if (path.includes('com.atproto.repo.createRecord')) {
+        const uri = `at://${DID}/${body.collection}/${body.rkey}`
+        if (repo.has(uri)) return new Response(JSON.stringify({ error: 'InvalidRequest', message: 'Record already exists' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        repo.set(uri, { uri, value: body.record })
+        keep()
+        return json({ uri, cid: 'bafyharness' })
+      }
       if (path.includes('putRecord')) {
         const uri = `at://${DID}/${body.collection}/${body.rkey}`
         repo.set(uri, { uri, value: body.record })
@@ -111,5 +122,6 @@ export default function Harness() {
   useEffect(() => setSession(fakeSession()), [])
   if (!session) return null
   return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()}
+    requestRepositoryScope={() => {}}
     approveProposal={async (p) => { window.harnessCalls.push({ path: 'harness.approve', body: p }); await new Promise((r) => setTimeout(r, 400)) }} />
 }

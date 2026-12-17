@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { siteOrigin } from './site-origin.mjs'
-import { PUBLISH_SCOPE } from '../lib/scopes.ts'
+import { FULL_SCOPE } from '../lib/scopes.ts'
 
 const origin = siteOrigin()
 const file = new URL('../public/oauth/client-metadata.json', import.meta.url)
@@ -13,7 +13,7 @@ if (!origin) {
     client_name: 'Mysilio Garden',
     client_uri: origin,
     redirect_uris: [`${origin}/`],
-    scope: PUBLISH_SCOPE,
+    scope: FULL_SCOPE,
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
     token_endpoint_auth_method: 'none',
