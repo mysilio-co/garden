@@ -10,7 +10,7 @@ import { repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
 import { useObjectUrl } from './legacy/CoverImage'
 import { btn, textLink } from './legacy/buttons'
 
-const PLC_DIRECTORY = process.env.NEXT_PUBLIC_PLC_DIRECTORY || 'https://plc.directory'
+export const PLC_DIRECTORY = process.env.NEXT_PUBLIC_PLC_DIRECTORY || 'https://plc.directory'
 export const publicFetch: Fetcher = (url) => fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
 
 type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; message: string }

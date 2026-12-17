@@ -6,6 +6,8 @@ import { btn } from './legacy/buttons'
 import type { Publication } from '@/lib/publish'
 import type { Repository } from '@/lib/tangled'
 import { repositoryHash } from '@/lib/tangled-routes'
+import { buildPreview, PREVIEW_SANDBOX, type Preview, type SiteFiles } from '@/lib/preview'
+import { unchangedSinceShown, type Proposal } from '@/lib/proposals'
 
 export type GardenSite = {
   domain: string
@@ -84,23 +86,139 @@ export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, sett
   )
 }
 
-export function WebsiteBuilder({ site, pubs, chat }: { site: GardenSite; pubs: Publication[] | null; chat?: ChatBackend }) {
+export type ProposalSource = {
+  list: () => Promise<Proposal[]>
+  pages: (p: Proposal) => Promise<string[]>
+  files: (p: Proposal) => Promise<SiteFiles>
+  approve?: (p: Proposal) => Promise<void>
+}
+
+type Shown = { proposal: Proposal; page: string; pages: string[]; preview: Preview }
+type Step = { kind: 'reading' } | { kind: 'none' } | { kind: 'failed'; message: string }
+  | { kind: 'proposed'; shown: Shown | null; building: boolean; problem?: string }
+  | { kind: 'approving'; shown: Shown } | { kind: 'deploying' }
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+export function WebsiteBuilder({ site, pubs, chat, proposals }: {
+  site: GardenSite; pubs: Publication[] | null; chat?: ChatBackend; proposals?: ProposalSource | null
+}) {
   const url = siteUrl(site, pubs)
+  const ownHost = typeof window === 'undefined' ? '' : window.location.host
+  const framed = url && hostOf(url) !== ownHost ? url : null
   const [reloads, setReloads] = useState(0)
+  const [view, setView] = useState<'proposed' | 'live'>('proposed')
+  const [step, setStep] = useState<Step>({ kind: proposals ? 'reading' : 'none' })
+  const [list, setList] = useState<Proposal[]>([])
+
+  async function show(source: ProposalSource, proposal: Proposal, page?: string) {
+    setStep({ kind: 'proposed', shown: null, building: true })
+    try {
+      const pages = await source.pages(proposal)
+      const chosen = page ?? pages[0] ?? 'index.html'
+      const preview = await buildPreview(await source.files(proposal), chosen)
+      setStep({ kind: 'proposed', shown: { proposal, page: chosen, pages, preview }, building: false })
+    } catch (e) {
+      setStep({ kind: 'proposed', shown: null, building: false, problem: messageOf(e) })
+    }
+  }
+
+  async function read(source: ProposalSource) {
+    setStep({ kind: 'reading' })
+    try {
+      const found = await source.list()
+      setList(found)
+      if (!found.length) { setStep({ kind: 'none' }); return }
+      setView('proposed')
+      await show(source, found[0])
+    } catch (e) {
+      setStep({ kind: 'failed', message: messageOf(e) })
+    }
+  }
+
+  useEffect(() => {
+    if (!proposals) { setStep({ kind: 'none' }); return }
+    read(proposals)
+  }, [proposals])
+
+  async function approve(shown: Shown) {
+    if (!proposals?.approve) return
+    setStep({ kind: 'approving', shown })
+    try {
+      const now = (await proposals.list()).find((p) => p.ticket === shown.proposal.ticket)
+      if (!unchangedSinceShown(now, shown.proposal)) {
+        if (now) { await show(proposals, now); setStep((s) => (s.kind === 'proposed' ? { ...s, problem: 'Changed. Review it again.' } : s)) }
+        else setStep({ kind: 'none' })
+        return
+      }
+      await proposals.approve(shown.proposal)
+      setStep({ kind: 'deploying' })
+      setView('live')
+      setReloads((n) => n + 1)
+    } catch (e) {
+      setStep({ kind: 'proposed', shown, building: false, problem: messageOf(e) })
+    }
+  }
+
+  const shown = step.kind === 'proposed' || step.kind === 'approving' ? step.shown : null
+  const hasProposal = step.kind === 'proposed' || step.kind === 'approving'
+  const showingProposed = hasProposal && view === 'proposed'
+
   return (
     <section className="builder" aria-label="Website builder">
       <h1 id="view-heading" tabIndex={-1} className="sr-only">Website</h1>
       <div className="builder-preview">
-        {url ? (
-          <>
-            <div className="builder-preview-bar">
-              <span className="builder-preview-address">{url}</span>
-              <button type="button" className="builder-reload" onClick={() => setReloads((n) => n + 1)}>Reload</button>
+        <div className="builder-preview-bar">
+          {hasProposal ? (
+            <div className="builder-switch" role="group" aria-label="Site">
+              <button type="button" aria-pressed={view === 'proposed'} onClick={() => setView('proposed')}>Proposed</button>
+              <button type="button" aria-pressed={view === 'live'} onClick={() => setView('live')}>Live</button>
             </div>
-            <iframe key={reloads} className="builder-frame" src={url} title={`${hostOf(url)} preview`}
-              sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" />
-          </>
+          ) : null}
+          {showingProposed && shown && shown.pages.length > 1 ? (
+            <>
+              <label htmlFor="builder-page" className="sr-only">Page</label>
+              <select id="builder-page" className="builder-page" value={shown.page}
+                onChange={(e) => proposals && show(proposals, shown.proposal, e.target.value)}>
+                {shown.pages.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </>
+          ) : null}
+          {!showingProposed && framed ? <span className="builder-preview-address">{framed}</span> : null}
+          <span className="builder-preview-status" role="status">
+            {step.kind === 'reading' ? 'Reading…' : step.kind === 'deploying' ? 'Deploying' : step.kind === 'failed' ? step.message
+              : step.kind === 'proposed' && step.building ? 'Building the preview…' : step.kind === 'proposed' && step.problem ? step.problem : ''}
+          </span>
+          {showingProposed && shown?.preview.missing.length ? (
+            <span className="builder-missing" title={shown.preview.missing.join('\n')}>{shown.preview.missing.length} not shown</span>
+          ) : null}
+          {showingProposed ? (
+            <button type="button" className={btn('primary', { size: 'sm', disabled: !proposals?.approve || !shown || step.kind === 'approving' })}
+              disabled={!proposals?.approve || !shown || step.kind === 'approving'} onClick={() => shown && approve(shown)}>
+              {step.kind === 'approving' ? 'Approving…' : 'Approve'}
+            </button>
+          ) : framed ? (
+            <button type="button" className="builder-reload" onClick={() => setReloads((n) => n + 1)}>Reload</button>
+          ) : null}
+        </div>
+        {showingProposed ? (
+          shown ? (
+            <iframe key={`${shown.proposal.head}:${shown.page}`} className="builder-frame" srcDoc={shown.preview.html}
+              title="Proposed site preview" sandbox={PREVIEW_SANDBOX} referrerPolicy="no-referrer" />
+          ) : <p className="builder-empty muted">{step.kind === 'proposed' && step.problem ? 'No preview' : '…'}</p>
+        ) : framed ? (
+          <iframe key={reloads} className="builder-frame" src={framed} title={`${hostOf(framed)} preview`}
+            sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" />
         ) : <p className="builder-empty muted">No website</p>}
+        {list.length > 1 && hasProposal ? (
+          <div className="builder-proposals">
+            <label htmlFor="builder-proposal">Change</label>
+            <select id="builder-proposal" className="ipt" value={shown?.proposal.ticket ?? ''}
+              onChange={(e) => { const p = list.find((x) => x.ticket === e.target.value); if (p && proposals) { setView('proposed'); show(proposals, p) } }}>
+              {list.map((p) => <option key={p.ticket} value={p.ticket}>{p.title || p.ticket.split('/').pop()}</option>)}
+            </select>
+          </div>
+        ) : null}
       </div>
       <Chat site={site} chat={chat} />
     </section>

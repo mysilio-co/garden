@@ -30,9 +30,18 @@ const TREES = {
     src: [{ name: 'about.md', mode: FILE, size: 26, lastCommit: COMMITS[0] }],
   },
   draft: {
-    '': [{ name: 'README.md', mode: FILE, size: 20, lastCommit: DRAFT_COMMIT }],
+    '': [
+      { name: 'about', mode: FOLDER, size: 0, lastCommit: DRAFT_COMMIT },
+      { name: 'README.md', mode: FILE, size: 20, lastCommit: DRAFT_COMMIT },
+      { name: 'index.html', mode: FILE, size: 400, lastCommit: DRAFT_COMMIT },
+      { name: 'site.css', mode: FILE, size: 300, lastCommit: DRAFT_COMMIT },
+      { name: 'logo.png', mode: FILE, size: 68, lastCommit: DRAFT_COMMIT },
+    ],
+    about: [{ name: 'index.html', mode: FILE, size: 200, lastCommit: DRAFT_COMMIT }],
   },
 }
+const REFS = { [DRAFT_COMMIT.hash]: 'draft', [COMMITS[0].hash]: 'main' }
+export const PROPOSED = { ticket: `at://${SITE.repoDid}/org.tangled.track.ticket/3`, head: DRAFT_COMMIT.hash, base: COMMITS[0].hash }
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M8AAAMBAQAY3Y2wAAAAAElFTkSuQmCC'
 export const BLOBS = {
   main: {
@@ -41,7 +50,13 @@ export const BLOBS = {
     'logo.png': Buffer.from(PNG_1PX, 'base64'),
     'font.woff2': Buffer.from([0, 1, 2, 3, 4, 5]),
   },
-  draft: { 'README.md': '# Draft header\n' },
+  draft: {
+    'README.md': '# Draft header\n',
+    'index.html': '<!doctype html><html><head><title>Field notes</title><link rel="stylesheet" href="site.css"><script>document.title = "ran"</script></head><body><header><img src="logo.png" alt="" width="48" height="48"><h1>Field notes</h1><nav><a href="about/">About</a> <a href="https://example.org/">Elsewhere</a></nav></header><main><h2>Walk on the ridge</h2><p>Cold morning. The creek is running again.</p><img src="https://example.org/tracker.png" alt=""></main></body></html>',
+    'site.css': 'body{margin:0;font:18px/1.5 Georgia,serif;background:#f4e6cf;color:#2b2b2b}header{display:flex;gap:16px;align-items:center;padding:32px 40px;background:#b5652b;color:#fff}header h1{margin:0}nav a{color:#fff;margin-right:12px}main{padding:24px 40px}main h2{color:#8a4b2a}',
+    'logo.png': Buffer.from(PNG_1PX, 'base64'),
+    'about/index.html': '<!doctype html><html><head><link rel="stylesheet" href="../site.css"></head><body><main><h2>About</h2><p>Walks, by season.</p></main></body></html>',
+  },
 }
 
 const ticket = (n, title, state, createdAt, extra = {}) => ({
@@ -83,7 +98,7 @@ export async function serveTangled(context, options = {}) {
     const method = url.pathname.replace('/xrpc/', '')
     const repo = q.get('repo')
     if (!MANIFESTS[repo]) return xrpcError(route, 'RepoNotFound')
-    const ref = q.get('ref') === 'HEAD' || !q.get('ref') ? 'main' : q.get('ref')
+    const ref = q.get('ref') === 'HEAD' || !q.get('ref') ? 'main' : REFS[q.get('ref')] ?? q.get('ref')
     switch (method) {
       case 'com.atproto.repo.getRecord':
         if (q.get('collection') === 'org.tangled.repo.manifest') return json(route, { uri: `at://${repo}/org.tangled.repo.manifest/self`, value: MANIFESTS[repo] })
@@ -93,6 +108,7 @@ export async function serveTangled(context, options = {}) {
         }
         return xrpcError(route, 'RecordNotFound')
       case 'com.atproto.repo.listRecords':
+        if (q.get('collection') === 'org.tangled.review.patch') return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: options.noProposal ? [] : [{ uri: `at://${SITE.repoDid}/org.tangled.review.patch/bafypatch1`, cid: 'bafypatch1', value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head: PROPOSED.head, source: { repo: SITE.repoDid, branch: 'draft' }, createdAt: '2026-12-16T08:00:00Z' } }] })
         if (q.get('collection') !== 'org.tangled.track.ticket') return json(route, { records: [] })
         return q.get('cursor') ? json(route, { records: [] }) : json(route, { records: ISSUES, cursor: '10' })
       case 'org.tangled.git.listBranches':

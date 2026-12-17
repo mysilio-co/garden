@@ -110,5 +110,6 @@ export default function Harness() {
   const [session, setSession] = useState<OAuthSession | null>(null)
   useEffect(() => setSession(fakeSession()), [])
   if (!session) return null
-  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()} />
+  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()}
+    approveProposal={async (p) => { window.harnessCalls.push({ path: 'harness.approve', body: p }); await new Promise((r) => setTimeout(r, 400)) }} />
 }

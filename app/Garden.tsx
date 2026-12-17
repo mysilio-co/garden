@@ -15,7 +15,7 @@ import { CoverImageButton, useObjectUrl } from './legacy/CoverImage'
 import { btn, inlineLink, textLink } from './legacy/buttons'
 import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
-import { listRepositories, RepositoriesView, RepositoryView } from './Repositories'
+import { listRepositories, PLC_DIRECTORY, publicFetch, RepositoriesView, RepositoryView } from './Repositories'
 import { parseRepositoryHash, repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
 import type { Repository } from '@/lib/tangled'
 import { contentText, type Content } from '@/lib/leaflet'
@@ -28,7 +28,9 @@ import { markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type ChatBackend, type GardenMode, type GardenSite, type ProposalSource } from './GardenSite'
+import { knotOf, listProposals, type Proposal } from '@/lib/proposals'
+import { knotFiles, listPages } from '@/lib/preview'
 import type { OAuthSession } from '@/lib/oauth'
 
 type View = { kind: 'home' } | { kind: 'today' } | { kind: 'note'; rkey: string } | { kind: 'title'; name: string } | { kind: 'compost' }
@@ -99,11 +101,12 @@ type Pub =
 
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true, chat }: {
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, gardenOffered = true, chat, approveProposal }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
   gardenOffered?: boolean
   chat?: ChatBackend
+  approveProposal?: (p: Proposal) => Promise<void>
 }) {
   const did = session.did
   const [avatarImage, setAvatarImage] = useState<Blob | null>(null)
@@ -484,11 +487,24 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
   const section = sectionOf(view)
   useEffect(() => {
-    if ((section !== 'repositories' && view.kind !== 'garden-settings') || repos) return
+    if ((section !== 'repositories' && view.kind !== 'garden-settings' && view.kind !== 'website') || repos) return
     setRepos({ state: 'loading' })
     listRepositories((path) => session.fetchHandler(path, { method: 'GET' }), did)
       .then((value) => setRepos({ state: 'ready', value }), (e) => setRepos({ state: 'failed', message: e instanceof Error ? e.message : String(e) }))
   }, [section, view.kind, repos, session, did])
+  const siteRepo = repos?.state === 'ready' && site.repository
+    ? repos.value.find((r) => r.confirmed && r.owner === site.repository?.owner && r.name === site.repository?.name) ?? null : null
+  const proposalSource = useMemo<ProposalSource | null>(() => {
+    if (!siteRepo?.knot) return null
+    const knot = siteRepo.knot
+    const knotFor = async (p: Proposal) => (p.sourceRepo === siteRepo.repoDid ? knot : (await knotOf(p.sourceRepo, PLC_DIRECTORY, publicFetch)) ?? knot)
+    return {
+      list: () => listProposals(knot, siteRepo.repoDid, publicFetch),
+      pages: async (p) => listPages(await knotFor(p), p.sourceRepo, p.head, publicFetch),
+      files: async (p) => knotFiles(await knotFor(p), p.sourceRepo, p.head, publicFetch),
+      ...(approveProposal ? { approve: approveProposal } : {}),
+    }
+  }, [siteRepo?.knot, siteRepo?.repoDid, approveProposal])
   const q = query.trim().toLowerCase()
   const listed = live
     .filter((n) => {
@@ -606,7 +622,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode}
               onMode={(m) => go({ kind: m === 'website' ? 'website' : 'home' })} settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
           ) : null}
-          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chat} /> : null}
+          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chat} proposals={proposalSource} /> : null}
           {view.kind === 'garden-settings' ? (
             <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite} />
           ) : null}
