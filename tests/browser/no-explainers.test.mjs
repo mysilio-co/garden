@@ -2,8 +2,17 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
 
-const MOST_WORDS = 8
-const KEPT = []
+const MOST_WORDS = 4
+const KEPT = [
+  "This browser won't keep notes.",
+  'Kept in this browser only.',
+  'Edit name, address or description',
+  'Give the publication a name.',
+  /^Last Edited: /,
+  /^Field notes\S* · \d+ notes?$/,
+  /^Publish the site for Field notes(Not running)?$/,
+]
+const kept = (t) => KEPT.some((k) => (typeof k === 'string' ? k === t : k.test(t)))
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -47,7 +56,7 @@ async function explainers(page) {
   })
   const sentences = (t) => t.split(/[.!?](?:\s|$)/).filter((s) => s.trim()).length
   const words = (t) => t.split(' ').length
-  return [...new Set(blocks)].filter((t) => !KEPT.includes(t) && (words(t) > MOST_WORDS || sentences(t) > 1))
+  return [...new Set(blocks)].filter((t) => !kept(t) && (words(t) > MOST_WORDS || sentences(t) > 1))
 }
 
 function screens() {
