@@ -12,6 +12,7 @@ export const REPOSITORY_SCOPES = [
   'repo:org.tangled.repo.declaration?action=create',
   `rpc:org.tangled.repo.createRepo?aud=${HOSTED_KNOT_AUDIENCE}`,
   `rpc:org.tangled.git.receivePack?aud=${HOSTED_KNOT_AUDIENCE}`,
+  'rpc:org.tangled.repo.mintToken?aud=*',
 ]
 export const FULL_SCOPE = [PUBLISH_SCOPE, ...REPOSITORY_SCOPES].join(' ')
 export const FULL_SCOPE_NO_GARDEN = [PUBLISH_SCOPE_NO_GARDEN, ...REPOSITORY_SCOPES].join(' ')

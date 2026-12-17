@@ -89,7 +89,7 @@ test('a name the knot would refuse is caught before anything is sent', async () 
   await context.close()
 })
 
-test.todo("the deploy secret goes to the hosted spindle with a token the knot mints for the repository, and never to the person's server or the page", async () => {
+test("the deploy secret goes to the hosted spindle with a token the knot mints for the repository, and never to the person's server or the page", async () => {
   const { page, context, hosted } = await settings()
   await createRepository(page)
   await form(page, 'New repository').waitFor({ state: 'detached', timeout: 10000 })
