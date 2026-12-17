@@ -32,7 +32,7 @@ async function builder(options = {}) {
 test("Approve merges the shown version from the agent's copy into the branch head read for the preview, with a push token for the hosted knot", async () => {
   const { page, context, merges } = await builder()
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
-  await page.getByRole('status').filter({ hasText: 'Deploying' }).waitFor({ timeout: 10000 })
+  await page.getByRole('status').filter({ hasText: /^Approved$/ }).waitFor({ timeout: 10000 })
   assert.equal(merges.length, 1, `${merges.length} merge calls`)
   assert.equal(new URL(merges[0].url).pathname, '/xrpc/org.tangled.temp.git.mergeCommit')
   assert.equal(merges[0].authorization, 'Bearer harness-token did:web:knot1.tangled.sh#tangled_knot org.tangled.git.receivePack')

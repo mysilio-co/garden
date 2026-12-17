@@ -64,7 +64,6 @@ export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, sett
           {pub ? <span className="garden-band-name"><a className="garden-band-pub" href={`#/publications/${pub.uri.split('/').pop()}`}>{pub.name}</a>{pub.description ? <span className="muted"> · {pub.description}</span> : null}</span> : null}
           <span className="garden-band-facts">
             {site.repository ? <a className="garden-band-chip" title="Repository" href={repositoryHash({ owner: site.repository.owner, name: site.repository.name, tab: 'files', ref: null, path: '' })}>{site.repository.name}</a> : null}
-            {url ? <span className="garden-band-deploy"><span className="muted">Last deploy</span> <span>—</span></span> : null}
             {site.agents.length ? (
               <span className="garden-band-agents" aria-label={`${site.agents.length} ${site.agents.length === 1 ? 'agent' : 'agents'}`}>
                 {site.agents.slice(0, 5).map((a) => <span key={a} className="garden-band-agent" title={a}>{initialsOf(a)}</span>)}
@@ -98,7 +97,7 @@ export type ProposalSource = {
 type Shown = { proposal: Proposal; page: string; pages: string[]; preview: Preview; targetHead: string }
 type Step = { kind: 'reading' } | { kind: 'none' } | { kind: 'failed'; message: string }
   | { kind: 'proposed'; shown: Shown | null; building: boolean; problem?: string; approveFailed?: boolean }
-  | { kind: 'approving'; shown: Shown } | { kind: 'deploying' }
+  | { kind: 'approving'; shown: Shown } | { kind: 'approved' }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -154,7 +153,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
         return
       }
       await proposals.approve(shown.proposal, shown.targetHead)
-      setStep({ kind: 'deploying' })
+      setStep({ kind: 'approved' })
       setView('live')
       setReloads((n) => n + 1)
     } catch (e) {
@@ -188,7 +187,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
           ) : null}
           {!showingProposed && framed ? <span className="builder-preview-address">{framed}</span> : null}
           <span className="builder-preview-status" role="status">
-            {step.kind === 'reading' ? 'Reading…' : step.kind === 'deploying' ? 'Deploying' : step.kind === 'failed' ? step.message
+            {step.kind === 'reading' ? 'Reading…' : step.kind === 'approved' ? 'Approved' : step.kind === 'failed' ? step.message
               : step.kind === 'proposed' && step.building ? 'Building the preview…' : step.kind === 'proposed' && step.problem ? step.problem : ''}
           </span>
           {showingProposed && shown?.preview.missing.length ? (

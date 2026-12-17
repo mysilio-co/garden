@@ -106,11 +106,11 @@ test('Live shows the live site, and Proposed brings the change back', async () =
   await context.close()
 })
 
-test('Approve sends exactly the version previewed, then shows the live site deploying', async () => {
+test('Approve sends exactly the version previewed, then says it is approved and shows the live site', async () => {
   const { page, context } = await builder()
   await frameEl(page).waitFor({ timeout: 15000 })
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
-  await page.getByRole('status').filter({ hasText: 'Deploying' }).waitFor({ timeout: 5000 })
+  await page.getByRole('status').filter({ hasText: /^Approved$/ }).waitFor({ timeout: 5000 })
   const sent = await approvals(page)
   assert.equal(sent.length, 1)
   assert.equal(sent[0].head, PROPOSED.head)

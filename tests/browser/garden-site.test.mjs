@@ -85,7 +85,7 @@ test('settings take a domain, cut to its host, and list agents with no duplicate
   await agents.getByRole('button', { name: `Remove ${AGENT}` }).waitFor()
   assert.equal(await agents.getByRole('button', { name: `Remove ${AGENT}` }).count(), 1, 'the same agent was listed twice')
   assert.equal(await band(page).getByRole('link', { name: new RegExp(DOMAIN.replace('.', '\\.')) }).getAttribute('href'), `https://${DOMAIN}/`)
-  assert.match(await band(page).innerText(), /Last deploy/)
+  assert.doesNotMatch(await band(page).innerText(), /deploy/i)
   assert.ok(await band(page).getByLabel('1 agent').isVisible())
   await agents.getByRole('button', { name: `Remove ${AGENT}` }).click()
   await agents.getByRole('button', { name: `Remove ${AGENT}` }).waitFor({ state: 'detached' })

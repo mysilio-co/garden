@@ -164,7 +164,6 @@ a.garden-band-domain:hover { text-decoration: underline; }
 }
 .builder-reload { min-height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-800); font-size: 0.8rem; font-weight: 600; }
 .builder-reload:hover { border-color: var(--my-green); color: var(--my-green); }
-.garden-band-deploy { font-size: 0.75rem; }
 .garden-band-toggle button:focus-visible, .garden-band-settings:focus-visible { outline: 2px solid var(--my-green); outline-offset: 2px; }
 a.garden-band-chip { text-decoration: none; }
 a.garden-band-chip:hover, .garden-band-pub:hover { text-decoration: underline; }
