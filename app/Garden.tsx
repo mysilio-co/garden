@@ -261,13 +261,18 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const n = pending ? ns.find((x) => x.rkey === pending) : undefined
       if (n) { setView({ kind: 'note', rkey: n.rkey }); window.location.hash = `#/note/${n.rkey}`; startPublish(n) }
     }).catch((e: unknown) => setStoreError(e instanceof Error ? e.message : String(e)))
-    const onHash = (e?: Event) => { if (e) focusAfter.current = true; setView(readHash()) }
+    const onHash = (e?: Event) => {
+      if (e && window.location.hash !== wentTo.current) focusAfter.current = true
+      wentTo.current = null
+      setView(readHash())
+    }
     onHash()
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [did])
 
   const focusAfter = useRef(false)
+  const wentTo = useRef<string | null>(null)
   const go = (v: View) => {
     const leaving = view.kind === 'note' ? notesRef.current.find((n) => n.rkey === view.rkey) : undefined
     const leftUntitledAndEmpty = !!leaving && !leaving.title.trim() && isEmpty(leaving) && !leaving.publishedAt && !(v.kind === 'note' && v.rkey === leaving.rkey)
@@ -277,6 +282,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       if (leaving.garden) removeFromGarden(session, leaving.rkey, leaving.garden).catch(failed)
     }
     focusAfter.current = true
+    wentTo.current = hashOf(v)
     window.location.hash = hashOf(v)
     setView(v)
   }
