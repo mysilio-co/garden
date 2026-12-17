@@ -6,7 +6,6 @@ import Garden from './Garden'
 import Login from './legacy/Login'
 import { Loader } from './legacy/elements'
 import {
-  PUBLISH_SCOPE,
   SIGN_IN_SCOPE,
   knownHandle,
   makeClient,
@@ -15,7 +14,7 @@ import {
   type OAuthSession,
 } from '@/lib/oauth'
 import { endSession } from '@/lib/session'
-import { afterSignIn, FULL_SCOPE, FULL_SCOPE_NO_GARDEN, grantsGarden, markAskedForGarden, markServerWithoutSpaces, PUBLISH_SCOPE_NO_GARDEN, retryScopeAfterStartError, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
+import { afterSignIn, grantsGarden, keepGranted, markAskedForGarden, markServerWithoutSpaces, retryScopeAfterStartError, scopeToAsk, serverWithoutSpaces, signInScope, takeAskedForGarden } from '@/lib/scopes'
 
 type State =
   | { kind: 'starting' }
@@ -83,10 +82,11 @@ export default function Home() {
     }
   }
 
-  async function requestScope(session: OAuthSession, handle: string | null, scope: string) {
+  async function requestScope(session: OAuthSession, handle: string | null, scopeFor: (granted: string) => string) {
     const c = client.current
     if (!c) return
     const who = handle ?? session.did
+    const scope = scopeFor(await session.getTokenInfo(false).then((info) => String(info.scope ?? ''), () => ''))
     if (grantsGarden(scope)) markAskedForGarden()
     await c.signIn(who, { state: who, scope })
   }
@@ -97,14 +97,10 @@ export default function Home() {
         session={state.session}
         handle={state.handle}
         onSignOut={() => signOut(state.session)}
-        requestPublishScope={() => requestScope(state.session, state.handle, serverWithoutSpaces() ? PUBLISH_SCOPE_NO_GARDEN : PUBLISH_SCOPE)}
+        requestPublishScope={() => requestScope(state.session, state.handle, (granted) => scopeToAsk('publish', granted, serverWithoutSpaces()))}
         gardenOffered={!serverWithoutSpaces()}
-        requestRepositoryScope={() => requestScope(state.session, state.handle, serverWithoutSpaces() ? FULL_SCOPE_NO_GARDEN : FULL_SCOPE)}
-        requestGardenScope={async () => {
-          const info = await state.session.getTokenInfo(false).catch(() => null)
-          const hasPublish = String(info?.scope ?? '').includes('repo:site.standard.document')
-          await requestScope(state.session, state.handle, hasPublish ? PUBLISH_SCOPE : SIGN_IN_SCOPE)
-        }}
+        requestRepositoryScope={() => requestScope(state.session, state.handle, (granted) => scopeToAsk('repositories', granted, serverWithoutSpaces()))}
+        requestGardenScope={() => requestScope(state.session, state.handle, (granted) => keepGranted(SIGN_IN_SCOPE, granted, false))}
       />
     )
   }

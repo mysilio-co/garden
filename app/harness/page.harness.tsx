@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
 import type { OAuthSession } from '@/lib/oauth'
-import { FULL_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
+import { FULL_SCOPE, SIGN_IN_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 
 const DID = 'did:plc:harnessharnessharnessxx'
 
@@ -41,7 +41,7 @@ function fakeSession(): OAuthSession {
   const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   return {
     did: DID,
-    async getTokenInfo() { return { scope: FULL_SCOPE } },
+    async getTokenInfo() { return { scope: new URLSearchParams(window.location.search).get('scope') === 'signin' ? SIGN_IN_SCOPE : FULL_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       if (offline) throw new TypeError('Failed to fetch')
       if (path.includes('com.atproto.repo.uploadBlob') && init?.body instanceof Blob) {

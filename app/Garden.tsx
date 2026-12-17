@@ -28,7 +28,7 @@ import { grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type RepositoryWriter } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter } from './GardenSite'
 import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
 import { addDeploySecret, createRepository, mergeChange } from '@/lib/tangled-write'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
@@ -543,6 +543,11 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       await addDeploySecret(session, { knot: chosen.knot, repoDid: chosen.repoDid }, key, value)
     },
   }
+  const publicationWriter: PublicationWriter = {
+    allowed: canWrite,
+    ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestPublishScope() },
+    create: async (p) => { const made = await createPublication(session, p); await loadPubs(); return made.uri },
+  }
   const memberWriter: MemberWriter = {
     add: async (id) => {
       const [did] = await agentDids([id])
@@ -673,7 +678,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chatTransport ? { transport: chatTransport, askGrant: requestGardenScope } : null} proposals={proposalSource} /> : null}
           {view.kind === 'garden-settings' ? (
             <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite}
-              writer={requestRepositoryScope ? repositoryWriter : undefined} members={chatTransport ? memberWriter : undefined} />
+              writer={requestRepositoryScope ? repositoryWriter : undefined} members={chatTransport ? memberWriter : undefined} publisher={publicationWriter} />
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">

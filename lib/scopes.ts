@@ -16,6 +16,20 @@ export const REPOSITORY_SCOPES = [
 ]
 export const FULL_SCOPE = [PUBLISH_SCOPE, ...REPOSITORY_SCOPES].join(' ')
 export const FULL_SCOPE_NO_GARDEN = [PUBLISH_SCOPE_NO_GARDEN, ...REPOSITORY_SCOPES].join(' ')
+/** What a later ask asks for: the scope the feature needs, plus whatever the session already holds that the client still declares. */
+export function scopeToAsk(kind: 'publish' | 'repositories', granted: string, withoutSpaces: boolean): string {
+  const wanted = kind === 'publish' ? (withoutSpaces ? PUBLISH_SCOPE_NO_GARDEN : PUBLISH_SCOPE) : (withoutSpaces ? FULL_SCOPE_NO_GARDEN : FULL_SCOPE)
+  return keepGranted(wanted, granted, withoutSpaces)
+}
+
+/** The scope wanted, with each declared part of the granted scope added back, so a second consent never narrows the first. */
+export function keepGranted(wanted: string, granted: string, withoutSpaces: boolean): string {
+  const declared = new Set(FULL_SCOPE.split(' '))
+  const out = wanted.split(' ').filter(Boolean)
+  for (const s of granted.split(' ')) if (s && declared.has(s) && !out.includes(s) && !(withoutSpaces && s.startsWith('space:'))) out.push(s)
+  return out.join(' ')
+}
+
 export const grantsRepositories = (scope: string) => { const granted = scope.split(' '); return REPOSITORY_SCOPES.every((s) => granted.includes(s)) }
 const NO_GARDEN = 'garden:server-without-spaces'
 export const serverWithoutSpaces = () => { try { return localStorage.getItem(NO_GARDEN) === '1' } catch { return false } }

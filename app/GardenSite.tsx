@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CogIcon, ExternalLinkIcon } from '@heroicons/react/outline'
 import { btn } from './legacy/buttons'
-import type { Publication } from '@/lib/publish'
+import { checkPublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { Repository } from '@/lib/tangled'
 import { repositoryHash } from '@/lib/tangled-routes'
 import { buildPreview, PREVIEW_SANDBOX, type Preview, type SiteFiles } from '@/lib/preview'
@@ -310,11 +310,13 @@ export type RepositoryWriter = {
   addSecret: (key: string, value: string) => Promise<void>
 }
 
+export type PublicationWriter = { allowed: boolean | null; ask: () => void; create: (p: NewPublication) => Promise<string> }
+
 export type MemberWriter = { add: (id: string) => Promise<string>; remove: (did: string) => Promise<void> }
 
-export function GardenSettings({ title, site, pubs, repos, onChange, writer, members }: {
+export function GardenSettings({ title, site, pubs, repos, onChange, writer, members, publisher }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
-  onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter
+  onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter
 }) {
   const [agent, setAgent] = useState('')
   const [memberState, setMemberState] = useState<{ busy: boolean; error?: string }>({ busy: false })
@@ -355,6 +357,7 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
           <option value="">None</option>
           {(pubs ?? []).map((p) => <option key={p.uri} value={p.uri}>{hostOf(p.url)} · {p.name}</option>)}
         </select>
+        {publisher ? <NewPublicationForm writer={publisher} domain={domainOf(site.domain)} onMade={(uri) => onChange({ ...site, publication: uri })} /> : null}
       </div>
       <div className="settings-field">
         <label htmlFor="garden-repository">Repository</label>
@@ -397,6 +400,37 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
         <a href="#/automations">Automations</a>
       </nav>
     </section>
+  )
+}
+
+function NewPublicationForm({ writer, domain, onMade }: { writer: PublicationWriter; domain: string; onMade: (uri: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<NewPublication>({ name: '', url: '', description: '' })
+  const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  if (!open) return <p><button type="button" className="builder-reload" onClick={() => { setDraft({ name: '', url: domain ? `https://${domain}` : '', description: '' }); setOpen(true) }}>New publication</button></p>
+  const problem = checkPublication(draft)
+  return (
+    <form className="settings-subform" aria-label="New publication" onSubmit={async (e) => {
+      e.preventDefault()
+      if (problem || state.busy || !writer.allowed) return
+      setState({ busy: true })
+      try { onMade(await writer.create(draft)); setOpen(false); setState({ busy: false }) } catch (err) { setState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
+    }}>
+      <label htmlFor="new-pub-name">Name</label>
+      <input id="new-pub-name" className="ipt" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} autoComplete="off" />
+      <label htmlFor="new-pub-url">Web address</label>
+      <input id="new-pub-url" className="ipt" value={draft.url} placeholder="https://example.com" inputMode="url" autoCapitalize="none" spellCheck={false} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
+      <label htmlFor="new-pub-description">Description</label>
+      <input id="new-pub-description" className="ipt" value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+      {(draft.name || draft.url) && problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
+      {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
+      <div className="settings-actions">
+        <button type="button" className={btn()} onClick={() => { setOpen(false); setState({ busy: false }) }}>Cancel</button>
+        {writer.allowed === false
+          ? <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
+          : <button type="submit" className={btn('primary', { disabled: !!problem || state.busy })} disabled={!!problem || state.busy}>{state.busy ? 'Creating…' : 'Create'}</button>}
+      </div>
+    </form>
   )
 }
 
