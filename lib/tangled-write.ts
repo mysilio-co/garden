@@ -6,8 +6,8 @@ const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: '
 
 export const HOSTED_KNOT = 'https://knot1.tangled.sh'
 export const HOSTED_SPINDLE = 'https://spindle.tangled.network'
-/** The repository a site's new repository is cloned from, so it starts with a commit and a branch a proposal can target; null until it exists. */
-export const SITE_STARTER: string | null = null
+/** The repository a site's new repository is cloned from, so it starts with a commit and a branch a proposal can target. */
+export const SITE_STARTER = 'did:plc:z5d5oihihim55ejgwloosjvh'
 export const DEFAULT_BRANCH = 'main'
 
 const REPO_TOKEN_SECONDS = 55
