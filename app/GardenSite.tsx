@@ -5,6 +5,7 @@ import { CogIcon, ExternalLinkIcon } from '@heroicons/react/outline'
 import { btn } from './legacy/buttons'
 import type { Publication } from '@/lib/publish'
 import type { Repository } from '@/lib/tangled'
+import { repositoryHash } from '@/lib/tangled-routes'
 
 export type GardenSite = {
   domain: string
@@ -58,9 +59,9 @@ export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, sett
           {url ? (
             <a className="garden-band-domain" href={url} target="_blank" rel="noopener noreferrer">{domain}<ExternalLinkIcon className="h-4 w-4" aria-hidden="true" /></a>
           ) : <span className="garden-band-domain muted">No website</span>}
-          {pub ? <span className="garden-band-name">{pub.name}{pub.description ? <span className="muted"> · {pub.description}</span> : null}</span> : null}
+          {pub ? <span className="garden-band-name"><a className="garden-band-pub" href={`#/publications/${pub.uri.split('/').pop()}`}>{pub.name}</a>{pub.description ? <span className="muted"> · {pub.description}</span> : null}</span> : null}
           <span className="garden-band-facts">
-            {site.repository ? <span className="garden-band-chip" title="Repository">{site.repository.name}</span> : null}
+            {site.repository ? <a className="garden-band-chip" title="Repository" href={repositoryHash({ owner: site.repository.owner, name: site.repository.name, tab: 'files', ref: null, path: '' })}>{site.repository.name}</a> : null}
             {url ? <span className="garden-band-deploy"><span className="muted">Last deploy</span> <span>—</span></span> : null}
             {site.agents.length ? (
               <span className="garden-band-agents" aria-label={`${site.agents.length} ${site.agents.length === 1 ? 'agent' : 'agents'}`}>
@@ -222,6 +223,11 @@ export function GardenSettings({ title, site, pubs, repos, onChange }: {
           <button type="submit" className={btn()} disabled={!agent.trim()}>Add</button>
         </form>
       </fieldset>
+      <nav className="settings-links" aria-label="Garden">
+        <a href="#/publications">Publications</a>
+        <a href="#/repositories">Repositories</a>
+        <a href="#/automations">Automations</a>
+      </nav>
     </section>
   )
 }

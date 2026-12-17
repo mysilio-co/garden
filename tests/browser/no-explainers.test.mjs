@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch, toGardens, openPublish, ready } from './helpers.mjs'
+import { serve, launch, toGardens, openPublish, ready, openFromGarden } from './helpers.mjs'
 
 const MOST_WORDS = 4
 const KEPT = [
@@ -124,9 +124,9 @@ test('the Publish dialog, Publications and Automations explain nothing, empty or
   const look = screens()
   const { page, context } = await open()
   await ready(page)
-  await navButton(page, 'Publications').click()
+  await openFromGarden(page, 'Publications')
   await look(page, 'Publications, empty')
-  await navButton(page, 'Automations').click()
+  await openFromGarden(page, 'Automations')
   await look(page, 'Automations, empty')
   await newNote(page, 'Moss', 'Green.')
   await openPublish(page, 'A publication…')
@@ -138,11 +138,11 @@ test('the Publish dialog, Publications and Automations explain nothing, empty or
   await page.getByRole('button', { name: 'Done' }).waitFor()
   await look(page, 'the Publish dialog after publishing')
   await page.getByRole('button', { name: 'Done' }).click()
-  await navButton(page, 'Publications').click()
+  await openFromGarden(page, 'Publications')
   await look(page, 'Publications, with one')
   await page.locator('main').getByRole('button', { name: 'Field notes' }).first().click()
   await look(page, 'a publication')
-  await navButton(page, 'Automations').click()
+  await openFromGarden(page, 'Automations')
   await look(page, 'Automations, with a publication')
   look.none()
   await context.close()
@@ -152,7 +152,7 @@ test('Repositories and the compost explain nothing', async () => {
   const look = screens()
   const { page, context } = await open()
   await ready(page)
-  await navButton(page, 'Repositories').click()
+  await openFromGarden(page, 'Repositories')
   await look(page, 'Repositories')
   await navButton(page, 'Compost').click()
   await look(page, 'the compost')

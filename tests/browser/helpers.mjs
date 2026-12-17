@@ -84,3 +84,13 @@ export function solidColourPng(width, height, rgb) {
   const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3).fill(Buffer.from(rgb))])
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.concat(Array(height).fill(row)))), chunk('IEND', Buffer.alloc(0))])
 }
+
+/** Opens Publications, Repositories or Automations as a garden reaches them: the garden's header, then Settings. */
+export async function openFromGarden(page, name) {
+  await toGardens(page)
+  await page.locator('.garden-band').getByRole('link', { name: 'Settings', exact: true }).click()
+  const link = page.getByRole('navigation', { name: 'Garden' }).getByRole('link', { name, exact: true })
+  await link.waitFor()
+  await link.click()
+  await page.waitForTimeout(300)
+}

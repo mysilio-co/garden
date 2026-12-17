@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import NoteEditor from './NoteEditor'
-import { BookOpenIcon, CodeIcon, HomeIcon, LightningBoltIcon } from '@heroicons/react/outline'
+import { HomeIcon } from '@heroicons/react/outline'
 import LeftNavLayout, { NewButton, type NavItem } from './legacy/LeftNavLayout'
 import GardenHeader from './legacy/GardenHeader'
 import NoteHeader from './legacy/NoteHeader'
@@ -261,7 +261,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       const n = pending ? ns.find((x) => x.rkey === pending) : undefined
       if (n) { setView({ kind: 'note', rkey: n.rkey }); window.location.hash = `#/note/${n.rkey}`; startPublish(n) }
     }).catch((e: unknown) => setStoreError(e instanceof Error ? e.message : String(e)))
-    const onHash = () => setView(readHash())
+    const onHash = (e?: Event) => { if (e) focusAfter.current = true; setView(readHash()) }
     onHash()
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -511,13 +511,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       name: 'Gardens', icon: HomeIcon, onClick: () => go({ kind: 'home' }),
       current: section === 'garden' && view.kind !== 'home' && view.kind !== 'compost' && view.kind !== 'website' && view.kind !== 'garden-settings' && !current,
       subItems: [
-        { name: theGarden.title, current: view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings' || (!!current && !current.compostedAt), onClick: () => go({ kind: 'home' }) },
+        { name: theGarden.title, current: view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings' || section !== 'garden' || (!!current && !current.compostedAt), onClick: () => go({ kind: 'home' }) },
         { name: 'Compost', current: view.kind === 'compost' || !!current?.compostedAt, onClick: () => go({ kind: 'compost' }) },
       ],
     },
-    { name: 'Publications', icon: BookOpenIcon, current: section === 'publications', onClick: () => go({ kind: 'publications' }) },
-    { name: 'Repositories', icon: CodeIcon, current: section === 'repositories', onClick: () => go({ kind: 'repositories' }) },
-    { name: 'Automations', icon: LightningBoltIcon, current: section === 'automations', onClick: () => go({ kind: 'automations' }) },
   ]
   const sideNote = 'side-note text-xs text-gray-200 mt-3'
   const below = (

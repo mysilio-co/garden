@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch, toGardens, openPublish, ready, solidColourPng } from './helpers.mjs'
+import { serve, launch, toGardens, openPublish, ready, solidColourPng, openFromGarden } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -290,16 +290,19 @@ test('on a short screen the Publish dialog fits, and scrolls inside to its Publi
 
 const section = (page, name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
 
-test('the left nav has Garden, Publications and Automations, and each opens with focus on its heading', async () => {
+test('the left nav has Gardens and no Publications, Repositories or Automations; each of those opens from the garden with focus on its heading', async () => {
   const { page, context } = await open()
-  for (const [name, heading] of [['Publications', 'Publications'], ['Automations', 'Automations'], ['Gardens', 'Personal']]) {
-    await section(page, name).click()
-    await page.waitForTimeout(100)
-    const markedCurrent = name === 'Gardens' ? section(page, 'Personal') : section(page, name)
-    assert.equal(await markedCurrent.getAttribute('aria-current'), 'page')
+  for (const name of ['Publications', 'Repositories', 'Automations']) assert.equal(await section(page, name).count(), 0, `the nav has ${name}`)
+  for (const name of ['Publications', 'Automations']) {
+    await openFromGarden(page, name)
+    assert.equal(await section(page, 'Personal').getAttribute('aria-current'), 'page')
     assert.equal(await active(page), 'view-heading')
-    assert.equal(await page.locator('#view-heading').innerText(), heading)
+    assert.equal(await page.locator('#view-heading').innerText(), name)
   }
+  await section(page, 'Gardens').click()
+  await page.waitForTimeout(100)
+  assert.equal(await section(page, 'Personal').getAttribute('aria-current'), 'page')
+  assert.equal(await page.locator('#view-heading').innerText(), 'Personal')
   await context.close()
 })
 
@@ -315,12 +318,12 @@ test('Publications lists a publication made by Publish, with its note; Automatio
   await page.getByText('Published in').waitFor()
   await page.getByRole('button', { name: 'Done' }).click()
   const before = (await writes(page)).length
-  await section(page, 'Publications').click()
+  await openFromGarden(page, 'Publications')
   await page.getByRole('button', { name: 'Mysilience' }).first().click()
   await page.waitForTimeout(200)
   assert.equal(await page.locator('#view-heading').innerText(), 'Mysilience')
   assert.match(await page.locator('main').innerText(), /https:\/\/example\.test\/blog[\s\S]*Notes in it[\s\S]*Moss/)
-  await section(page, 'Automations').click()
+  await openFromGarden(page, 'Automations')
   await page.waitForTimeout(200)
   const flows = page.locator('.flow-list li')
   assert.equal(await flows.count(), 1)
@@ -331,7 +334,7 @@ test('Publications lists a publication made by Publish, with its note; Automatio
 
 test('a publication made or edited in Publications is written only on Create or Save, under the same key when edited', async () => {
   const { page, context } = await open()
-  await section(page, 'Publications').click()
+  await openFromGarden(page, 'Publications')
   await page.getByRole('button', { name: 'New publication' }).click()
   const create = page.getByRole('button', { name: 'Create' })
   assert.ok(await create.isDisabled())
@@ -355,10 +358,10 @@ test('a publication made or edited in Publications is written only on Create or 
   await context.close()
 })
 
-test('the three sections fit and work at the five sizes, through the drawer', async () => {
+test('the Gardens section fits and works at the five sizes, through the drawer', async () => {
   for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 466, height: 678 }, { width: 626, height: 890 }, { width: 890, height: 626 }]) {
     const { page, context } = await open(viewport)
-    for (const name of ['Gardens', 'Publications', 'Automations']) {
+    for (const name of ['Gardens']) {
       if (!(await page.getByRole('dialog').isVisible().catch(() => false))) { await page.getByRole('button', { name: 'Open sidebar' }).click(); await page.waitForTimeout(400) }
       const item = page.getByRole('dialog').getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true })
       const b = await item.boundingBox()
@@ -911,12 +914,12 @@ test('nothing in Publications or Automations says Garden builds a site', async (
   await page.getByText('Published in').waitFor()
   await page.getByRole('button', { name: 'Done' }).click()
   const builds = /Garden (builds|will build)|builds and publishes it|Builds the site/i
-  await section(page, 'Publications').click()
+  await openFromGarden(page, 'Publications')
   await page.locator('main').getByRole('button', { name: 'Field notes' }).first().click()
   await page.waitForTimeout(300)
   const pub = await page.locator('main').innerText()
   assert.doesNotMatch(pub, builds)
-  await section(page, 'Automations').click()
+  await openFromGarden(page, 'Automations')
   await page.waitForTimeout(300)
   const auto = await page.locator('main').innerText()
   assert.doesNotMatch(auto, builds)

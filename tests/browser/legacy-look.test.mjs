@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch, ready } from './helpers.mjs'
+import { serve, launch, ready, openFromGarden } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -38,7 +38,7 @@ test("the wordmark is legacy's logo-and-text image at the sidebar's top left, 17
 test("nav items are legacy's: 16 px medium, gray-200, a 24 px icon each, the current one on gray-400", async () => {
   const { page, context } = await open()
   const nav = page.getByRole('navigation', { name: 'Sections' }).first()
-  for (const name of ['Gardens', 'Publications', 'Automations']) {
+  for (const name of ['Gardens']) {
     const item = nav.getByRole('button', { name, exact: true })
     assert.equal(await style(item, 'fontSize'), '16px', `${name} size`)
     assert.equal(await style(item, 'fontWeight'), '500', `${name} weight`)
@@ -53,7 +53,7 @@ test("nav items are legacy's: 16 px medium, gray-200, a 24 px icon each, the cur
 
 test("a page without a garden has legacy's DefaultHeader: the gradient bar with the page title, and the New pill at the top right", async () => {
   const { page, context } = await open()
-  await page.getByRole('navigation', { name: 'Sections' }).first().getByRole('button', { name: 'Publications', exact: true }).click()
+  await openFromGarden(page, 'Publications')
   await page.waitForTimeout(400)
   const bar = page.locator('.garden-bar')
   assert.match(await style(bar.locator('.bg-header-gradient').first(), 'backgroundImage'), /gradient/)

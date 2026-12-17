@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { serve, launch, ready } from './helpers.mjs'
+import { serve, launch, ready, openFromGarden } from './helpers.mjs'
 
 let server, browser
 before(async () => { server = await serve(); browser = await launch() })
@@ -142,20 +142,7 @@ const clickable = (scope, name) => scope.getByRole('button', { name, exact: true
 const folder = (scope, name) => scope.getByRole('button', { name: new RegExp(`^${name}( \\(folder\\))?$`) }).or(scope.getByRole('link', { name: new RegExp(`^${name}( \\(folder\\))?$`) })).first()
 
 async function openRepositories(page) {
-  const entry = clickable(page, 'Repositories')
-  const drawerButton = page.getByRole('button', { name: 'Open sidebar' }).filter({ visible: true }).first()
-  await Promise.race([
-    entry.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
-    drawerButton.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
-  ])
-  if (await entry.isVisible().catch(() => false)) await entry.click()
-  else if (await drawerButton.isVisible().catch(() => false)) {
-    await drawerButton.click()
-    const inDrawer = clickable(page.getByRole('dialog'), 'Repositories')
-    await inDrawer.waitFor({ timeout: 5000 }).catch(() => assert.fail('the drawer has no Repositories entry'))
-    await inDrawer.click()
-  } else assert.fail('the nav has no Repositories entry')
-  await page.waitForTimeout(300)
+  await openFromGarden(page, 'Repositories')
 }
 
 async function openRepository(page, name) {
