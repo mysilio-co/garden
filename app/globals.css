@@ -187,5 +187,4 @@ a.garden-band-chip:hover, .garden-band-pub:hover { text-decoration: underline; }
 .settings-subform { display: flex; flex-direction: column; gap: 6px; max-width: 32rem; margin-top: var(--space-2); padding: 12px; border: 1px solid var(--gray-200); border-radius: var(--rounded-lg); background: var(--gray-50); }
 .settings-legend { font-size: 0.875rem; font-weight: 600; color: var(--gray-800); }
 .settings-actions { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: 4px; }
-.settings-secret { margin: var(--space-4) 0; }
 .builder-preview-status { white-space: normal; overflow: visible; flex: 1 1 12rem; }

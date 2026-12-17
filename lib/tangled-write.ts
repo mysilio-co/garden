@@ -10,7 +10,6 @@ export const HOSTED_SPINDLE = 'https://spindle.tangled.network'
 export const SITE_STARTER = 'did:plc:z5d5oihihim55ejgwloosjvh'
 export const DEFAULT_BRANCH = 'main'
 
-const REPO_TOKEN_SECONDS = 55
 const DESCRIPTION_LIMIT = 140
 
 export type Signer = {
@@ -86,18 +85,6 @@ export async function createRepository(signer: Signer, input: { name: string; de
     throw new RepositoryError(`${name} is on ${new URL(knot).host} but not declared in your account: ${e instanceof Error ? e.message : String(e)}`)
   }
   return { name, repoDid: made.did }
-}
-
-export async function addDeploySecret(signer: Signer, target: { knot: string; repoDid: string }, key: string, value: string,
-  post: Poster = postPublicly, spindle = HOSTED_SPINDLE): Promise<void> {
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new RepositoryError('Letters, numbers and underscores, not starting with a number.')
-  if (!value) throw new RepositoryError('A value is needed.')
-  const lxm = 'org.tangled.secret.addSecret'
-  const { token } = await call<{ token?: string }>(post, target.knot, 'org.tangled.repo.mintToken', await serviceToken(signer, target.repoDid, 'org.tangled.repo.mintToken'), {
-    repo: target.repoDid, aud: serviceDidForHost(spindle), lxm, exp: Math.floor(Date.now() / 1000) + REPO_TOKEN_SECONDS,
-  })
-  if (!token) throw new RepositoryError(`${new URL(target.knot).host} gave no token.`)
-  await call(post, spindle, lxm, token, { repo: target.repoDid, key, value })
 }
 
 export const TANGLED_API = 'https://api.tangled.org'

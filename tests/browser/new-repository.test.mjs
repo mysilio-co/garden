@@ -4,7 +4,6 @@ import { serve, launch, ready, toGardens } from './helpers.mjs'
 import { serveTangled, serveHostedTangled, HOSTED_KNOT, HOSTED_SPINDLE, NEW_REPO_DID, OWNER } from './tangled-fixtures.mjs'
 
 const DOMAIN = 'example.test'
-const SECRET = 'cf-token-value-never-shown-7f3a'
 const STARTER = 'did:plc:sitestarterrepoxxxxxxxxxx'
 
 let server, browser
@@ -90,27 +89,13 @@ test('a name the knot would refuse is caught before anything is sent', async () 
   await context.close()
 })
 
-test("the deploy secret goes to the hosted spindle with a token the knot mints for the repository, and never to the person's server or the page", async () => {
+test('a new repository brings no deploy secret form, and nothing goes to the spindle', async () => {
   const { page, context, hosted } = await settings()
   await createRepository(page)
   await form(page, 'New repository').waitFor({ state: 'detached', timeout: 10000 })
-  const f = form(page, 'Deploy secret')
-  await f.getByLabel('Key').fill('CLOUDFLARE_API_TOKEN')
-  await f.getByLabel('Value').fill(SECRET)
-  assert.equal(await f.getByLabel('Value').getAttribute('type'), 'password')
-  await f.getByRole('button', { name: 'Save', exact: true }).click()
-  await f.getByText('Saved CLOUDFLARE_API_TOKEN').waitFor({ timeout: 10000 })
-  assert.equal(await f.getByLabel('Value').inputValue(), '', 'the value stayed in the field')
-  const mint = hosted.find((e) => xrpc(e) === 'org.tangled.repo.mintToken')
-  assert.ok(mint && mint.url.startsWith(HOSTED_KNOT), 'no repository token was minted on the knot')
-  assert.equal(mint.body.repo, NEW_REPO_DID)
-  const add = hosted.find((e) => xrpc(e) === 'org.tangled.secret.addSecret')
-  assert.ok(add && add.url.startsWith(HOSTED_SPINDLE), 'addSecret did not go to the hosted spindle')
-  assert.equal(add.authorization, `Bearer repo-token ${NEW_REPO_DID} ${mint.body.aud} ${mint.body.lxm}`)
-  assert.deepEqual({ repo: add.body.repo, key: add.body.key, value: add.body.value }, { repo: NEW_REPO_DID, key: 'CLOUDFLARE_API_TOKEN', value: SECRET })
-  assert.equal(hosted.filter((e) => JSON.stringify(e).includes(SECRET)).length, 1, 'the value went to more than the one spindle call')
-  assert.doesNotMatch(JSON.stringify(await page.evaluate(() => window.harnessCalls)), new RegExp(SECRET), "the value reached the person's server")
-  assert.doesNotMatch(await page.content(), new RegExp(SECRET), 'the value is in the page')
+  await page.locator('.garden-band-chip', { hasText: DOMAIN }).waitFor({ timeout: 10000 })
+  assert.equal(await page.getByText(/secret|token|deploy key/i).count(), 0)
+  assert.equal(hosted.filter((e) => e.url.startsWith(HOSTED_SPINDLE)).length, 0)
   await context.close()
 })
 

@@ -152,7 +152,7 @@ export const HOSTED_KNOT = 'https://knot1.tangled.sh'
 export const HOSTED_SPINDLE = 'https://spindle.tangled.network'
 export const NEW_REPO_DID = 'did:plc:harnessnewrepositoryxxx'
 
-/** Answers the hosted knot's createRepo (`options.createFails` refuses it), deleteRepo and mintToken, and the hosted spindle's addSecret; a repository it makes resolves through the identity directory. Returns the requests seen, with their bodies and authorization. */
+/** Answers the hosted knot's createRepo (`options.createFails` refuses it) and deleteRepo, and records anything sent to the hosted spindle; a repository it makes resolves through the identity directory. Returns the requests seen, with their bodies and authorization. */
 export async function serveHostedTangled(context, options = {}) {
   const seen = []
   const made = new Map()
@@ -173,7 +173,6 @@ export async function serveHostedTangled(context, options = {}) {
       return json(route, { did: NEW_REPO_DID, key: 'zHarnessKey' })
     }
     if (method === 'org.tangled.repo.deleteRepo') { made.delete(entry.body.repo); return json(route, {}) }
-    if (method === 'org.tangled.repo.mintToken') return json(route, { token: `repo-token ${entry.body.repo} ${entry.body.aud} ${entry.body.lxm}` })
     const repo = new URL(entry.url).searchParams.get('repo')
     if (method === 'com.atproto.repo.getRecord' && made.has(repo)) return json(route, { uri: `at://${repo}/org.tangled.repo.manifest/self`, value: { $type: 'org.tangled.repo.manifest', description: '', declaration: { owner: OWNER, name: made.get(repo) } } })
     if (method === 'com.atproto.repo.listRecords') return json(route, { records: [] })

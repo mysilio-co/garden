@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDeploySecret, createRepository, mergeChange, repositoryNameProblem, serviceDidForHost, type Poster, type Signer } from '@/lib/tangled-write'
+import { createRepository, mergeChange, repositoryNameProblem, serviceDidForHost, type Poster, type Signer } from '@/lib/tangled-write'
 
 const OWNER = 'did:plc:ownerownerownerownerowne'
 const NEW = 'did:plc:newrepositorynewreposito'
@@ -28,7 +28,6 @@ function poster() {
     const body = JSON.parse(String(init.body))
     posts.push({ url, auth: new Headers(init.headers).get('authorization') ?? '', body })
     if (url.endsWith('createRepo')) return json({ did: NEW, key: 'z' })
-    if (url.endsWith('mintToken')) return json({ token: `repo ${body.repo} ${body.aud} ${body.lxm}` })
     return json({})
   }
   return { post, posts }
@@ -72,19 +71,6 @@ test('when the account refuses the declaration, the repository stays on the knot
   const { post, posts } = poster()
   await assert.rejects(createRepository(s, { name: 'site' }, post, KNOT, SPINDLE), /^Error: site is on knot\.example\.test but not declared in your account: .*Record already exists/)
   assert.deepEqual(posts.map((p) => p.url.split('/').pop()), ['org.tangled.repo.createRepo'])
-})
-
-test("a deploy secret goes to the spindle with a token the knot mints for the repository, never the person's own", async () => {
-  const { s } = signer()
-  const { post, posts } = poster()
-  await addDeploySecret(s, { knot: KNOT, repoDid: NEW }, 'DEPLOY_TOKEN', 'v', post, SPINDLE)
-  assert.equal(posts[0].auth, `Bearer t ${NEW} org.tangled.repo.mintToken`)
-  assert.equal(posts[0].body.aud, 'did:web:spindle.example.test')
-  assert.equal(posts[1].url, `${SPINDLE}/xrpc/org.tangled.secret.addSecret`)
-  assert.equal(posts[1].auth, `Bearer repo ${NEW} did:web:spindle.example.test org.tangled.secret.addSecret`)
-  assert.deepEqual(posts[1].body, { repo: NEW, key: 'DEPLOY_TOKEN', value: 'v' })
-  await assert.rejects(addDeploySecret(s, { knot: KNOT, repoDid: NEW }, '1BAD', 'v', post, SPINDLE))
-  await assert.rejects(addDeploySecret(s, { knot: KNOT, repoDid: NEW }, 'OK', '', post, SPINDLE))
 })
 
 test('Approve merges exactly the shown version into the branch head that was read, by a push token for the hosted knot', async () => {
