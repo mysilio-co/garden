@@ -51,10 +51,20 @@ test('a new repository is made on the knot with the spindle, by a token for that
   assert.deepEqual(made, { name: 'Site.one', repoDid: NEW })
   assert.equal(posts[0].url, `${KNOT}/xrpc/org.tangled.repo.createRepo`)
   assert.equal(posts[0].auth, 'Bearer t did:web:knot.example.test#tangled_knot org.tangled.repo.createRepo')
-  assert.deepEqual({ ...posts[0].body, createdAt: 'x' }, { name: 'Site.one', createdAt: 'x', spindle: 'did:web:spindle.example.test', description: 'Mine' })
+  assert.deepEqual({ ...posts[0].body, createdAt: 'x' }, { name: 'Site.one', createdAt: 'x', spindle: 'did:web:spindle.example.test', defaultBranch: 'main', description: 'Mine' })
   const declared = calls.find((c) => c.path.includes('createRecord'))?.body as Record<string, unknown>
   assert.deepEqual({ ...declared, record: { ...(declared.record as object), createdAt: 'x' } },
     { repo: OWNER, collection: 'org.tangled.repo.declaration', rkey: 'site.one', record: { $type: 'org.tangled.repo.declaration', repo: NEW, createdAt: 'x' } })
+})
+
+test('a new repository given a starter is cloned from it on the knot, so it starts with a commit on main', async () => {
+  const { s } = signer()
+  const { post, posts } = poster()
+  await createRepository(s, { name: 'site', source: 'did:plc:starterstarterstarterst' }, post, KNOT, SPINDLE)
+  assert.deepEqual(posts[0].body.source, { $type: 'org.tangled.repo.defs#sourceTangled', did: 'did:plc:starterstarterstarterst' })
+  assert.equal(posts[0].body.defaultBranch, 'main')
+  await createRepository(s, { name: 'other', source: null }, post, KNOT, SPINDLE)
+  assert.equal('source' in posts[1].body, false)
 })
 
 test('when the account refuses the declaration, the repository stays on the knot, named in the error, and nothing is deleted', async () => {

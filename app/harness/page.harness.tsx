@@ -142,6 +142,7 @@ export default function Harness() {
   if (!session) return null
   return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()}
     requestRepositoryScope={() => {}}
+    siteStarter={new URLSearchParams(window.location.search).get('starter')}
     chatMemberReader={async (space, repo) => (window.harnessChatReplies ?? []).filter((r) => r.repo === repo)
       .map((r) => ({ uri: `${space}/${repo}/place.stream.chat.message/${r.rkey}`, cid: `bafyreply${r.rkey}`, repo, value: r.value }))}
     approveProposal={new URLSearchParams(window.location.search).has('merge') ? undefined

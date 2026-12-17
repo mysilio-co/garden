@@ -30,7 +30,7 @@ import { canPublish, checkPublication, createPublication, listPublications, post
 import type { LinkItem } from '@/lib/extensions'
 import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter } from './GardenSite'
 import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
-import { addDeploySecret, createRepository, mergeChange } from '@/lib/tangled-write'
+import { addDeploySecret, createRepository, mergeChange, SITE_STARTER } from '@/lib/tangled-write'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
 import { HANDLE_RESOLVER, type OAuthSession } from '@/lib/oauth'
@@ -103,12 +103,13 @@ type Pub =
 
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, requestRepositoryScope, gardenOffered = true, chatMemberReader, approveProposal }: {
+export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, requestRepositoryScope, gardenOffered = true, chatMemberReader, approveProposal, siteStarter = SITE_STARTER }: {
   session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
   requestGardenScope: () => void
   gardenOffered?: boolean
   chatMemberReader?: MemberReader
   approveProposal?: (p: Proposal, targetHead: string) => Promise<void>
+  siteStarter?: string | null
   requestRepositoryScope?: () => void
 }) {
   const did = session.did
@@ -533,7 +534,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     allowed: canManageRepos,
     ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestRepositoryScope?.() },
     create: async (name, description) => {
-      const made = await createRepository(session, { name, description })
+      const made = await createRepository(session, { name, description, source: siteStarter })
       setSite((s) => ({ ...s, repository: { owner: did, name: made.name } }))
       setRepos(null)
     },

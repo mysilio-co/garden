@@ -6,6 +6,9 @@ const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: '
 
 export const HOSTED_KNOT = 'https://knot1.tangled.sh'
 export const HOSTED_SPINDLE = 'https://spindle.tangled.network'
+/** The repository a site's new repository is cloned from, so it starts with a commit and a branch a proposal can target; null until it exists. */
+export const SITE_STARTER: string | null = null
+export const DEFAULT_BRANCH = 'main'
 
 const REPO_TOKEN_SECONDS = 55
 const DESCRIPTION_LIMIT = 140
@@ -61,7 +64,7 @@ async function call<T>(post: Poster, base: string, method: string, token: string
   return answer<T>(response, new URL(base).host)
 }
 
-export async function createRepository(signer: Signer, input: { name: string; description?: string }, post: Poster = postPublicly,
+export async function createRepository(signer: Signer, input: { name: string; description?: string; source?: string | null }, post: Poster = postPublicly,
   knot = HOSTED_KNOT, spindle = HOSTED_SPINDLE, knotAudience = HOSTED_KNOT_AUDIENCE): Promise<{ name: string; repoDid: string }> {
   const name = input.name.trim()
   const problem = repositoryNameProblem(name)
@@ -70,7 +73,8 @@ export async function createRepository(signer: Signer, input: { name: string; de
   if (description && [...description].length > DESCRIPTION_LIMIT) throw new RepositoryError(`At most ${DESCRIPTION_LIMIT} characters of description.`)
   const createdAt = new Date().toISOString()
   const made = await call<{ did?: string }>(post, knot, 'org.tangled.repo.createRepo', await serviceToken(signer, knotAudience, 'org.tangled.repo.createRepo'), {
-    name, createdAt, spindle: serviceDidForHost(spindle), ...(description ? { description } : {}),
+    name, createdAt, spindle: serviceDidForHost(spindle), defaultBranch: DEFAULT_BRANCH, ...(description ? { description } : {}),
+    ...(input.source ? { source: { $type: 'org.tangled.repo.defs#sourceTangled', did: input.source } } : {}),
   })
   if (!made.did) throw new RepositoryError(`${new URL(knot).host} made no repository.`)
   try {
