@@ -601,7 +601,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           ) : null}
           {view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings' ? (
             <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode}
-              contentHref="#/" websiteHref="#/website" settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
+              onMode={(m) => go({ kind: m === 'website' ? 'website' : 'home' })} settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
           ) : null}
           {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chat} /> : null}
           {view.kind === 'garden-settings' ? (

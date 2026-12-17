@@ -126,8 +126,8 @@ a.garden-band-domain:hover { text-decoration: underline; }
 .garden-band-agents .garden-band-agent:first-child { margin-left: 0; }
 .garden-band-controls { display: flex; align-items: center; gap: 12px; }
 .garden-band-toggle { display: inline-flex; border: 1px solid var(--gray-300); border-radius: 999px; padding: 3px; background: var(--gray-100); }
-.garden-band-toggle a { min-width: 88px; min-height: 36px; display: inline-grid; place-items: center; padding: 0 12px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: var(--gray-800); text-decoration: none; }
-.garden-band-toggle a[aria-current="page"] { background: var(--my-green); color: #fff; }
+.garden-band-toggle button { min-width: 88px; border: 0; background: transparent; cursor: pointer; min-height: 36px; display: inline-grid; place-items: center; padding: 0 12px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: var(--gray-800); text-decoration: none; }
+.garden-band-toggle button[aria-pressed="true"] { background: var(--my-green); color: #fff; }
 .garden-band-settings { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: var(--gray-800); text-decoration: none; border: 1px solid var(--gray-300); }
 .garden-band-settings[aria-current="page"] { border-color: var(--my-green); color: var(--my-green); }
 .builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--space-4); height: calc(100vh - 260px); min-height: 480px; }
@@ -160,7 +160,9 @@ a.garden-band-domain:hover { text-decoration: underline; }
   .builder { grid-template-columns: 1fr; height: auto; }
   .builder-preview { height: 60vh; }
   .builder-chat { height: 60vh; }
-  .garden-band-toggle a { min-width: 72px; }
+  .garden-band-toggle button { min-width: 72px; }
 }
 .builder-reload { min-height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--gray-300); background: var(--white); color: var(--gray-800); font-size: 0.8rem; font-weight: 600; }
 .builder-reload:hover { border-color: var(--my-green); color: var(--my-green); }
+.garden-band-deploy { font-size: 0.75rem; }
+.garden-band-toggle button:focus-visible, .garden-band-settings:focus-visible { outline: 2px solid var(--my-green); outline-offset: 2px; }
