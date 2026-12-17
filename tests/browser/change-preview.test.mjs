@@ -10,10 +10,10 @@ let server, browser
 before(async () => { server = await serve(); browser = await launch() })
 after(async () => { await browser?.close(); server?.close() })
 
-async function builder({ noProposal = false, domain = true, viewport = { width: 1360, height: 768 }, agents = [AGENT], ticketEditor, patchSource } = {}) {
+async function builder({ noProposal = false, domain = true, siteAnswers = true, viewport = { width: 1360, height: 768 }, agents = [AGENT], ticketEditor, patchSource } = {}) {
   const context = await browser.newContext({ viewport })
   const seen = await serveTangled(context, { noProposal, ticketEditor, patchSource })
-  await context.route(`https://${DOMAIN}/**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><h1>Live site</h1>' }))
+  await context.route(`https://${DOMAIN}/**`, (route) => siteAnswers ? route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><h1>Live site</h1>' }) : route.abort('namenotresolved'))
   const requests = []
   const page = await context.newPage()
   page.on('request', (r) => requests.push({ url: r.url(), frame: r.frame()?.name?.() ?? '', fromPreview: r.frame() !== page.mainFrame() && r.frame()?.url?.() === 'about:srcdoc' }))
@@ -135,6 +135,15 @@ test('a proposal that changed after it was shown is not approved; Garden asks fo
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
   await page.getByRole('status').filter({ hasText: 'Changed. Review it again.' }).waitFor({ timeout: 5000 })
   assert.deepEqual(await approvals(page), [], 'a changed proposal was approved')
+  await context.close()
+})
+
+test('with nothing proposed and no site answering at the domain, the frame shows the empty state, never the address', async () => {
+  const { page, context } = await builder({ noProposal: true, siteAnswers: false })
+  await page.locator('.builder-empty').waitFor({ timeout: 15000 })
+  await page.waitForTimeout(1000)
+  assert.equal(await page.locator('iframe').count(), 0, 'a frame was opened on an address that answers nothing')
+  assert.equal(await page.getByRole('button', { name: 'Approve', exact: true }).count(), 0)
   await context.close()
 })
 

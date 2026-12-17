@@ -99,6 +99,20 @@ type Step = { kind: 'reading' } | { kind: 'none' } | { kind: 'failed'; message: 
   | { kind: 'proposed'; shown: Shown | null; building: boolean; problem?: string; approveFailed?: boolean }
   | { kind: 'approving'; shown: Shown } | { kind: 'approved'; shown: Shown }
 
+/** The address, once a request to it has been answered; null while it is unasked, unanswered or refused, so the frame never opens on an address with no site. */
+function useAnswering(address: string | null, attempt: number): string | null {
+  const [answered, setAnswered] = useState<string | null>(null)
+  useEffect(() => {
+    setAnswered(null)
+    if (!address) return
+    let current = true
+    fetch(address, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' })
+      .then(() => { if (current) setAnswered(address) }, () => {})
+    return () => { current = false }
+  }, [address, attempt])
+  return answered
+}
+
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function WebsiteBuilder({ site, pubs, chat, proposals }: {
@@ -108,6 +122,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
   const ownHost = typeof window === 'undefined' ? '' : window.location.host
   const framed = url && hostOf(url) !== ownHost ? url : null
   const [reloads, setReloads] = useState(0)
+  const live = useAnswering(framed, reloads)
   const [view, setView] = useState<'proposed' | 'live'>('proposed')
   const [step, setStep] = useState<Step>({ kind: proposals ? 'reading' : 'none' })
   const [list, setList] = useState<Proposal[]>([])
@@ -183,7 +198,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
               </select>
             </>
           ) : null}
-          {!showingProposed && framed ? <span className="builder-preview-address">{framed}</span> : null}
+          {!showingProposed && live ? <span className="builder-preview-address">{live}</span> : null}
           <span className="builder-preview-status" role="status">
             {step.kind === 'reading' ? 'Reading…' : step.kind === 'approved' ? 'Approved' : step.kind === 'failed' ? step.message
               : step.kind === 'proposed' && step.building ? 'Building the preview…' : step.kind === 'proposed' && step.problem ? step.problem : ''}
@@ -208,8 +223,8 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
             <iframe key={`${shown.proposal.head}:${shown.page}`} className="builder-frame" srcDoc={shown.preview.html}
               title="Proposed site preview" sandbox={PREVIEW_SANDBOX} referrerPolicy="no-referrer" />
           ) : <p className="builder-empty muted">{step.kind === 'proposed' && step.problem ? 'No preview' : '…'}</p>
-        ) : framed ? (
-          <iframe key={reloads} className="builder-frame" src={framed} title={`${hostOf(framed)} preview`}
+        ) : live ? (
+          <iframe key={reloads} className="builder-frame" src={live} title={`${hostOf(live)} preview`}
             sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" />
         ) : <p className="builder-empty muted">No website</p>}
         {list.length > 1 && hasProposal ? (
