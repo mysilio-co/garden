@@ -56,7 +56,7 @@ To propose another change, edit the files in `example`, or use a folder of your 
 
 `stack.yaml` sets them all up. Tangled's code is pinned to one commit in `servers/Containerfile`, and the other images to a digest.
 
-There is no spindle, Tangled's server for running tasks. Approve doesn't use one, and it needs Linux with KVM and a virtual machine image built with Nix.
+There is no spindle, Tangled's server for running tasks, because Approve doesn't use one. On a network with no way out it could only pretend to run a task, or run it in a virtual machine, which needs Linux with KVM.
 
 ## Network
 
