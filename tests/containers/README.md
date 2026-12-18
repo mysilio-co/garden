@@ -33,7 +33,7 @@ The first start took 34 and 42 minutes in two runs, with two processor cores on 
 
 1. `./run start`, then `./run open`. The window is the only browser that can reach the test Garden, at https://garden-test.alt.
 2. Sign in as `alice.test`. `./run start` prints the password, which is new each time. The account server asks for permission once, here.
-3. Open the garden Personal, then Settings. Type a name such as `mysite.test` under Domain and press New repository. Then press Create. Wait until the New repository form closes.
+3. Open Settings. Type a name such as `mysite.test` under Domain and press New repository. Then press Create. Wait until the New repository form closes.
 4. Still in Settings, type `agents.test` under Agent id and press Add.
 5. Open Website and write `Hello from the test garden` in its chat. Garden only approves a page whose words a person wrote there.
 6. In a terminal, type `./run propose example "Example page"`.
