@@ -27,7 +27,7 @@ Type these from this folder, `tests/containers`.
 | `./run stop` | stops everything and deletes the accounts and websites made here |
 | `./run remove` | also deletes the images it built and the ones it downloaded |
 
-The first start took 34 minutes with two processor cores on an AMD Ryzen 5 7640HS, slowed at times to keep it cool. Later starts take about 10 seconds. It all uses about 7 GB of disk.
+The first start took 34 and 42 minutes in two runs, with two processor cores on an AMD Ryzen 5 7640HS, slowed at times to keep it cool. Later starts take about 10 seconds. It all uses about 7 GB of disk.
 
 ## Walk the path by hand
 
