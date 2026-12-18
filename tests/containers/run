@@ -4,19 +4,29 @@ set -euo pipefail
 cd "$(dirname "$0")"
 PORT=${GARDEN_TEST_PORT:-8443}
 NAME=garden-test
+PROFILE="$HOME/garden-test-browser"
+IMAGES="localhost/garden-test-app localhost/garden-test-servers localhost/garden-test-servers-build localhost/garden-test-accounts"
 fail() { echo "$*" >&2; exit 1; }
 command -v podman >/dev/null || fail "Podman isn't installed. See README.md."
 running() { [ "$(podman pod inspect "$NAME" --format '{{.State}}' 2>/dev/null)" = "${1:-Running}" ]; }
 up() { podman container inspect "$NAME-garden" --format '{{.State.Running}}' 2>/dev/null | grep -q true; }
 inside() { podman exec "$@"; }
-down() { podman kube down --force stack.yaml >/dev/null 2>&1 || true; podman pod exists "$NAME" && podman pod rm -f -t 2 "$NAME" >/dev/null 2>&1 || true; }
+down() { rm -rf "$PROFILE" || true; podman kube down --force stack.yaml >/dev/null 2>&1 || true; podman pod exists "$NAME" && podman pod rm -f -t 2 "$NAME" >/dev/null 2>&1 || true; }
 need() { up || fail "The servers aren't running. Type ./run start first."; }
 
+bases() { grep -hoE 'docker\.io/[^ "]+@sha256:[0-9a-f]{64}' */Containerfile stack.yaml | sort -u; }
+ids() { local i; for i in $IMAGES; do podman image inspect "$i" --format '{{.Id}}' 2>/dev/null || true; done | sort -u; }
+
 build() {
-  local jobs=${GARDEN_TEST_JOBS:-4}
+  local image old limit=()
+  if podman info --format '{{.Host.CgroupControllers}}' | grep -qw cpu; then limit=(--cpu-period 100000 --cpu-quota "$((${GARDEN_TEST_CORES:-4} * 100000))"); fi
+  for image in $(bases); do podman image exists "$image" || echo "$image" >> pulled; done
+  old=$(ids)
   podman build -t localhost/garden-test-accounts accounts
-  podman build --build-arg JOBS="$jobs" -t localhost/garden-test-servers servers
-  podman build -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../..
+  podman build "${limit[@]}" --target build -t localhost/garden-test-servers-build servers
+  podman build "${limit[@]}" -t localhost/garden-test-servers servers
+  podman build "${limit[@]}" -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../..
+  for image in $old; do ids | grep -q "$image" || podman image rm "$image" || true; done
 }
 
 start() {
@@ -54,14 +64,13 @@ browser() {
 
 open_window() {
   need
-  local b port profile pin; b=$(browser) || fail "No Chrome, Chromium or Edge found. Set BROWSER_PATH to one."
+  local b port pin; b=$(browser) || fail "No Chrome, Chromium or Edge found. Set BROWSER_PATH to one."
   port=$(podman port "$(podman pod inspect "$NAME" --format '{{.InfraContainerID}}')" 443/tcp | head -1); port=${port##*:}
   pin=$(inside "$NAME-garden" cat /shared/browser-pin)
-  profile="$HOME/garden-test-browser"
-  mkdir -p "$profile"
-  "$b" --user-data-dir="$profile" --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list="$pin" \
-    --host-resolver-rules="MAP garden-test.internal 127.0.0.1:$port, MAP *.garden-test.internal 127.0.0.1:$port" https://garden-test.internal >/dev/null 2>&1 &
-  echo "Opened https://garden-test.internal in its own browser window. Other browsers can't reach it."
+  mkdir -p "$PROFILE"
+  "$b" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list="$pin" \
+    --host-resolver-rules="MAP garden-test.alt 127.0.0.1:$port, MAP *.garden-test.alt 127.0.0.1:$port" https://garden-test.alt >/dev/null 2>&1 &
+  echo "Opened https://garden-test.alt in its own browser window. Other browsers can't reach it."
 }
 
 propose() {
@@ -84,9 +93,8 @@ case "${1:-}" in
   remove)
     down
     podman network rm -f "$NAME" >/dev/null 2>&1 || true
-    podman image rm -f localhost/garden-test-app localhost/garden-test-servers localhost/garden-test-accounts >/dev/null 2>&1 || true
-    podman image prune -f >/dev/null
-    rm -rf "$HOME/garden-test-browser" build.log play.log
-    echo "Removed the servers, their data and their images." ;;
+    podman image rm $IMAGES $(sort -u pulled 2>/dev/null) >/dev/null 2>&1 || true
+    rm -f build.log play.log pulled
+    echo "Removed the servers, their data, their images and the images they downloaded." ;;
   *) sed -n '2s/^# //p' "$0"; exit 2 ;;
 esac

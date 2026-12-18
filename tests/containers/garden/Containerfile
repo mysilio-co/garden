@@ -5,7 +5,7 @@ WORKDIR /garden
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund && rm -rf /root/.npm
 COPY . .
-ENV SITE_ORIGIN=https://garden-test.internal HANDLE_RESOLVER=https://pds.garden-test.internal PLC_DIRECTORY=https://plc.garden-test.internal HOSTED_KNOT=https://knot.garden-test.internal \
-    HOSTED_SPINDLE=https://spindle.garden-test.internal TANGLED_API=https://api.garden-test.internal SITE_STARTER=did:plc:starterstarterstarterstar CHROMIUM=/usr/bin/chromium
+ENV SITE_ORIGIN=https://garden-test.alt HANDLE_RESOLVER=https://pds.garden-test.alt PLC_DIRECTORY=https://plc.garden-test.alt HOSTED_KNOT=https://knot.garden-test.alt \
+    HOSTED_SPINDLE=https://spindle.garden-test.alt TANGLED_API=https://api.garden-test.alt SITE_STARTER=did:plc:starterstarterstarterstar CHROMIUM=/usr/bin/chromium
 RUN npm run build
 CMD ["node", "tests/containers/garden/serve.mjs"]

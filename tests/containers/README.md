@@ -25,26 +25,27 @@ Type these from this folder, `tests/containers`.
 | `./run test` | runs the automated test of the whole path |
 | `./run logs knot` | shows one server's log; the servers are listed below |
 | `./run stop` | stops everything and deletes the accounts and websites made here |
-| `./run remove` | also deletes the images and the browser window's folder |
+| `./run remove` | also deletes the images it built and the ones it downloaded |
 
 The first start took @FIRST@ on @MACHINE@. Later starts take about @LATER@.
 
 ## Walk the path by hand
 
-1. `./run start`, then `./run open`. The window is the only browser that can reach the test Garden, at https://garden-test.internal.
+1. `./run start`, then `./run open`. The window is the only browser that can reach the test Garden, at https://garden-test.alt.
 2. Sign in as `alice.test`. `./run start` prints the password, which is new each time.
 3. Open the garden Personal, then Settings. Type a name such as `mysite.test` under Domain and press New repository. The first time, Garden sends you to the account server for permission; then press New repository again, and Create.
 4. Still in Settings, type `agents.test` under Agent id and press Add.
-5. Open Website. In a terminal, type `./run propose example "Example page"`.
-6. The page appears under Website within 15 seconds. Press Approve, and it says Approved.
+5. Open Website and write `Hello from the test garden` in its chat. Garden only approves a page whose words a person wrote there.
+6. In a terminal, type `./run propose example "Example page"`.
+7. The page appears under Website within 15 seconds. Press Approve, and it says Approved.
 
-To propose another change, edit the files in `example`, or use a folder of your own.
+To propose another change, edit the files in `example`, or use a folder of your own, and write the new words in the chat first.
 
 ## The servers
 
 | name | what it is |
 |---|---|
-| `proxy` | gives each server an https address ending in `garden-test.internal` |
+| `proxy` | gives each server an https address ending in `garden-test.alt` |
 | `accounts` | the account server, its identity directory, and the accounts alice.test and agents.test |
 | `knot` | Tangled's server for repositories and proposals |
 | `relay` | Tangled's relay, which tells the others what changed on the knot |
@@ -62,7 +63,7 @@ The servers run on a Podman network with no way out, and listen only on 127.0.0.
 ## If something goes wrong
 
 - **The port is in use.** `GARDEN_TEST_PORT=8444 ./run start`
-- **The computer gets hot or slow while building.** `GARDEN_TEST_JOBS=2 ./run start` builds with two processor cores instead of four.
+- **The computer gets hot or slow while building.** `GARDEN_TEST_CORES=2 ./run start` builds with two processor cores instead of four.
 - **The build fails.** The whole log is in `build.log`. Type `./run start` again, and it goes on from the last finished step.
 - **A server isn't ready.** `./run check` names it, and `./run logs <name>` shows why.
 - **`kill network process: permission denied` on Ubuntu.** It does no harm; everything is stopped.

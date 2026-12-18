@@ -1,17 +1,16 @@
 # Tangled's knot, its merge server (knotmirror), its API (bobbin) and the relay between them (hydrant), from source at fixed commits.
-FROM docker.io/library/rust:1.99.0-slim-trixie AS build
+FROM docker.io/library/rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates build-essential cmake perl pkg-config clang mold git && rm -rf /var/lib/apt/lists/*
 ENV RUSTFLAGS="-C linker=clang -C link-arg=-fuse-ld=mold" RUSTUP_TOOLCHAIN=1.99.0 CARGO_NET_GIT_FETCH_WITH_CLI=true CARGO_NET_RETRY=5
-ARG JOBS=0
 ARG CORE=fe862a13bf4a67ff690f3d65d5a36339d807c563
 ARG HYDRANT=0128352f6b73d26e7ffaa5a79446ef556e452617
 RUN git init -q /core && cd /core && git fetch -q --depth 1 https://tangled.org/tangled.org/core $CORE && git checkout -q FETCH_HEAD
 RUN git init -q /hydrant && cd /hydrant && git fetch -q --depth 1 https://tangled.org/ptr.pet/hydrant $HYDRANT && git checkout -q FETCH_HEAD && rm -f .cargo/config.toml
-RUN mkdir /out && cd /core && CARGO_BUILD_JOBS=$([ "$JOBS" = 0 ] && nproc || echo $JOBS) cargo build --locked --release --package knot-server --package knotmirror --package bobbin \
+RUN mkdir /out && cd /core && cargo build --locked --release --package knot-server --package knotmirror --package bobbin \
  && cp target/release/knot-server target/release/knotmirror target/release/bobbin /out/ && rm -rf target
-RUN cd /hydrant && CARGO_BUILD_JOBS=$([ "$JOBS" = 0 ] && nproc || echo $JOBS) cargo build --locked --release --bin hydrant --features jetstream,tangled-event \
+RUN cd /hydrant && cargo build --locked --release --bin hydrant --features jetstream \
  && cp target/release/hydrant /out/ && rm -rf target && strip /out/*
 
-FROM docker.io/library/debian:trixie-slim
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /usr/local/bin/

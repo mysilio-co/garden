@@ -10,15 +10,35 @@ import { Secp256k1Keypair } from '@atproto/crypto'
 import { PDS, envToCfg, envToSecrets, readEnv } from '@atproto/pds'
 
 const { Database, PlcServer } = createRequire(import.meta.url)('@did-plc/server')
-const KNOT = 'https://knot.garden-test.internal'
-const KNOT_AUDIENCE = 'did:web:knot.garden-test.internal#tangled_knot'
+const KNOT = 'https://knot.garden-test.alt'
+const KNOT_AUDIENCE = 'did:web:knot.garden-test.alt#tangled_knot'
 const password = fs.readFileSync('/shared/password', 'utf8')
 
-await PlcServer.create({ db: Database.mock(), port: 2582 }).start()
+const directory = await PlcServer.create({ db: Database.mock(), port: 2582 }).start()
+const [answer] = directory.listeners('request')
+directory.removeAllListeners('request')
+directory.on('request', async (req, res) => {
+  const did = req.method === 'GET' && /^\/(did:plc:[a-z2-7]{24})$/.exec(decodeURIComponent(req.url))?.[1]
+  if (!did) return answer(req, res)
+  const r = await fetch(`http://127.0.0.1:2582/${did}/data`)
+  res.writeHead(r.status, { 'content-type': r.ok ? 'application/did+ld+json; charset=utf-8' : 'application/json', 'access-control-allow-origin': '*' })
+  res.end(JSON.stringify(r.ok ? identity(await r.json()) : await r.json()))
+})
+
+/** An identity record as plc.directory writes it today. The npm package still writes the older key form, which Tangled's API refuses. */
+function identity(d) {
+  return {
+    '@context': ['https://www.w3.org/ns/did/v1', 'https://w3id.org/security/multikey/v1'],
+    id: d.did, alsoKnownAs: d.alsoKnownAs,
+    verificationMethod: Object.entries(d.verificationMethods).map(([name, key]) => ({ id: `${d.did}#${name}`, type: 'Multikey', controller: d.did, publicKeyMultibase: key.replace('did:key:', '') })),
+    service: Object.entries(d.services).map(([name, s]) => ({ id: `#${name}`, type: s.type, serviceEndpoint: s.endpoint })),
+  }
+}
+
 const rotation = await Secp256k1Keypair.create({ exportable: true })
 const env = Object.assign(readEnv(), {
-  port: 2583, hostname: 'pds.garden-test.internal', inviteRequired: false, dataDirectory: '/data', blobstoreDiskLocation: '/data/blobs',
-  didPlcUrl: 'https://plc.garden-test.internal', serviceHandleDomains: ['.test'], disableSsrfProtection: true, crawlers: [],
+  port: 2583, hostname: 'pds.garden-test.alt', inviteRequired: false, dataDirectory: '/data', blobstoreDiskLocation: '/data/blobs',
+  didPlcUrl: 'https://plc.garden-test.alt', serviceHandleDomains: ['.test'], disableSsrfProtection: true, crawlers: [],
   jwtSecret: crypto.randomBytes(16).toString('hex'), adminPassword: crypto.randomBytes(16).toString('hex'),
   plcRotationKeyK256PrivateKeyHex: Buffer.from(await rotation.export()).toString('hex'),
 })
@@ -65,7 +85,7 @@ fs.writeFileSync(`${work}/README.md`, 'A starting point for a website made with 
 git('init', '-q', '-b', 'main')
 git('add', 'README.md')
 git('commit', '-q', '-m', 'Start')
-await until('the starter push', async () => git('push', '-q', `git@knot.garden-test.internal:${starter}`, 'main'))
+await until('the starter push', async () => git('push', '-q', `git@knot.garden-test.alt:${starter}`, 'main'))
 fs.writeFileSync('/shared/starter', starter)
 fs.writeFileSync('/shared/accounts.json', JSON.stringify({ alice: alice.did, agents: agents.did, starter }))
 console.log(`starter repository: ${starter}`)

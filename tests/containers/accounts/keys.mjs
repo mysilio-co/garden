@@ -14,8 +14,8 @@ const secp256k1 = () => {
 
 openssl('req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '30', '-subj', '/CN=Garden test root',
   '-keyout', 'root.key', '-out', 'root.crt', '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign')
-openssl('req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=garden-test.internal', '-keyout', 'site.key', '-out', 'site.csr')
-fs.writeFileSync(`${DIR}/site.ext`, 'subjectAltName=DNS:garden-test.internal,DNS:*.garden-test.internal\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n')
+openssl('req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=garden-test.alt', '-keyout', 'site.key', '-out', 'site.csr')
+fs.writeFileSync(`${DIR}/site.ext`, 'subjectAltName=DNS:garden-test.alt,DNS:*.garden-test.alt\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n')
 openssl('x509', '-req', '-in', 'site.csr', '-CA', 'root.crt', '-CAkey', 'root.key', '-CAcreateserial', '-days', '30', '-extfile', 'site.ext', '-out', 'site.crt')
 const certificate = new crypto.X509Certificate(fs.readFileSync(`${DIR}/site.crt`))
 fs.writeFileSync(`${DIR}/browser-pin`, crypto.createHash('sha256').update(certificate.publicKey.export({ type: 'spki', format: 'der' })).digest('base64'))
