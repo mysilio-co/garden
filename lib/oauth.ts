@@ -10,10 +10,9 @@ export const HANDLE_RESOLVER = process.env.NEXT_PUBLIC_HANDLE_RESOLVER || 'https
 const PLC_DIRECTORY = process.env.NEXT_PUBLIC_PLC_DIRECTORY || undefined
 const ALLOW_HTTP = process.env.NEXT_PUBLIC_ALLOW_HTTP === '1'
 
-import { FULL_SCOPE, PUBLISH_SCOPE, SIGN_IN_SCOPE } from './scopes'
+import { SIGN_IN_SCOPE } from './scopes'
 
-export { PUBLISH_SCOPE, SIGN_IN_SCOPE }
-const SCOPE = FULL_SCOPE
+const SCOPE = SIGN_IN_SCOPE
 
 /** On a deployment, send a visitor on any other address of it to the one the client metadata names. */
 export function wrongOrigin(): string | null {
@@ -48,7 +47,5 @@ export function makeClient(onSessionDeleted?: (did: string) => void): BrowserOAu
   const clientId = `${buildLoopbackClientId(window.location)}&scope=${encodeURIComponent(SCOPE)}`
   return new BrowserOAuthClient({ ...common, clientMetadata: atprotoLoopbackClientMetadata(clientId) })
 }
-
-export { forgetHandle, knownHandle, rememberHandle } from './handles'
 
 export type { OAuthSession }

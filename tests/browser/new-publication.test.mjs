@@ -37,15 +37,3 @@ test("a garden's settings make a new publication, and it becomes the garden's pu
   assert.match(chosen ?? '', /Field notes/, "the new publication isn't the garden's publication")
   await context.close()
 })
-
-test('without the publishing grant, New publication asks the server and comes back to settings', async () => {
-  const { page, context } = await settings('?scope=signin')
-  await page.getByRole('button', { name: 'New publication', exact: true }).click()
-  const ask = form(page).getByRole('button', { name: 'Continue to your server', exact: true })
-  await ask.waitFor({ timeout: 10000 })
-  await ask.click()
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('garden:pending-view')), '#/settings')
-  const puts = await page.evaluate(() => window.harnessCalls.filter((c) => c.path.includes('putRecord') && c.body?.collection === 'site.standard.publication').length)
-  assert.equal(puts, 0)
-  await context.close()
-})

@@ -1,5 +1,6 @@
 import { forgetHandle } from './handles'
 import { clearServerWithoutSpaces } from './scopes'
+import { forgetAsked } from './sign-in'
 
 export async function endSession(session: { did: string; signOut: () => Promise<void> }): Promise<void> {
   try {
@@ -7,5 +8,6 @@ export async function endSession(session: { did: string; signOut: () => Promise<
   } finally {
     forgetHandle(session.did)
     clearServerWithoutSpaces()
+    forgetAsked(session.did)
   }
 }
