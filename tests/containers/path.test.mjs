@@ -22,7 +22,9 @@ before(async () => { files = fs.mkdtempSync(path.join(os.tmpdir(), 'path-')); br
 after(async () => { await browser?.close(); if (files) fs.rmSync(files, { recursive: true, force: true }) })
 
 async function read(base, nsid, params) {
-  const res = await fetch(`${base}/xrpc/${nsid}?${new URLSearchParams(params)}`)
+  const ask = () => fetch(`${base}/xrpc/${nsid}?${new URLSearchParams(params)}`)
+  let res = await ask()
+  for (let tries = 0; res.status === 429 && tries < 5; tries++) { await new Promise((done) => setTimeout(done, 1000 * 2 ** tries)); res = await ask() }
   const body = await res.json()
   assert.equal(res.status, 200, `${nsid} answered ${res.status} ${body.error ?? ''}`)
   return body
@@ -43,22 +45,36 @@ async function consent(page) {
   await ready(page)
 }
 
+async function signIn(page) {
+  await page.goto(GARDEN)
+  await page.getByPlaceholder('you.bsky.social').fill(PERSON_HANDLE)
+  await page.getByRole('button', { name: /Next/ }).click()
+  await consent(page)
+}
+
+/** The visits to the account server, as they happen: one sign-in is one visit. */
+function visitsToServer(page) {
+  const visits = []
+  let there = false
+  page.on('framenavigated', (frame) => {
+    if (frame !== page.mainFrame() || !/^https?:/.test(frame.url())) return
+    const now = new URL(frame.url()).origin === PDS
+    if (now && !there) visits.push(new URL(frame.url()).pathname)
+    there = now
+  })
+  return visits
+}
+
 async function newRepository(page) {
   const form = page.getByRole('form', { name: 'New repository' })
   const domain = page.getByLabel('Domain', { exact: true })
-  const create = form.getByRole('button', { name: 'Create', exact: true })
-  const ask = form.getByRole('button', { name: 'Continue to your server', exact: true })
-  for (let asked = 0; asked < 2; asked++) {
-    await domain.waitFor({ timeout: 30000 })
-    if (await domain.inputValue() !== DOMAIN) { await domain.fill(DOMAIN); await domain.blur() }
-    await page.getByRole('button', { name: 'New repository', exact: true }).click()
-    await create.or(ask).waitFor({ timeout: 30000 })
-    if (await create.isVisible()) break
-    await ask.click()
-    await consent(page)
-  }
-  await create.click()
+  await domain.fill(DOMAIN)
+  await domain.blur()
+  await page.getByRole('button', { name: 'New repository', exact: true }).click()
+  await form.getByRole('button', { name: 'Create', exact: true }).click()
   await form.waitFor({ state: 'detached', timeout: 60000 })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('status').filter({ hasText: /^Saved$/ }).waitFor({ timeout: 30000 })
   return (await recordOf(PDS, PERSON_HANDLE, 'org.tangled.repo.declaration', DOMAIN)).repo
 }
 
@@ -84,10 +100,8 @@ test('a person makes a site, writes in the chat, and approves two changes an age
   const preview = page.frameLocator('iframe[title="Proposed site preview"]')
   const offered = page.getByRole('button', { name: 'Approve', exact: true })
 
-  await page.goto(GARDEN)
-  await page.getByPlaceholder('you.bsky.social').fill(PERSON_HANDLE)
-  await page.getByRole('button', { name: /Next/ }).click()
-  await consent(page)
+  const visits = visitsToServer(page)
+  await signIn(page)
   await toGardens(page)
 
   await band.getByRole('link', { name: 'Settings', exact: true }).click()
@@ -100,7 +114,7 @@ test('a person makes a site, writes in the chat, and approves two changes an age
   await band.getByRole('button', { name: 'Website', exact: true }).click()
   await page.getByLabel('Message', { exact: true }).fill(WORDS)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await page.locator('.chat-mine').filter({ hasText: WORDS }).waitFor({ timeout: 30000 })
+  await page.locator('.chat-mine').filter({ hasText: WORDS }).last().waitFor({ timeout: 30000 })
   assert.equal(await offered.count(), 0, 'something was proposed already')
 
   const start = await mainOf(site)
@@ -127,5 +141,52 @@ test('a person makes a site, writes in the chat, and approves two changes an age
   await history
   await page.waitForTimeout(1500)
   assert.equal(await offered.count(), 0, 'a merged change is offered again')
+
+  await page.reload()
+  await ready(page)
+  await page.waitForTimeout(3000)
+  assert.equal(visits.length, 1, `the person was sent to their server ${visits.length} times: ${visits.join(', ')}`)
+  await context.close()
+})
+
+for (const answer of ['yes', 'no']) test(`someone signed in with a smaller grant is asked once, on opening Garden, and answers ${answer}`, async () => {
+  const context = await browser.newContext({ viewport: { width: 1360, height: 768 }, ignoreHTTPSErrors: true })
+  const page = await context.newPage()
+  const narrowed = []
+  const narrow = async (route) => {
+    const form = new URLSearchParams(route.request().postData() ?? '')
+    if (!form.has('scope')) return route.continue()
+    form.set('scope', form.get('scope').split(' ').filter((s) => s === 'atproto' || s.startsWith('space:') || s.startsWith('blob:')).join(' '))
+    narrowed.push(form.get('scope'))
+    return route.continue({ postData: form.toString() })
+  }
+  await context.route('**/oauth/par', narrow)
+  await signIn(page)
+  assert.ok(narrowed.length && !narrowed.some((scope) => /repo:|rpc:/.test(scope)), 'the first sign-in was not made with a smaller grant')
+  await context.unroute('**/oauth/par', narrow)
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('garden:asked:')) localStorage.removeItem(key) })
+
+  const visits = visitsToServer(page)
+  await page.goto('about:blank')
+  await page.goto(GARDEN)
+  if (answer === 'yes') await consent(page)
+  else {
+    await page.waitForURL((url) => url.origin === PDS, { timeout: 30000 })
+    await page.getByRole('button', { name: /Deny|Cancel|Reject/i }).first().click({ timeout: 30000 })
+    await page.waitForURL((url) => url.origin === new URL(GARDEN).origin, { timeout: 30000 })
+    await ready(page)
+  }
+  await page.reload()
+  await ready(page)
+  await toGardens(page)
+  await page.locator('.garden-band').getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'New repository', exact: true }).click()
+  const form = page.getByRole('form', { name: 'New repository' })
+  await form.getByLabel('Name').fill('a-name')
+  const missing = form.getByText('Not allowed at sign-in', { exact: true })
+  if (answer === 'yes') await form.getByRole('button', { name: 'Create', exact: true, disabled: false }).waitFor({ timeout: 10000 })
+  else await missing.waitFor({ timeout: 10000 })
+  assert.equal(await missing.count(), answer === 'yes' ? 0 : 1)
+  assert.equal(visits.length, 1, `the person was sent to their server ${visits.length} times: ${visits.join(', ')}`)
   await context.close()
 })

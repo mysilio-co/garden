@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { checkPublication, rkeyOf, type NewPublication, type Publication } from '@/lib/publish'
 import type { Note } from '@/lib/store'
+import { NOT_ALLOWED } from '@/lib/scopes'
 import { btn, textLink } from './legacy/buttons'
 
-type Writer = { allowed: boolean | null; ask: () => void }
+type Writer = { allowed: boolean | null }
 
 export function PublicationsView({ pubs, notesIn, open, create, writer }: {
   pubs: Publication[] | null; notesIn: (p: Publication) => Note[]; open: (rkey: string) => void
@@ -89,31 +90,20 @@ function PublicationForm({ title, submit, initial, onSave, onCancel, writer }: {
   const [draft, setDraft] = useState<NewPublication>(initial ?? { name: '', url: '', description: '' })
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const problem = checkPublication(draft)
-  if (writer.allowed === false) {
-    return (
-      <div className="pub-form">
-        <h2>{title}</h2>
-        <div className="flex flex-row flex-wrap gap-1">
-          <button type="button" className={btn()} onClick={onCancel}>Cancel</button>
-          <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
-        </div>
-      </div>
-    )
-  }
   return (
     <form className="pub-form" onSubmit={async (e) => {
       e.preventDefault()
-      if (problem || state.busy) return
+      if (problem || state.busy || !writer.allowed) return
       setState({ busy: true })
       try { await onSave(draft) } catch (err) { setState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
     }}>
       <h2>{title}</h2>
       <PublicationFields draft={draft} onDraft={setDraft} urlPlaceholder="https://example.com/blog" />
-      {problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
+      {problem || writer.allowed === false ? <p className="ipt-error-message" role="status">{writer.allowed === false ? NOT_ALLOWED : problem}</p> : null}
       {state.error ? <p className="note-banner" role="alert">That didn&apos;t work: {state.error}</p> : null}
       <div className="flex flex-row flex-wrap gap-1">
         <button type="button" className={btn()} onClick={onCancel}>Cancel</button>
-        <button type="submit" className={btn('primary', { disabled: !!problem || state.busy })} disabled={!!problem || state.busy}>{state.busy ? 'Writing…' : submit}</button>
+        <button type="submit" className={btn('primary', { disabled: !!problem || state.busy || !writer.allowed })} disabled={!!problem || state.busy || !writer.allowed}>{state.busy ? 'Writing…' : submit}</button>
       </div>
     </form>
   )

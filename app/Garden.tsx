@@ -22,14 +22,15 @@ import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
 import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, readGardenRecord, removeFromGarden, saveGardenSettings, saveToGarden, SpaceError } from '@/lib/space'
-import { gardenRecord, settingsOf, type SiteSettings } from '@/lib/garden-record'
+import { settingsOf } from '@/lib/garden-record'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { readAvatar } from '@/lib/profile'
-import { grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
+import { NOT_ALLOWED, grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
+import { PENDING_VIEW } from '@/lib/sign-in'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, grantNeeded, noSite, useAgentActs, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter, type SettingsSaver } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, noSite, useAgentActs, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter, type SettingsSaver } from './GardenSite'
 import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
 import { createRepository, mergeChange, SITE_STARTER } from '@/lib/tangled-write'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
@@ -88,15 +89,11 @@ const unique = (ns: (Note | undefined)[]): Note[] => [...new Map(ns.filter((n): 
 const isEmpty = (n: Note) => contentText(n.content).trim() === ''
 const today = () => new Date().toISOString().slice(0, 10)
 
-const PENDING = 'garden:pending-publish'
-const PENDING_VIEW = 'garden:pending-view'
-const PENDING_SETTINGS = 'garden:pending-settings'
 
 type ExistingPublicationUri = string
 type PublicationChoice = ExistingPublicationUri | 'new'
 
 type Pub =
-  | { step: 'ask-scope'; note: Note }
   | { step: 'confirm'; note: Note; pubs: Publication[]; choice: PublicationChoice; draftOfNewPublication: NewPublication; keepLinks: boolean }
   | { step: 'working'; note: Note; action?: 'unpublish' }
   | { step: 'done'; note: Note; uri: string; publication: string }
@@ -105,14 +102,12 @@ type Pub =
 
 type SyncState = 'reading' | 'saving' | 'saved' | 'offline' | 'needs-grant' | 'error' | 'browser-only'
 
-export default function Garden({ session, handle, onSignOut, requestPublishScope, requestGardenScope, requestRepositoryScope, gardenOffered = true, chatMemberReader, approveProposal, siteStarter = SITE_STARTER }: {
-  session: OAuthSession; handle: string | null; onSignOut: () => void; requestPublishScope: () => void
-  requestGardenScope: () => void
+export default function Garden({ session, handle, onSignOut, gardenOffered = true, chatMemberReader, approveProposal, siteStarter = SITE_STARTER }: {
+  session: OAuthSession; handle: string | null; onSignOut: () => void
   gardenOffered?: boolean
   chatMemberReader?: MemberReader
   approveProposal?: (p: Proposal, targetHead: string) => Promise<void>
   siteStarter?: string | null
-  requestRepositoryScope?: () => void
 }) {
   const did = session.did
   const [avatarImage, setAvatarImage] = useState<Blob | null>(null)
@@ -142,10 +137,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }, [chatTransport])
   useEffect(() => {
     if (!gardenOffered) return
-    let pending: SiteSettings | null = null
-    try { pending = JSON.parse(sessionStorage.getItem(PENDING_SETTINGS) ?? 'null'); sessionStorage.removeItem(PENDING_SETTINGS) } catch {}
     readGardenRecord(session).then((r) => { if (r) setSite((s) => ({ ...s, ...settingsOf(r) })) }, () => {})
-      .finally(() => { if (pending) setSite((s) => ({ ...s, ...settingsOf(gardenRecord(pending!, 'Personal', null)) })) })
   }, [session, gardenOffered])
 
   useEffect(() => {
@@ -282,10 +274,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     listNotes(did).then((ns) => {
       setNotes(ns)
       syncAll()
-      let pending: string | null = null
-      try { pending = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING) } catch {}
-      const n = pending ? ns.find((x) => x.rkey === pending) : undefined
-      if (n) { setView({ kind: 'note', rkey: n.rkey }); window.location.hash = `#/note/${n.rkey}`; startPublish(n) }
     }).catch((e: unknown) => setStoreError(e instanceof Error ? e.message : String(e)))
     const onHash = (e?: Event) => {
       if (e && window.location.hash !== wentTo.current) focusAfter.current = true
@@ -420,17 +408,12 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
 
   async function startPublish(n: Note) {
-    if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
+    if (!(await canPublish(session))) { setPub({ step: 'error', note: n, message: NOT_ALLOWED }); return }
     let pubs: Publication[] = []
     try { pubs = await listPublications(session) } catch {}
     const was = n.publishedSite && publicationUri(n.publishedSite)
     const choice = (was && pubs.some((p) => p.uri === was) ? was : pubs[0]?.uri) ?? 'new'
     setPub({ step: 'confirm', note: n, pubs, choice, draftOfNewPublication: { name: '', url: '', description: '' }, keepLinks: false })
-  }
-
-  function askScope(n: Note) {
-    try { sessionStorage.setItem(PENDING, n.rkey) } catch {}
-    requestPublishScope()
   }
 
   async function doPublish(n: Note, choice: PublicationChoice, draft: NewPublication, keepLinks: boolean, chosenName = '') {
@@ -454,7 +437,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
 
   async function doUnpublish(n: Note) {
-    if (!(await canPublish(session))) { setPub({ step: 'ask-scope', note: n }); return }
+    if (!(await canPublish(session))) { setPub({ step: 'error', note: n, message: NOT_ALLOWED }); return }
     if (!confirm(`Unpublish "${n.title || 'Untitled'}"?`)) return
     setPub({ step: 'working', note: n, action: 'unpublish' })
     try {
@@ -504,10 +487,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
 
   const notesIn = (p: Publication) => live.filter((n) => n.publishedAt && n.publishedSite === p.uri)
-  const writer = {
-    allowed: canWrite,
-    ask: () => { try { sessionStorage.setItem(PENDING_VIEW, window.location.hash) } catch {} requestPublishScope() },
-  }
+  const writer = { allowed: canWrite }
   const section = sectionOf(view)
   useEffect(() => {
     if ((section !== 'repositories' && view.kind !== 'garden-settings' && view.kind !== 'website') || repos) return
@@ -542,7 +522,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }, [siteRepo?.knot, siteRepo?.repoDid, siteRepo?.owner, siteRepo?.name, approveProposal, canManageRepos, session, site.agents])
   const repositoryWriter: RepositoryWriter = {
     allowed: canManageRepos,
-    ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestRepositoryScope?.() },
     create: async (name, description) => {
       const made = await createRepository(session, { name, description, source: siteStarter })
       setSite((s) => ({ ...s, repository: { owner: did, name: made.name } }))
@@ -551,19 +530,14 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   }
   const publicationWriter: PublicationWriter = {
     allowed: canWrite,
-    ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestPublishScope() },
     create: async (p) => { const made = await createPublication(session, p); await loadPubs(); return made.uri },
   }
   const settingsSaver: SettingsSaver = {
     save: async (s) => {
       try { await saveGardenSettings(session, s, theGarden.title) } catch (e) {
-        if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) throw grantNeeded()
+        if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) throw new Error(NOT_ALLOWED)
         throw e
       }
-    },
-    askGrant: () => {
-      try { sessionStorage.setItem(PENDING_VIEW, '#/settings'); sessionStorage.setItem(PENDING_SETTINGS, JSON.stringify({ domain: site.domain, publication: site.publication, repository: site.repository })) } catch {}
-      requestGardenScope()
     },
   }
   const memberWriter: MemberWriter = {
@@ -618,7 +592,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           <ul className="side-list space-y-1">
             <li><button type="button" className={`side-link group flex items-center justify-between gap-2 w-full text-left px-2 py-1 text-sm font-medium rounded-md ${view.kind === 'today' ? 'active bg-gray-400 text-gray-200' : 'text-gray-200 hover:bg-gray-50 hover:text-gray-900'}`} onClick={() => go({ kind: 'today' })}>Today</button></li>
           </ul>
-          {storeError ? null : <SyncLine sync={sync} grant={requestGardenScope} />}
+          {storeError ? null : <SyncLine sync={sync} />}
           {held.length && sync.state !== 'browser-only' && sync.state !== 'needs-grant' ? (
             <div className={`${sideNote} held-line`}>
               <p className="text-xs">{held.length === 1 ? '1 note' : `${held.length} notes`} only in this browser</p>
@@ -694,10 +668,10 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode} acts={agentActs}
               onMode={(m) => go({ kind: m === 'website' ? 'website' : 'home' })} settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
           ) : null}
-          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chatTransport ? { transport: chatTransport, askGrant: requestGardenScope } : null} proposals={proposalSource} /> : null}
+          {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chatTransport ? { transport: chatTransport } : null} proposals={proposalSource} /> : null}
           {view.kind === 'garden-settings' ? (
             <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite}
-              writer={requestRepositoryScope ? repositoryWriter : undefined} members={chatTransport ? memberWriter : undefined} publisher={publicationWriter} saver={gardenOffered ? settingsSaver : undefined} />
+              writer={repositoryWriter} members={chatTransport ? memberWriter : undefined} publisher={publicationWriter} saver={gardenOffered ? settingsSaver : undefined} />
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">
@@ -799,7 +773,6 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           handle={handle ?? did}
           unpublishedLinks={outgoing(pub.note).map((u) => byUri.get(u)).filter((n): n is Note => !!n && !n.publishedAt && n.key !== pub.note.key)}
           onClose={() => setPub(null)}
-          onAskScope={() => askScope(pub.note)}
           onChoice={(choice) => pub.step === 'confirm' && setPub({ ...pub, choice })}
           onDraft={(draft) => pub.step === 'confirm' && setPub({ ...pub, choice: 'new', draftOfNewPublication: draft })}
           onPublish={() => pub.step === 'confirm' && doPublish(pub.note, pub.choice, pub.draftOfNewPublication, pub.keepLinks, pub.pubs.find((p) => p.uri === pub.choice)?.name)}
@@ -810,8 +783,8 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
   )
 }
 
-function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onChoice, onDraft, onPublish, onKeepLinks }: {
-  pub: Pub; handle: string; unpublishedLinks: Note[]; onClose: () => void; onAskScope: () => void
+function PublishDialog({ pub, handle, unpublishedLinks, onClose, onChoice, onDraft, onPublish, onKeepLinks }: {
+  pub: Pub; handle: string; unpublishedLinks: Note[]; onClose: () => void
   onChoice: (uri: string) => void; onDraft: (d: NewPublication) => void; onPublish: () => void; onKeepLinks: (keep: boolean) => void
 }) {
   const problem = pub.step === 'confirm' && pub.choice === 'new' ? checkPublication(pub.draftOfNewPublication) : null
@@ -820,8 +793,7 @@ function PublishDialog({ pub, handle, unpublishedLinks, onClose, onAskScope, onC
   const title = pub.note.title || 'Untitled'
   const cancel = <button type="button" className={btn()} data-autofocus onClick={onClose}>Cancel</button>
   const one = (label: string, run = onClose) => <button type="button" className={btn('primary')} data-autofocus onClick={run}>{label}</button>
-  const footer = pub.step === 'ask-scope' ? <>{cancel}{one('Continue to your server', onAskScope)}</>
-    : pub.step === 'confirm' ? <>{cancel}
+  const footer = pub.step === 'confirm' ? <>{cancel}
         <button type="button" className={btn('primary', { disabled: publishOff })} disabled={publishOff} onClick={onPublish}>
           Publish<TickCircle className="ml-1 h-4 w-4" />
         </button></>
@@ -938,20 +910,19 @@ async function readPublished(session: OAuthSession): Promise<Map<string, Publish
   return out
 }
 
-function SyncLine({ sync, grant }: { sync: { state: SyncState; message?: string }; grant: () => void }) {
+function SyncLine({ sync }: { sync: { state: SyncState; message?: string } }) {
   const text: Record<SyncState, string> = {
     reading: 'Opening your garden…',
     saving: 'Saving to your garden…',
     saved: 'Saved to your garden.',
     offline: 'Offline.',
-    'needs-grant': 'Private garden not allowed yet.',
+    'needs-grant': `${NOT_ALLOWED}.`,
     error: `Couldn't reach your garden${sync.message ? `: ${sync.message}` : ''}`,
     'browser-only': 'Kept in this browser only.',
   }
   return (
     <p className="side-note sync-line text-xs text-gray-200 mt-2" role="status">
       {text[sync.state]}
-      {sync.state === 'needs-grant' ? <> <button type="button" className={`${btn('transparent', { size: 'sm' })} mt-1`} onClick={grant}>Continue to your server</button></> : null}
     </p>
   )
 }

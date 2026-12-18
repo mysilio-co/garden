@@ -44,6 +44,17 @@ async function call(base, method, nsid, { params, body, headers = {} } = {}) {
   return { status: res.status, data: (await res.json().catch(() => null)) ?? {} }
 }
 
+const BUSY_WAITS_MS = [1000, 2000, 4000, 8000]
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+async function callKnot(...request) {
+  for (const ms of BUSY_WAITS_MS) {
+    const r = await call(...request)
+    if (r.status !== 429) return r
+    await wait(ms)
+  }
+  return call(...request)
+}
+
 const failure = (r) => `${r.status} ${r.data.error ?? ''} ${r.data.message ?? ''}`.trim()
 
 async function pdsOf(plc, did) {
@@ -74,7 +85,7 @@ function gitIn(cwd, env) {
 }
 
 async function knotRead(env, nsid, params) {
-  const r = await call(env.knot, 'GET', nsid, { params })
+  const r = await callKnot(env.knot, 'GET', nsid, { params })
   return r.status === 200 ? r.data : refuse(`${nsid} answered ${failure(r)}`)
 }
 
@@ -102,7 +113,12 @@ async function openRequests(env, site) {
 }
 
 async function cloneOf(env, site, work) {
-  gitIn(work, env)('clone', '-q', '--single-branch', '--branch', MAIN, env.pullFrom(site), 'site')
+  for (let tries = 0; ; tries++) {
+    try { gitIn(work, env)('clone', '-q', '--single-branch', '--branch', MAIN, env.pullFrom(site), 'site'); break } catch (e) {
+      if (!/\b429\b/.test(String(e.stderr)) || tries === BUSY_WAITS_MS.length) throw e
+      await wait(BUSY_WAITS_MS[tries])
+    }
+  }
   return gitIn(path.join(work, 'site'), env)
 }
 
@@ -135,7 +151,7 @@ async function signIn(env, passwordFile, say) {
     async knot(audience, nsid, body) {
       const issued = await call(pds, 'GET', 'com.atproto.server.getServiceAuth', { headers: bearer, params: { aud: audience, lxm: nsid, exp: String(Math.floor(Date.now() / 1000) + 60) } })
       if (!issued.data.token) refuse(`service token for ${nsid}: ${failure(issued)}`)
-      return call(env.knot, 'POST', nsid, { headers: { authorization: `Bearer ${issued.data.token}` }, body })
+      return callKnot(env.knot, 'POST', nsid, { headers: { authorization: `Bearer ${issued.data.token}` }, body })
     },
     async end() {
       const out = await call(pds, 'POST', 'com.atproto.server.deleteSession', { headers: { authorization: `Bearer ${r.data.refreshJwt}` } })
