@@ -6,7 +6,7 @@ import { latestActs, listProposals, proposalsFrom, unchangedSinceShown, type Pro
 const REPO = 'did:plc:repositoryrepositoryrepo'
 const FORK = 'did:plc:forkforkforkforkforkforkf'
 const ticket = (n: string, extra: Record<string, unknown> = {}) => ({ uri: `at://${REPO}/org.tangled.track.ticket/${n}`, value: { title: { text: `Change ${n}` }, state: 'open', targetBranch: 'main', ...extra } })
-const patch = (key: string, n: string, head: string, extra: Record<string, unknown> = {}) => ({ uri: `at://${REPO}/org.tangled.review.patch/${key}`, value: { ticket: `at://${REPO}/org.tangled.track.ticket/${n}`, base: 'b0', head, ...extra } })
+const patch = (key: string, n: string, head: string, extra: Record<string, unknown> = {}) => ({ uri: `at://${REPO}/org.tangled.review.patch/${key}`, value: { ticket: n, base: { $type: 'org.tangled.git.oid', oid: 'b0' }, head: { $type: 'org.tangled.git.oid', oid: head }, ...extra } })
 
 test('a page path resolves against the page it is on, and leaves the site never', () => {
   assert.equal(resolvePath('index.html', 'site.css'), 'site.css')

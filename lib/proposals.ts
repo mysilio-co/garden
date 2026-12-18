@@ -34,31 +34,32 @@ async function listAll(knot: string, repo: string, collection: string, fetcher: 
 }
 
 const text = (v: unknown): string => typeof v === 'string' ? v : v && typeof v === 'object' && typeof (v as { text?: unknown }).text === 'string' ? (v as { text: string }).text : ''
-const uriOf = (v: unknown): string => typeof v === 'string' ? v : v && typeof v === 'object' && typeof (v as { uri?: unknown }).uri === 'string' ? (v as { uri: string }).uri : ''
 const keyOf = (uri: string) => uri.split('/').pop() ?? ''
+const oidOf = (v: unknown): string => { const oid = (v as { oid?: unknown } | null | undefined)?.oid; return typeof oid === 'string' ? oid : '' }
 
 export function proposalsFrom(tickets: Listed[], patches: Listed[]): Omit<Proposal, 'author'>[] {
   const open = new Map(tickets
     .filter((t) => typeof t.value.targetBranch === 'string' && (t.value.state ?? 'open') === 'open')
-    .map((t) => [t.uri, t]))
+    .map((t) => [keyOf(t.uri), t]))
   const byTicket = new Map<string, Listed[]>()
   for (const p of patches) {
-    const ticket = uriOf(p.value.ticket)
-    if (!open.has(ticket)) continue
+    const ticket = p.value.ticket
+    if (typeof ticket !== 'string' || !open.has(ticket)) continue
     byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), p])
   }
   const out: Omit<Proposal, 'author'>[] = []
-  for (const [ticket, list] of byTicket) {
+  for (const [key, list] of byTicket) {
+    const asked = open.get(key)!
     const dated = list.map((p, i) => ({ p, i, at: typeof p.value.createdAt === 'string' ? p.value.createdAt : '' }))
     dated.sort((a, b) => (a.at && b.at ? a.at.localeCompare(b.at) : 0) || a.i - b.i)
     const newest = dated[dated.length - 1].p
-    const head = typeof newest.value.head === 'string' ? newest.value.head : ''
-    const base = typeof newest.value.base === 'string' ? newest.value.base : ''
+    const head = oidOf(newest.value.head)
+    const base = oidOf(newest.value.base)
     if (!head) continue
     const source = newest.value.source as { repo?: unknown } | undefined
     if (typeof source?.repo !== 'string') continue
     out.push({
-      ticket, title: text(open.get(ticket)?.value.title), targetBranch: String(open.get(ticket)?.value.targetBranch), base, head,
+      ticket: asked.uri, title: text(asked.value.title), targetBranch: String(asked.value.targetBranch), base, head,
       sourceRepo: source.repo,
       patchKeys: list.map((p) => keyOf(p.uri)).sort(),
     })

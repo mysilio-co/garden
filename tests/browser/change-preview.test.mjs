@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, ready, toGardens } from './helpers.mjs'
-import { serveTangled, declareRepositories, PROPOSED, SITE, KNOT, AGENT, FORK, OTHER_OWNER, DISPUTED } from './tangled-fixtures.mjs'
+import { serveTangled, declareRepositories, PROPOSED, SITE, KNOT, AGENT, FORK, OTHER_OWNER, DISPUTED, oid } from './tangled-fixtures.mjs'
 
 const POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
 const DOMAIN = 'example.test'
@@ -129,7 +129,7 @@ test('a proposal that changed after it was shown is not approved; Garden asks fo
   await context.route(`${KNOT}/xrpc/com.atproto.repo.listRecords**`, (route) => {
     const q = new URL(route.request().url()).searchParams
     if (q.get('collection') !== 'org.tangled.review.patch' || q.get('cursor')) return route.fallback()
-    const patch = (cid, head, at) => ({ uri: `at://${SITE.repoDid}/org.tangled.review.patch/${cid}`, cid, value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.ticket, base: PROPOSED.base, head, source: { repo: FORK.repoDid, branch: 'draft' }, createdAt: at } })
+    const patch = (cid, head, at) => ({ uri: `at://${SITE.repoDid}/org.tangled.review.patch/${cid}`, cid, value: { $type: 'org.tangled.review.patch', ticket: PROPOSED.key, base: oid(PROPOSED.base), head: oid(head), source: { repo: FORK.repoDid, branch: 'draft' }, createdAt: at } })
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ records: [patch('bafypatch1', PROPOSED.head, '2026-12-16T08:00:00Z'), patch('bafypatch2', PROPOSED.head, '2026-12-16T09:00:00Z')] }) })
   })
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
