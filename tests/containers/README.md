@@ -54,7 +54,9 @@ To propose another change, edit the files in `example`, or use a folder of your 
 | `database` | Postgres, used by `mirror` |
 | `garden` | this copy of Garden, with a browser for the test |
 
-`stack.yaml` sets them all up. Tangled's code is pinned to one commit in `servers/Containerfile`, and the other images to a digest. No spindle runs, because Garden doesn't use one before publishing.
+`stack.yaml` sets them all up. Tangled's code is pinned to one commit in `servers/Containerfile`, and the other images to a digest.
+
+There is no spindle, Tangled's server for running tasks. Approve doesn't use one, and it needs Linux with KVM and a virtual machine image built with Nix.
 
 ## Network
 

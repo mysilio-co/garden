@@ -8,7 +8,6 @@ PROFILE="$HOME/garden-test-browser"
 IMAGES="localhost/garden-test-app localhost/garden-test-servers localhost/garden-test-servers-build localhost/garden-test-accounts"
 fail() { echo "$*" >&2; exit 1; }
 command -v podman >/dev/null || fail "Podman isn't installed. See README.md."
-running() { [ "$(podman pod inspect "$NAME" --format '{{.State}}' 2>/dev/null)" = "${1:-Running}" ]; }
 up() { podman container inspect "$NAME-garden" --format '{{.State.Running}}' 2>/dev/null | grep -q true; }
 inside() { podman exec "$@"; }
 down() { rm -rf "$PROFILE" || true; podman kube down --force stack.yaml >/dev/null 2>&1 || true; podman pod exists "$NAME" && podman pod rm -f -t 2 "$NAME" >/dev/null 2>&1 || true; }
@@ -23,9 +22,9 @@ build() {
   for image in $(bases); do podman image exists "$image" || echo "$image" >> pulled; done
   old=$(ids)
   podman build -t localhost/garden-test-accounts accounts
-  podman build "${limit[@]}" --target build -t localhost/garden-test-servers-build servers
-  podman build "${limit[@]}" -t localhost/garden-test-servers servers
-  podman build "${limit[@]}" -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../..
+  podman build ${limit[@]+"${limit[@]}"} --target build -t localhost/garden-test-servers-build servers
+  podman build ${limit[@]+"${limit[@]}"} -t localhost/garden-test-servers servers
+  podman build ${limit[@]+"${limit[@]}"} -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../..
   for image in $old; do ids | grep -q "$image" || podman image rm "$image" || true; done
 }
 
