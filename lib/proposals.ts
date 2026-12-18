@@ -1,4 +1,4 @@
-import { MANIFEST, TICKET, knotEndpoint, resolveDid, type Fetcher } from './tangled'
+import { MANIFEST, TICKET, knotEndpoint, listCommits, resolveDid, type Fetcher } from './tangled'
 import type { ChatMessage } from './chat'
 
 export const PATCH = 'org.tangled.review.patch'
@@ -17,6 +17,7 @@ export type Proposal = {
 type Listed = { uri: string; cid?: string; value: Record<string, unknown> }
 
 const MAX_PAGES = 10
+const HISTORY_READ = 100
 
 async function listAll(knot: string, repo: string, collection: string, fetcher: Fetcher): Promise<Listed[]> {
   const out: Listed[] = []
@@ -95,7 +96,16 @@ export async function listProposals(knot: string, targetRepo: string, agents: st
     const [editor, owner] = await Promise.all([latestEditor(knot, p.ticket, fetcher), repositoryOwner(p.sourceRepo, plcDirectory, fetcher)])
     return editor && editor === owner && allowed.has(editor) ? { ...p, author: editor } : null
   }))
-  return checked.filter((p): p is Proposal => p !== null)
+  return unmerged(knot, targetRepo, checked.filter((p): p is Proposal => p !== null), fetcher)
+}
+
+async function unmerged(knot: string, targetRepo: string, proposals: Proposal[], fetcher: Fetcher): Promise<Proposal[]> {
+  const branches = [...new Set(proposals.map((p) => p.targetBranch))]
+  const histories = new Map(await Promise.all(branches.map(async (branch) => {
+    const commits = await listCommits(knot, targetRepo, branch, HISTORY_READ, fetcher)
+    return [branch, new Set(commits.map((c) => c.hash))] as const
+  })))
+  return proposals.filter((p) => !histories.get(p.targetBranch)?.has(p.head))
 }
 
 export function unchangedSinceShown(now: Proposal | undefined, shown: Proposal): boolean {

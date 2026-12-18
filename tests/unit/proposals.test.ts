@@ -76,6 +76,7 @@ test("only a proposal whose ticket an agent of the garden last edited, from that
   const KNOT = 'https://knot.example.test'
   const forks: Record<string, string> = { 'did:plc:forkofagent': AGENT, 'did:plc:forkofother': OTHER }
   const editors: Record<string, string> = { '1': AGENT, '2': OTHER, '3': AGENT, '4': OTHER }
+  let merged: string[] = []
   const sources: Record<string, string> = { '1': 'did:plc:forkofagent', '2': 'did:plc:forkofagent', '3': 'did:plc:forkofother', '4': 'did:plc:forkofother' }
   const fetcher = async (url: string) => {
     const u = new URL(url)
@@ -85,11 +86,14 @@ test("only a proposal whose ticket an agent of the garden last edited, from that
     if (u.pathname.endsWith('listRecords')) return new Response(JSON.stringify({ records: ['1', '2', '3', '4'].map((n) => patch(`k${n}`, n, `h${n}`, { source: { repo: sources[n] } })) }))
     if (u.pathname.endsWith('listRecordVersions')) return new Response(JSON.stringify({ versions: [{ editor: editors[String(q.get('uri')).split('/').pop()!] }] }))
     if (u.pathname.endsWith('getRecord')) return new Response(JSON.stringify({ value: { declaration: { owner: forks[String(q.get('repo'))], name: 'site' } } }))
+    if (u.pathname.endsWith('listCommits')) return new Response(JSON.stringify({ commits: [...merged, 'b0'].map((hash) => ({ hash })) }))
     return new Response('', { status: 404 })
   }
   const shown = await listProposals(KNOT, REPO, [AGENT], 'https://plc.example.test', fetcher)
   assert.deepEqual(shown.map((p) => [p.head, p.author]), [['h1', AGENT]])
   assert.deepEqual(await listProposals(KNOT, REPO, [], 'https://plc.example.test', fetcher), [])
+  merged = ['merge', 'h1']
+  assert.deepEqual(await listProposals(KNOT, REPO, [AGENT], 'https://plc.example.test', fetcher), [], 'a change already in its target branch is still proposed')
 })
 
 test("an agent's latest act is its open proposal's title, else its latest chat message, and an agent with neither has none", () => {

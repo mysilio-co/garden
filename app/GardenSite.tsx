@@ -187,12 +187,14 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
     read(proposals)
   }, [proposals])
 
-  const nothingProposed = step.kind === 'none'
+  const awaitingNext = step.kind === 'none' || step.kind === 'approved'
+  const approvedTicket = step.kind === 'approved' ? step.shown.proposal.ticket : null
   useEffect(() => {
-    if (!proposals || !nothingProposed) return
+    if (!proposals || !awaitingNext) return
     let current = true
     const timer = setInterval(() => {
-      proposals.list().then((found) => {
+      proposals.list().then((listed) => {
+        const found = listed.filter((p) => p.ticket !== approvedTicket)
         if (!current || !found.length) return
         current = false
         setList(found)
@@ -201,7 +203,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
       }, () => {})
     }, CHAT_REFRESH_MS)
     return () => { current = false; clearInterval(timer) }
-  }, [proposals, nothingProposed])
+  }, [proposals, awaitingNext, approvedTicket])
 
   async function approve(shown: Shown) {
     if (!proposals?.approve) return
