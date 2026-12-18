@@ -1,4 +1,3 @@
-# Tangled's knot, its merge server (knotmirror), its API (bobbin) and the relay between them (hydrant), from source at fixed commits.
 FROM docker.io/library/rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates build-essential cmake perl pkg-config clang mold git && rm -rf /var/lib/apt/lists/*
 ENV RUSTFLAGS="-C linker=clang -C link-arg=-fuse-ld=mold" RUSTUP_TOOLCHAIN=1.99.0 CARGO_NET_GIT_FETCH_WITH_CLI=true CARGO_NET_RETRY=5

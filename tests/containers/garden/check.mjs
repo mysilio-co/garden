@@ -3,7 +3,6 @@ import fs from 'node:fs'
 
 const accounts = fs.existsSync('/shared/accounts.json') ? JSON.parse(fs.readFileSync('/shared/accounts.json', 'utf8')) : {}
 const ids = { alice: 'none', starter: 'none', ...accounts }
-/** The relay only passes on what happens after it connects, so it isn't ready before both connections are made. */
 const log = fs.existsSync('/shared/relay.log') ? fs.readFileSync('/shared/relay.log', 'utf8') : ''
 const live = (name) => log.split('\n').some((l) => l.includes(`//${name}.garden-test.alt/`) && l.includes('firehose connected'))
 const CHECKS = [

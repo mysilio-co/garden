@@ -1,4 +1,3 @@
-# Garden's test servers as one Podman pod. Use ./run beside this file; it builds the images and plays this on a network with no way out.
 apiVersion: v1
 kind: ConfigMap
 metadata:

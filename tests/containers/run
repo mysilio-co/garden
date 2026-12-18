@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Garden's test servers in Podman: ./run start | check | open | propose <folder> <title> | test | logs <server> | stop | remove
 set -euo pipefail
 cd "$(dirname "$0")"
 PORT=${GARDEN_TEST_PORT:-8443}
@@ -95,5 +94,5 @@ case "${1:-}" in
     podman image rm $IMAGES $(sort -u pulled 2>/dev/null) >/dev/null 2>&1 || true
     rm -f build.log play.log pulled
     echo "Removed the servers, their data, their images and the images they downloaded." ;;
-  *) sed -n '2s/^# //p' "$0"; exit 2 ;;
+  *) fail "usage: ./run start | check | open | propose <folder> <title> | test | logs <server> | stop | remove" ;;
 esac

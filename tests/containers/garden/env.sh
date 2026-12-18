@@ -1,4 +1,3 @@
-# The settings the proposing tool and the whole-path test read, for this start's accounts. Sourced inside the pod.
 at() { node -p "JSON.parse(require('fs').readFileSync('/shared/accounts.json','utf8')).$1"; }
 export GARDEN=https://garden-test.alt PDS=https://pds.garden-test.alt PLC_DIRECTORY=https://plc.garden-test.alt HOSTED_KNOT=https://knot.garden-test.alt
 export PERSON_HANDLE=alice.test PERSON_PASSWORD="$(cat /shared/password)"
