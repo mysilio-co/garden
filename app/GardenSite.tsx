@@ -115,6 +115,8 @@ export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, sett
 }
 
 export type ProposalSource = {
+  /** Readies the site's repository for proposals. Only Website calls it, because it can write to the repository. */
+  start: () => Promise<void>
   list: () => Promise<Proposal[]>
   pages: (p: Proposal) => Promise<string[]>
   files: (p: Proposal) => Promise<SiteFiles>
@@ -173,6 +175,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
   async function read(source: ProposalSource) {
     setStep({ kind: 'reading' })
     try {
+      await source.start()
       const found = await source.list()
       setList(found)
       if (!found.length) { setStep({ kind: 'none' }); return }
