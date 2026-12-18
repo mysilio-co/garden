@@ -22,7 +22,9 @@ before(async () => { files = fs.mkdtempSync(path.join(os.tmpdir(), 'path-')); br
 after(async () => { await browser?.close(); if (files) fs.rmSync(files, { recursive: true, force: true }) })
 
 async function read(base, nsid, params) {
-  const res = await fetch(`${base}/xrpc/${nsid}?${new URLSearchParams(params)}`)
+  const ask = () => fetch(`${base}/xrpc/${nsid}?${new URLSearchParams(params)}`)
+  let res = await ask()
+  for (let tries = 0; res.status === 429 && tries < 5; tries++) { await new Promise((done) => setTimeout(done, 1000 * 2 ** tries)); res = await ask() }
   const body = await res.json()
   assert.equal(res.status, 200, `${nsid} answered ${res.status} ${body.error ?? ''}`)
   return body
@@ -160,7 +162,7 @@ for (const answer of ['yes', 'no']) test(`someone signed in with a smaller grant
   }
   await context.route('**/oauth/par', narrow)
   await signIn(page)
-  assert.equal(narrowed.length, 1, 'the first sign-in was not made with a smaller grant')
+  assert.ok(narrowed.length && !narrowed.some((scope) => /repo:|rpc:/.test(scope)), 'the first sign-in was not made with a smaller grant')
   await context.unroute('**/oauth/par', narrow)
   await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('garden:asked:')) localStorage.removeItem(key) })
 

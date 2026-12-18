@@ -37,11 +37,22 @@ export function fromEnvironment(given = process.env) {
 class Refused extends Error {}
 const refuse = (why) => { throw new Refused(why) }
 
-async function call(base, method, nsid, { params, body, headers = {} } = {}) {
+async function callOnce(base, method, nsid, { params, body, headers = {} } = {}) {
   const url = new URL(`/xrpc/${nsid}`, base)
   for (const [name, value] of Object.entries(params ?? {})) if (value !== undefined) url.searchParams.set(name, value)
   const res = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body && JSON.stringify(body) })
   return { status: res.status, data: (await res.json().catch(() => null)) ?? {} }
+}
+
+const BUSY_WAITS_MS = [1000, 2000, 4000, 8000]
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+async function call(...request) {
+  for (const ms of BUSY_WAITS_MS) {
+    const r = await callOnce(...request)
+    if (r.status !== 429) return r
+    await wait(ms)
+  }
+  return callOnce(...request)
 }
 
 const failure = (r) => `${r.status} ${r.data.error ?? ''} ${r.data.message ?? ''}`.trim()
@@ -102,7 +113,12 @@ async function openRequests(env, site) {
 }
 
 async function cloneOf(env, site, work) {
-  gitIn(work, env)('clone', '-q', '--single-branch', '--branch', MAIN, env.pullFrom(site), 'site')
+  for (let tries = 0; ; tries++) {
+    try { gitIn(work, env)('clone', '-q', '--single-branch', '--branch', MAIN, env.pullFrom(site), 'site'); break } catch (e) {
+      if (!/\b429\b/.test(String(e.stderr)) || tries === BUSY_WAITS_MS.length) throw e
+      await wait(BUSY_WAITS_MS[tries])
+    }
+  }
   return gitIn(path.join(work, 'site'), env)
 }
 
