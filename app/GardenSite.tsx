@@ -256,6 +256,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
             </>
           ) : null}
           {!showingProposed && live ? <span className="builder-preview-address">{live}</span> : null}
+          {showingProposed && shown ? <span className="readers">{READERS}</span> : null}
           <span className="builder-preview-status" role="status">
             {step.kind === 'reading' ? 'Reading…' : step.kind === 'approved' ? 'Approved' : step.kind === 'failed' ? step.message
               : step.kind === 'proposed' && step.building ? 'Building the preview…' : step.kind === 'proposed' && step.problem ? step.problem : ''}
@@ -444,7 +445,7 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
       </div>
       <div className="settings-field">
         <label htmlFor="garden-repository">Repository</label>
-        <select id="garden-repository" className="ipt" value={repoValue} disabled={repos === null}
+        <select id="garden-repository" className="ipt" value={repoValue} disabled={repos === null} aria-describedby={repoValue ? 'garden-repository-readers' : undefined}
           onChange={(e) => {
             const r = confirmed.find((x) => `${x.owner}/${x.name}` === e.target.value)
             set({ repository: r ? { owner: r.owner, name: r.name } : null })
@@ -452,6 +453,7 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
           <option value="">None</option>
           {confirmed.map((r) => <option key={`${r.owner}/${r.name}`} value={`${r.owner}/${r.name}`}>{r.name}</option>)}
         </select>
+        {repoValue ? <span id="garden-repository-readers" className="readers">{READERS}</span> : null}
         {writer ? <NewRepository writer={writer} suggested={domainOf(site.domain)} /> : null}
       </div>
       {saver ? (
@@ -522,6 +524,9 @@ function NewPublicationForm({ writer, domain, onMade }: { writer: PublicationWri
   )
 }
 
+/** Garden makes and reads only public repositories. */
+const READERS = 'Public on Tangled'
+
 function NewRepository({ writer, suggested }: { writer: RepositoryWriter; suggested: string }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -540,6 +545,7 @@ function NewRepository({ writer, suggested }: { writer: RepositoryWriter; sugges
       <input id="new-repo-name" className="ipt" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} />
       <label htmlFor="new-repo-description">Description</label>
       <input id="new-repo-description" className="ipt" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={140} />
+      <p className="readers">{READERS}</p>
       {name && problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
       {state.error || writer.allowed === false ? <p className="ipt-error-message" role="status">{state.error ?? NOT_ALLOWED}</p> : null}
       <div className="settings-actions">
