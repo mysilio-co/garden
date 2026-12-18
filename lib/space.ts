@@ -1,6 +1,7 @@
 import { contentText, type Content } from './leaflet'
 import type { OAuthSession } from './oauth'
 import { SPACE_TYPE } from './scopes'
+import { GARDEN_RECORD, gardenRecord, type SiteSettings } from './garden-record'
 import type { BlobRef, Note } from './store'
 
 export type GardenKey = 'main' | 'compost'
@@ -180,4 +181,23 @@ export async function removeFromGarden(session: OAuthSession, rkey: string, key:
     const recordWasAlreadyGone = e instanceof SpaceError && (e.status === 400 || e.status === 404)
     if (!recordWasAlreadyGone) throw e
   }
+}
+
+/** The garden record of the person's garden, or null if there is none yet. */
+export async function readGardenRecord(session: OAuthSession): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await call<{ value: Record<string, unknown> }>(session, 'com.atproto.space.getRecord',
+      { space: spaceRef(session.did, 'main'), repo: session.did, collection: GARDEN_RECORD, rkey: 'self' })
+    return r.value ?? null
+  } catch (e) {
+    if (e instanceof SpaceError && (e.status === 400 || e.status === 404) && e.code !== 'ScopeMissingError') return null
+    throw e
+  }
+}
+
+/** Writes the settings into the garden record, making the garden's space first if need be. */
+export async function saveGardenSettings(session: OAuthSession, settings: SiteSettings, name: string): Promise<void> {
+  const space = await ensureGarden(session, 'main')
+  const existing = await readGardenRecord(session)
+  await call(session, 'com.atproto.space.putRecord', undefined, { space, repo: session.did, collection: GARDEN_RECORD, rkey: 'self', record: gardenRecord(settings, name, existing) })
 }

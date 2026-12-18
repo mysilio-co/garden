@@ -325,11 +325,26 @@ export type PublicationWriter = { allowed: boolean | null; ask: () => void; crea
 
 export type MemberWriter = { add: (id: string) => Promise<string>; remove: (did: string) => Promise<void> }
 
-export function GardenSettings({ title, site, pubs, repos, onChange, writer, members, publisher }: {
+export type SettingsSaver = { save: (site: GardenSite) => Promise<void>; askGrant?: () => void }
+
+class GrantNeeded extends Error {}
+export const grantNeeded = () => new GrantNeeded('grant')
+
+export function GardenSettings({ title, site, pubs, repos, onChange, writer, members, publisher, saver }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
-  onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter
+  onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter; saver?: SettingsSaver
 }) {
   const [agent, setAgent] = useState('')
+  const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' | 'grant' } | { state: 'failed'; error: string }>({ state: 'idle' })
+  const saveKey = `${site.domain}|${site.publication ?? ''}|${site.repository ? `${site.repository.owner}/${site.repository.name}` : ''}`
+  useEffect(() => { setSaving((s) => (s.state === 'busy' ? s : { state: 'idle' })) }, [saveKey])
+  async function save() {
+    if (!saver || saving.state === 'busy') return
+    setSaving({ state: 'busy' })
+    try { await saver.save({ ...site, domain: domainOf(site.domain) }); setSaving({ state: 'saved' }) } catch (err) {
+      setSaving(err instanceof GrantNeeded ? { state: 'grant' } : { state: 'failed', error: err instanceof Error ? err.message : String(err) })
+    }
+  }
   const [memberState, setMemberState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const confirmed = (repos ?? []).filter((r) => r.confirmed)
   const repoValue = site.repository ? `${site.repository.owner}/${site.repository.name}` : ''
@@ -382,6 +397,15 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
         </select>
         {writer ? <NewRepository writer={writer} suggested={domainOf(site.domain)} /> : null}
       </div>
+      {saver ? (
+        <div className="settings-save">
+          <button type="button" className={btn('primary', { disabled: saving.state === 'busy' })} disabled={saving.state === 'busy'} onClick={save}>{saving.state === 'busy' ? 'Saving…' : 'Save'}</button>
+          <span role="status" className={saving.state === 'failed' ? 'ipt-error-message' : 'muted'}>
+            {saving.state === 'saved' ? 'Saved' : saving.state === 'failed' ? `Not saved: ${saving.error}` : null}
+          </span>
+          {saving.state === 'grant' && saver.askGrant ? <button type="button" className="builder-reload" onClick={saver.askGrant}>Continue to your server</button> : null}
+        </div>
+      ) : null}
       <fieldset className="settings-field">
         <legend>Agents</legend>
         {site.agents.length ? (

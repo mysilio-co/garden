@@ -21,14 +21,15 @@ import type { Repository } from '@/lib/tangled'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
-import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, removeFromGarden, saveToGarden, SpaceError } from '@/lib/space'
+import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, readGardenRecord, removeFromGarden, saveGardenSettings, saveToGarden, SpaceError } from '@/lib/space'
+import { gardenRecord, settingsOf, type SiteSettings } from '@/lib/garden-record'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { readAvatar } from '@/lib/profile'
 import { grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, grantNeeded, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter, type SettingsSaver } from './GardenSite'
 import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
 import { createRepository, mergeChange, SITE_STARTER } from '@/lib/tangled-write'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
@@ -89,6 +90,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 
 const PENDING = 'garden:pending-publish'
 const PENDING_VIEW = 'garden:pending-view'
+const PENDING_SETTINGS = 'garden:pending-settings'
 
 type ExistingPublicationUri = string
 type PublicationChoice = ExistingPublicationUri | 'new'
@@ -138,6 +140,13 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     if (!chatTransport) return
     chatTransport.members().then((members) => { if (members.length) setSite((s) => ({ ...s, agents: [...new Set([...s.agents, ...members])] })) }, () => {})
   }, [chatTransport])
+  useEffect(() => {
+    if (!gardenOffered) return
+    let pending: SiteSettings | null = null
+    try { pending = JSON.parse(sessionStorage.getItem(PENDING_SETTINGS) ?? 'null'); sessionStorage.removeItem(PENDING_SETTINGS) } catch {}
+    readGardenRecord(session).then((r) => { if (r) setSite((s) => ({ ...s, ...settingsOf(r) })) }, () => {})
+      .finally(() => { if (pending) setSite((s) => ({ ...s, ...settingsOf(gardenRecord(pending!, 'Personal', null)) })) })
+  }, [session, gardenOffered])
 
   useEffect(() => {
     session.getTokenInfo(false).then((info) => setCanManageRepos(grantsRepositories(String(info.scope))), () => setCanManageRepos(false))
@@ -544,6 +553,18 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
     ask: () => { try { sessionStorage.setItem(PENDING_VIEW, '#/settings') } catch {} requestPublishScope() },
     create: async (p) => { const made = await createPublication(session, p); await loadPubs(); return made.uri },
   }
+  const settingsSaver: SettingsSaver = {
+    save: async (s) => {
+      try { await saveGardenSettings(session, s, theGarden.title) } catch (e) {
+        if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) throw grantNeeded()
+        throw e
+      }
+    },
+    askGrant: () => {
+      try { sessionStorage.setItem(PENDING_VIEW, '#/settings'); sessionStorage.setItem(PENDING_SETTINGS, JSON.stringify({ domain: site.domain, publication: site.publication, repository: site.repository })) } catch {}
+      requestGardenScope()
+    },
+  }
   const memberWriter: MemberWriter = {
     add: async (id) => {
       const [did] = await agentDids([id])
@@ -674,7 +695,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
           {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chatTransport ? { transport: chatTransport, askGrant: requestGardenScope } : null} proposals={proposalSource} /> : null}
           {view.kind === 'garden-settings' ? (
             <GardenSettings title={theGarden.title} site={site} pubs={pubs} repos={repos?.state === 'ready' ? repos.value : repos?.state === 'failed' ? [] : null} onChange={setSite}
-              writer={requestRepositoryScope ? repositoryWriter : undefined} members={chatTransport ? memberWriter : undefined} publisher={publicationWriter} />
+              writer={requestRepositoryScope ? repositoryWriter : undefined} members={chatTransport ? memberWriter : undefined} publisher={publicationWriter} saver={gardenOffered ? settingsSaver : undefined} />
           ) : null}
           {notes && view.kind === 'home' ? (
             <section className="garden-home">
