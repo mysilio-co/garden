@@ -32,8 +32,8 @@ The first start took @FIRST@ on @MACHINE@. Later starts take about @LATER@.
 ## Walk the path by hand
 
 1. `./run start`, then `./run open`. The window is the only browser that can reach the test Garden, at https://garden-test.internal.
-2. Sign in as `alice.test`. `./run start` prints the password, which is new each time.
-3. Open the garden Personal, then Settings. Type a name such as `mysite.test` under Domain and press New repository. The first time, Garden sends you to the account server for permission; then press New repository again, and Create.
+2. Sign in as `alice.test`. `./run start` prints the password, which is new each time. The account server asks for permission once, here.
+3. Open the garden Personal, then Settings. Type a name such as `mysite.test` under Domain and press New repository, then Create.
 4. Still in Settings, type `agents.test` under Agent id and press Add.
 5. Open Website. In a terminal, type `./run propose example "Example page"`.
 6. The page appears under Website within 15 seconds. Press Approve, and it says Approved.
