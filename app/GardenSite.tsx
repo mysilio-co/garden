@@ -187,6 +187,22 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
     read(proposals)
   }, [proposals])
 
+  const nothingProposed = step.kind === 'none'
+  useEffect(() => {
+    if (!proposals || !nothingProposed) return
+    let current = true
+    const timer = setInterval(() => {
+      proposals.list().then((found) => {
+        if (!current || !found.length) return
+        current = false
+        setList(found)
+        setView('proposed')
+        show(proposals, found[0])
+      }, () => {})
+    }, CHAT_REFRESH_MS)
+    return () => { current = false; clearInterval(timer) }
+  }, [proposals, nothingProposed])
+
   async function approve(shown: Shown) {
     if (!proposals?.approve) return
     setStep({ kind: 'approving', shown })
