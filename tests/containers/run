@@ -21,10 +21,10 @@ build() {
   if podman info --format '{{.Host.CgroupControllers}}' | grep -qw cpu; then limit=(--cpu-period 100000 --cpu-quota "$((${GARDEN_TEST_CORES:-4} * 100000))"); fi
   for image in $(bases); do podman image exists "$image" || echo "$image" >> pulled; done
   old=$(ids)
-  podman build -t localhost/garden-test-accounts accounts
-  podman build ${limit[@]+"${limit[@]}"} --target build -t localhost/garden-test-servers-build servers
-  podman build ${limit[@]+"${limit[@]}"} -t localhost/garden-test-servers servers
-  podman build ${limit[@]+"${limit[@]}"} -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../..
+  podman build -t localhost/garden-test-accounts accounts || return 1
+  podman build ${limit[@]+"${limit[@]}"} --target build -t localhost/garden-test-servers-build servers || return 1
+  podman build ${limit[@]+"${limit[@]}"} -t localhost/garden-test-servers servers || return 1
+  podman build ${limit[@]+"${limit[@]}"} -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../.. || return 1
   for image in $old; do ids | grep -q "$image" || podman image rm "$image" || true; done
 }
 
