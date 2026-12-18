@@ -1,0 +1,7 @@
+.git
+.next
+.next-site
+node_modules
+out
+out-harness
+tsconfig.tsbuildinfo

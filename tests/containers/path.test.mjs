@@ -46,15 +46,18 @@ async function consent(page) {
 async function newRepository(page) {
   const form = page.getByRole('form', { name: 'New repository' })
   const domain = page.getByLabel('Domain', { exact: true })
+  const create = form.getByRole('button', { name: 'Create', exact: true })
+  const ask = form.getByRole('button', { name: 'Continue to your server', exact: true })
   for (let asked = 0; asked < 2; asked++) {
     await domain.waitFor({ timeout: 30000 })
     if (await domain.inputValue() !== DOMAIN) { await domain.fill(DOMAIN); await domain.blur() }
     await page.getByRole('button', { name: 'New repository', exact: true }).click()
-    const atServer = page.waitForURL((url) => url.origin === PDS, { timeout: 30000 }).then(() => true, () => false)
-    if (!await Promise.race([form.waitFor({ timeout: 30000 }).then(() => false, () => true), atServer])) break
+    await create.or(ask).waitFor({ timeout: 30000 })
+    if (await create.isVisible()) break
+    await ask.click()
     await consent(page)
   }
-  await form.getByRole('button', { name: 'Create', exact: true }).click()
+  await create.click()
   await form.waitFor({ state: 'detached', timeout: 60000 })
   return (await recordOf(PDS, PERSON_HANDLE, 'org.tangled.repo.declaration', DOMAIN)).repo
 }

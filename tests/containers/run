@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Garden's test servers in Podman: ./run start | check | open | propose <folder> <title> | test | logs <server> | stop | remove
+set -euo pipefail
+cd "$(dirname "$0")"
+PORT=${GARDEN_TEST_PORT:-8443}
+NAME=garden-test
+fail() { echo "$*" >&2; exit 1; }
+command -v podman >/dev/null || fail "Podman isn't installed. See README.md."
+running() { [ "$(podman pod inspect "$NAME" --format '{{.State}}' 2>/dev/null)" = "${1:-Running}" ]; }
+up() { podman container inspect "$NAME-garden" --format '{{.State.Running}}' 2>/dev/null | grep -q true; }
+inside() { podman exec "$@"; }
+down() { podman kube down --force stack.yaml >/dev/null 2>&1 || true; podman pod exists "$NAME" && podman pod rm -f -t 2 "$NAME" >/dev/null 2>&1 || true; }
+need() { up || fail "The servers aren't running. Type ./run start first."; }
+
+build() {
+  local jobs=${GARDEN_TEST_JOBS:-4}
+  podman build -t localhost/garden-test-accounts accounts
+  podman build --build-arg JOBS="$jobs" -t localhost/garden-test-servers servers
+  podman build -t localhost/garden-test-app --ignorefile garden/ignore -f garden/Containerfile ../..
+}
+
+start() {
+  if up; then echo "Already running."; opened; return; fi
+  echo "Building what has changed. The first time takes a while; see README.md."
+  build > build.log 2>&1 || { tail -20 build.log >&2; fail "The build failed. The whole log is in $PWD/build.log."; }
+  down
+  podman network exists "$NAME" || podman network create --internal "$NAME" >/dev/null
+  podman kube play --network "$NAME" --publish "127.0.0.1:$PORT:443" stack.yaml > play.log 2>&1 || { cat play.log >&2; down; fail "The servers didn't start. If port $PORT is in use, type GARDEN_TEST_PORT=8444 ./run start"; }
+  echo "Starting the servers."
+  local end=$((SECONDS + 180)) state=""
+  until state=$(inside "$NAME-garden" node tests/containers/garden/check.mjs 2>&1); do
+    [ $SECONDS -lt $end ] || { echo "$state" >&2; fail "Not ready after 3 minutes. Type ./run logs <server> to see why."; }
+    sleep 1
+  done
+  echo "$state"; opened
+}
+
+opened() {
+  echo
+  echo "Ready. Type ./run open for a browser window on Garden."
+  echo "  person    alice.test"
+  echo "  password  $(inside "$NAME-garden" cat /shared/password)"
+  echo "  agent id  agents.test"
+}
+
+browser() {
+  local b
+  for b in "${BROWSER_PATH:-}" google-chrome google-chrome-stable chromium chromium-browser microsoft-edge brave-browser \
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" /Applications/Chromium.app/Contents/MacOS/Chromium "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"; do
+    [ -n "$b" ] && command -v "$b" >/dev/null && { echo "$b"; return; }
+  done
+  return 1
+}
+
+open_window() {
+  need
+  local b port profile pin; b=$(browser) || fail "No Chrome, Chromium or Edge found. Set BROWSER_PATH to one."
+  port=$(podman port "$(podman pod inspect "$NAME" --format '{{.InfraContainerID}}')" 443/tcp | head -1); port=${port##*:}
+  pin=$(inside "$NAME-garden" cat /shared/browser-pin)
+  profile="$HOME/garden-test-browser"
+  mkdir -p "$profile"
+  "$b" --user-data-dir="$profile" --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list="$pin" \
+    --host-resolver-rules="MAP garden-test.internal 127.0.0.1:$port, MAP *.garden-test.internal 127.0.0.1:$port" https://garden-test.internal >/dev/null 2>&1 &
+  echo "Opened https://garden-test.internal in its own browser window. Other browsers can't reach it."
+}
+
+propose() {
+  [ $# -eq 2 ] || fail "usage: ./run propose <folder of website files> <title>"
+  [ -d "$1" ] || fail "$1 isn't a folder"
+  need
+  inside "$NAME-garden" rm -rf /tmp/change
+  podman cp "$1" "$NAME-garden:/tmp/change"
+  inside "$NAME-garden" sh -c '. tests/containers/garden/env.sh; exec node tests/containers/garden/propose-to.mjs "$1"' propose "$2"
+}
+
+case "${1:-}" in
+  start) start ;;
+  check) need; inside "$NAME-garden" node tests/containers/garden/check.mjs ;;
+  open) open_window ;;
+  propose) shift; propose "$@" ;;
+  test) need; inside "$NAME-garden" sh -c '. tests/containers/garden/env.sh; exec node --import ./tests/register.mjs --test tests/containers/path.test.mjs' ;;
+  logs) podman logs "$NAME-${2:?name a server: proxy accounts database knot relay mirror api garden}" ;;
+  stop) down; echo "Stopped. The accounts and websites made here are gone." ;;
+  remove)
+    down
+    podman network rm -f "$NAME" >/dev/null 2>&1 || true
+    podman image rm -f localhost/garden-test-app localhost/garden-test-servers localhost/garden-test-accounts >/dev/null 2>&1 || true
+    podman image prune -f >/dev/null
+    rm -rf "$HOME/garden-test-browser" build.log play.log
+    echo "Removed the servers, their data and their images." ;;
+  *) sed -n '2s/^# //p' "$0"; exit 2 ;;
+esac

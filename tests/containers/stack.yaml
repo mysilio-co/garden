@@ -1,0 +1,186 @@
+# Garden's test servers as one Podman pod. Use ./run beside this file; it builds the images and plays this on a network with no way out.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxy
+data:
+  Caddyfile: |
+    {
+      admin off
+      auto_https off
+      servers {
+        protocols h1 h2
+      }
+    }
+    (site) {
+      tls /shared/site.crt /shared/site.key
+    }
+    https://garden-test.internal {
+      import site
+      root * /site
+      file_server
+      try_files {path} {path}.html {path}/index.html
+      header Cache-Control no-store
+    }
+    https://pds.garden-test.internal {
+      import site
+      reverse_proxy 127.0.0.1:2583
+    }
+    https://plc.garden-test.internal {
+      import site
+      reverse_proxy 127.0.0.1:2582
+    }
+    https://knot.garden-test.internal {
+      import site
+      reverse_proxy 127.0.0.1:5555
+    }
+    https://relay.garden-test.internal {
+      import site
+      reverse_proxy 127.0.0.1:3000
+    }
+    https://mirror.garden-test.internal {
+      import site
+      reverse_proxy 127.0.0.1:9001
+    }
+    https://api.garden-test.internal {
+      import site
+      reverse_proxy 127.0.0.1:8090
+    }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: garden-test
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 2
+  hostAliases:
+    - ip: 127.0.0.1
+      hostnames: [garden-test.internal, pds.garden-test.internal, plc.garden-test.internal, knot.garden-test.internal, relay.garden-test.internal, mirror.garden-test.internal, api.garden-test.internal]
+  volumes:
+    - { name: shared, emptyDir: {} }
+    - { name: site, emptyDir: {} }
+    - { name: proxy, configMap: { name: proxy } }
+  initContainers:
+    - name: keys
+      image: localhost/garden-test-accounts
+      imagePullPolicy: Never
+      command: [node, keys.mjs]
+      volumeMounts: [{ name: shared, mountPath: /shared }]
+  containers:
+    - name: proxy
+      image: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      volumeMounts:
+        - { name: proxy, mountPath: /etc/caddy }
+        - { name: shared, mountPath: /shared }
+        - { name: site, mountPath: /site }
+    - name: accounts
+      image: localhost/garden-test-accounts
+      imagePullPolicy: Never
+      env:
+        - { name: NODE_EXTRA_CA_CERTS, value: /shared/root.crt }
+        - { name: LOG_ENABLED, value: "false" }
+      volumeMounts: [{ name: shared, mountPath: /shared }]
+    - name: database
+      image: docker.io/library/postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+      args: [postgres, -c, listen_addresses=127.0.0.1]
+      env:
+        - { name: POSTGRES_DB, value: gitmirror }
+        - { name: POSTGRES_HOST_AUTH_METHOD, value: trust }
+    - name: knot
+      image: localhost/garden-test-servers
+      imagePullPolicy: Never
+      command: [sh, -c, "mkdir -p /data/repos /data/lfs /data/keys && . /shared/env && exec knot-server"]
+      env:
+        - { name: KNOT_HOSTNAME, value: knot.garden-test.internal }
+        - { name: KNOT_ADMINS, value: "did:web:knot.garden-test.internal" }
+        - { name: KNOT_CONTACT_EMAIL, value: test@example.invalid }
+        - { name: KNOT_LISTEN_ADDR, value: "127.0.0.1:5555" }
+        - { name: KNOT_INTERNAL_LISTEN_ADDR, value: "127.0.0.1:5444" }
+        - { name: KNOT_SSH_LISTEN_ADDR, value: "127.0.0.1:22" }
+        - { name: KNOT_SCAN_PATH, value: /data/repos }
+        - { name: KNOT_LFS_STORE_PATH, value: /data/lfs }
+        - { name: KNOT_SSH_HOST_KEY_FILE, value: /data/keys/host_key }
+        - { name: KNOT_SEALED_KEY_FILE, value: /data/keys/sealed.bin }
+        - { name: KNOT_MASTER_KEY_ENV, value: KNOT_MASTER_KEY }
+        - { name: KNOT_PLC_DIRECTORY, value: "https://plc.garden-test.internal" }
+        - { name: KNOT_APPVIEW_ENDPOINT, value: "https://garden-test.internal" }
+        - { name: KNOT_GIT_OBJECT_FORMAT, value: sha1 }
+        - { name: KNOT_SOCIAL_FOSTER_URL, value: "https://none.garden-test.internal" }
+        - { name: KNOT_CRAWLERS, value: "https://relay.garden-test.internal" }
+        - { name: KNOT_SYNC_INDEXERS, value: "[]" }
+        - { name: KNOT_EXTRA_CA_FILE, value: /shared/root.crt }
+        - { name: SSL_CERT_FILE, value: /shared/root.crt }
+        - { name: KNOT_HTTP_BLOCK_PRIVATE_ADDRESSES, value: "false" }
+        - { name: KNOT_XRPC_TRUSTED_PROXY_HEADER, value: x-forwarded-for }
+        - { name: KNOT_XRPC_TRUSTED_PROXIES, value: 127.0.0.0/8 }
+        - { name: KNOT_TLS_HTTP3, value: "false" }
+        - { name: KNOT_CONTRIBUTION_POLICY, value: anyone }
+        - { name: KNOT_ADMISSION, value: open }
+        - { name: RUST_LOG, value: info }
+        - { name: NO_COLOR, value: "1" }
+      volumeMounts: [{ name: shared, mountPath: /shared }]
+    - name: relay
+      image: localhost/garden-test-servers
+      imagePullPolicy: Never
+      command: [sh, -c, "mkdir -p /data && until [ -f /shared/starter ]; do sleep 0.2; done && exec hydrant"]
+      env:
+        - { name: NO_COLOR, value: "1" }
+        - { name: HYDRANT_API_BIND, value: "127.0.0.1:3000" }
+        - { name: HYDRANT_DATABASE_PATH, value: /data/hydrant.db }
+        - { name: HYDRANT_RELAY_HOSTS, value: "pds::wss://pds.garden-test.internal,pds::wss://knot.garden-test.internal" }
+        - { name: HYDRANT_CRAWLER_URLS, value: "list_repos::https://pds.garden-test.internal,list_repos::https://knot.garden-test.internal" }
+        - { name: HYDRANT_PLC_URL, value: "https://plc.garden-test.internal" }
+        - { name: HYDRANT_FILTER_COLLECTIONS, value: "org.tangled.*" }
+        - { name: HYDRANT_FILTER_SIGNALS, value: "org.tangled.actor.profile,org.tangled.repo.manifest,org.tangled.repo.declaration,org.tangled.git.refs,org.tangled.org.member,org.tangled.org.memberAcceptance" }
+        - { name: HYDRANT_BACKFILL_STRATEGY, value: sparse-filter }
+        - { name: HYDRANT_VERIFY_SIGNATURES, value: none }
+        - { name: HYDRANT_ALLOW_PRIVATE_NETWORKS, value: "true" }
+        - { name: SSL_CERT_FILE, value: /shared/root.crt }
+      volumeMounts: [{ name: shared, mountPath: /shared }]
+    - name: mirror
+      image: localhost/garden-test-servers
+      imagePullPolicy: Never
+      command: [sh, -c, "mkdir -p /data/repos /data/private && . /shared/env && until knotmirror serve; do sleep 1; done"]
+      env:
+        - { name: NO_COLOR, value: "1" }
+        - { name: KNOTMIRROR_BIND, value: "127.0.0.1:9001" }
+        - { name: KNOTMIRROR_METRICS_BIND, value: "" }
+        - { name: KNOTMIRROR_SCAN_PATH, value: /data/repos }
+        - { name: KNOTMIRROR_PRIVATE_PATH, value: /data/private }
+        - { name: KNOTMIRROR_SERVICE_DID, value: "did:web:mirror.garden-test.internal" }
+        - { name: KNOTMIRROR_PROXY_ENDPOINT, value: "https://mirror.garden-test.internal" }
+        - { name: KNOTMIRROR_PROXY_SERVICES, value: '[{"did":"did:web:api.garden-test.internal","lxm":["org.tangled.temp.repo.listPrivateRepos","org.tangled.temp.repo.getPrivateLeases","org.tangled.temp.git.deleteBranch","org.tangled.temp.git.mergeCommit"]}]' }
+        - { name: KNOTMIRROR_PLC_URL, value: "https://plc.garden-test.internal" }
+        - { name: KNOTMIRROR_DATABASE_URL, value: "postgres://postgres@127.0.0.1:5432/gitmirror" }
+        - { name: KNOTMIRROR_HYDRANT_URL, value: "ws://127.0.0.1:3000" }
+        - { name: KNOTMIRROR_KNOT_ALLOW_PRIVATE, value: "true" }
+        - { name: SSL_CERT_FILE, value: /shared/root.crt }
+      volumeMounts: [{ name: shared, mountPath: /shared }]
+    - name: api
+      image: localhost/garden-test-servers
+      imagePullPolicy: Never
+      command: [sh, -c, ". /shared/env && until bobbin; do sleep 1; done"]
+      env:
+        - { name: NO_COLOR, value: "1" }
+        - { name: BOBBIN_BIND, value: "127.0.0.1:8090" }
+        - { name: BOBBIN_HYDRANT_URL, value: "https://relay.garden-test.internal" }
+        - { name: BOBBIN_SLINGSHOT_URL, value: "https://relay.garden-test.internal" }
+        - { name: BOBBIN_SERVICE_DID, value: "did:web:api.garden-test.internal" }
+        - { name: BOBBIN_MIRROR_URL, value: "https://mirror.garden-test.internal" }
+        - { name: BOBBIN_MIRROR_DID, value: "did:web:mirror.garden-test.internal" }
+        - { name: BOBBIN_PRIVATE_SYNC_SERVICE_ENDPOINT, value: "https://api.garden-test.internal" }
+        - { name: BOBBIN_PRIVATE_SYNC_ALLOW_PRIVATE_HOSTS, value: "true" }
+        - { name: BOBBIN_PRIVATE_SYNC_PLC_URL, value: "https://plc.garden-test.internal" }
+        - { name: BOBBIN_CORS_ORIGINS, value: "*" }
+        - { name: BOBBIN_INGEST_IDLE_PROMOTE_MIN_EVENTS, value: "1" }
+        - { name: SSL_CERT_FILE, value: /shared/root.crt }
+      volumeMounts: [{ name: shared, mountPath: /shared }]
+    - name: garden
+      image: localhost/garden-test-app
+      imagePullPolicy: Never
+      env:
+        - { name: NODE_EXTRA_CA_CERTS, value: /shared/root.crt }
+      volumeMounts:
+        - { name: shared, mountPath: /shared }
+        - { name: site, mountPath: /site }
