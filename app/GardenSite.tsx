@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CogIcon, ExternalLinkIcon } from '@heroicons/react/outline'
 import { btn } from './legacy/buttons'
 import { checkPublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { Repository } from '@/lib/tangled'
 import { repositoryHash } from '@/lib/tangled-routes'
 import { buildPreview, PREVIEW_SANDBOX, type Preview, type SiteFiles } from '@/lib/preview'
-import { unchangedSinceShown, type Proposal } from '@/lib/proposals'
+import { latestActs, unchangedSinceShown, type Proposal } from '@/lib/proposals'
 import { repositoryNameProblem } from '@/lib/tangled-write'
 import { ChatError, chatRecord, readChat, type ChatMessage, type ChatTransport } from '@/lib/chat'
 
@@ -40,9 +40,32 @@ export function siteUrl(site: GardenSite, pubs: Publication[] | null): string | 
   return siteOf(site, pubs)?.url ?? null
 }
 
-export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, settingsCurrent }: {
+/** Each agent's latest act while the band is shown: proposals are read again when `moment` changes, chat messages also every CHAT_REFRESH_MS. */
+export function useAgentActs(agents: string[], proposals: ProposalSource | null, chat: ChatTransport | null, shown: boolean, moment: string): Record<string, string> {
+  const dids = agents.filter((a) => a.startsWith('did:'))
+  const didKey = dids.join(' ')
+  const [proposed, setProposed] = useState<Proposal[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  useEffect(() => {
+    if (!shown || !proposals || !didKey) return
+    let current = true
+    proposals.list().then((found) => { if (current) setProposed(found) }, () => {})
+    return () => { current = false }
+  }, [proposals, shown, moment, didKey])
+  useEffect(() => {
+    if (!shown || !chat || !didKey) return
+    let stop = false
+    const load = () => readChat(chat, didKey.split(' ')).then((m) => { if (!stop) setMessages(m) }, () => {})
+    load()
+    const timer = setInterval(load, CHAT_REFRESH_MS)
+    return () => { stop = true; clearInterval(timer) }
+  }, [chat, shown, moment, didKey])
+  return useMemo(() => latestActs(didKey ? didKey.split(' ') : [], proposals ? proposed : [], chat ? messages : []), [didKey, proposals, proposed, chat, messages])
+}
+
+export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, settingsCurrent, acts = {} }: {
   title: string; site: GardenSite; pubs: Publication[] | null; mode: GardenMode | null
-  onMode: (mode: GardenMode) => void; settingsHref: string; settingsCurrent: boolean
+  onMode: (mode: GardenMode) => void; settingsHref: string; settingsCurrent: boolean; acts?: Record<string, string>
 }) {
   const pub = siteOf(site, pubs)
   const url = siteUrl(site, pubs)
@@ -66,7 +89,12 @@ export function GardenBand({ title, site, pubs, mode, onMode, settingsHref, sett
             {site.repository ? <a className="garden-band-chip" title="Repository" href={repositoryHash({ owner: site.repository.owner, name: site.repository.name, tab: 'files', ref: null, path: '' })}>{site.repository.name}</a> : null}
             {site.agents.length ? (
               <span className="garden-band-agents" aria-label={`${site.agents.length} ${site.agents.length === 1 ? 'agent' : 'agents'}`}>
-                {site.agents.slice(0, 5).map((a) => <span key={a} className="garden-band-agent" title={a}>{initialsOf(a)}</span>)}
+                {site.agents.slice(0, 5).map((a) => (
+                  <Fragment key={a}>
+                    <span className="garden-band-agent" title={a}>{initialsOf(a)}</span>
+                    {acts[a] ? <span className="garden-band-act" title={acts[a]}>{acts[a]}</span> : null}
+                  </Fragment>
+                ))}
               </span>
             ) : null}
           </span>

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dataUrl, isExternal, knotFiles, resolvePath, typeOf } from '@/lib/preview'
-import { listProposals, proposalsFrom, unchangedSinceShown, type Proposal } from '@/lib/proposals'
+import { latestActs, listProposals, proposalsFrom, unchangedSinceShown, type Proposal } from '@/lib/proposals'
 
 const REPO = 'did:plc:repositoryrepositoryrepo'
 const FORK = 'did:plc:forkforkforkforkforkforkf'
@@ -90,4 +90,19 @@ test("only a proposal whose ticket an agent of the garden last edited, from that
   const shown = await listProposals(KNOT, REPO, [AGENT], 'https://plc.example.test', fetcher)
   assert.deepEqual(shown.map((p) => [p.head, p.author]), [['h1', AGENT]])
   assert.deepEqual(await listProposals(KNOT, REPO, [], 'https://plc.example.test', fetcher), [])
+})
+
+test("an agent's latest act is its open proposal's title, else its latest chat message, and an agent with neither has none", () => {
+  const A = 'did:plc:agentaaaaaaaaaaaaaaaaaaaa'
+  const B = 'did:plc:agentbbbbbbbbbbbbbbbbbbbb'
+  const C = 'did:plc:agentcccccccccccccccccccc'
+  const D = 'did:plc:agentdddddddddddddddddddd'
+  const proposal = (author: string, title: string): Proposal => ({ ticket: `t-${title}`, title, targetBranch: 'main', base: 'b', head: 'h', sourceRepo: FORK, patchKeys: ['k'], author })
+  const said = (from: string, text: string, at: string) => ({ uri: `u-${at}`, cid: null, from, text, at, parent: null })
+  const acts = latestActs(
+    [A, B, C, D],
+    [proposal(A, 'New header'), proposal(C, '  ')],
+    [said(A, 'Working on it.', '2026-12-18T01:00:00Z'), said(B, 'First.', '2026-12-18T01:00:00Z'), said(B, 'Done with the about page.', '2026-12-18T02:00:00Z'), said(C, 'Untitled change up.', '2026-12-18T02:00:00Z'), said('did:plc:ownerownerownerownerowne', 'Hello', '2026-12-18T03:00:00Z')],
+  )
+  assert.deepEqual(acts, { [A]: 'New header', [B]: 'Done with the about page.', [C]: 'Untitled change up.' })
 })

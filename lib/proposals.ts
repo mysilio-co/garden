@@ -1,4 +1,5 @@
 import { MANIFEST, TICKET, knotEndpoint, resolveDid, type Fetcher } from './tangled'
+import type { ChatMessage } from './chat'
 
 export const PATCH = 'org.tangled.review.patch'
 
@@ -111,4 +112,16 @@ export async function branchHead(knot: string, repoDid: string, branch: string, 
   const body = (await answer.json()) as { hash?: unknown }
   if (typeof body.hash !== 'string') throw new Error(`${new URL(knot).host} named no version.`)
   return body.hash
+}
+
+/** Each agent's latest act, by DID: the title of its open proposal if it has one with a title, otherwise the text of its latest chat message. */
+export function latestActs(agents: string[], proposals: Proposal[], messages: ChatMessage[]): Record<string, string> {
+  const acts: Record<string, string> = {}
+  for (const agent of agents) {
+    const titled = proposals.find((p) => p.author === agent && p.title.trim())
+    const said = messages.filter((m) => m.from === agent && m.text.trim()).pop()
+    const act = titled?.title.trim() ?? said?.text.trim()
+    if (act) acts[agent] = act
+  }
+  return acts
 }

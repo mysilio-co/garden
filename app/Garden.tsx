@@ -29,7 +29,7 @@ import { grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { LinkItem } from '@/lib/extensions'
-import { GardenBand, GardenSettings, WebsiteBuilder, grantNeeded, noSite, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter, type SettingsSaver } from './GardenSite'
+import { GardenBand, GardenSettings, WebsiteBuilder, grantNeeded, noSite, useAgentActs, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter, type SettingsSaver } from './GardenSite'
 import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
 import { createRepository, mergeChange, SITE_STARTER } from '@/lib/tangled-write'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
@@ -598,6 +598,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
       : view.kind === 'today' ? 'Today'
       : 'Personal'
   const bandMode: GardenMode | null = view.kind === 'website' ? 'website' : view.kind === 'home' ? 'content' : null
+  const agentActs = useAgentActs(site.agents, proposalSource, chatTransport, view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings', view.kind)
   const theGarden = { id: 'garden', title: 'Personal' }
   const navigation: NavItem[] = [
     {
@@ -690,7 +691,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
             <p className="note-banner">This browser won&apos;t keep notes.</p>
           ) : null}
           {view.kind === 'home' || view.kind === 'website' || view.kind === 'garden-settings' ? (
-            <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode}
+            <GardenBand title={theGarden.title} site={site} pubs={pubs} mode={bandMode} acts={agentActs}
               onMode={(m) => go({ kind: m === 'website' ? 'website' : 'home' })} settingsHref="#/settings" settingsCurrent={view.kind === 'garden-settings'} />
           ) : null}
           {view.kind === 'website' ? <WebsiteBuilder site={site} pubs={pubs} chat={chatTransport ? { transport: chatTransport, askGrant: requestGardenScope } : null} proposals={proposalSource} /> : null}

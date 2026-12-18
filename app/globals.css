@@ -124,6 +124,9 @@ a.garden-band-domain:hover { text-decoration: underline; }
 .garden-band-agents { display: inline-flex; }
 .garden-band-agent { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--my-purple); color: #fff; font-size: 0.7rem; font-weight: 700; border: 2px solid #fff; margin-left: -6px; }
 .garden-band-agents .garden-band-agent:first-child { margin-left: 0; }
+.garden-band-act { max-width: 16rem; margin-left: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--gray-700); }
+.garden-band-act + .garden-band-agent { margin-left: var(--space-4); }
+.garden-band-agents { align-items: center; min-width: 0; }
 .garden-band-controls { display: flex; align-items: center; gap: 12px; }
 .garden-band-toggle { display: inline-flex; border: 1px solid var(--gray-300); border-radius: 999px; padding: 3px; background: var(--gray-100); }
 .garden-band-toggle button { min-width: 88px; border: 0; background: transparent; cursor: pointer; min-height: 36px; display: inline-grid; place-items: center; padding: 0 12px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: var(--gray-800); text-decoration: none; }
