@@ -1,13 +1,14 @@
 import { DECLARATION } from './tangled'
-import { HOSTED_KNOT_AUDIENCE } from './scopes'
+import { HOSTED_KNOT, HOSTED_KNOT_AUDIENCE, serviceDidForHost } from './scopes'
+
+export { HOSTED_KNOT, serviceDidForHost }
 
 export type Poster = (url: string, init: RequestInit) => Promise<Response>
 const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' })
 
-export const HOSTED_KNOT = 'https://knot1.tangled.sh'
-export const HOSTED_SPINDLE = 'https://spindle.tangled.network'
+export const HOSTED_SPINDLE = process.env.NEXT_PUBLIC_HOSTED_SPINDLE || 'https://spindle.tangled.network'
 /** The repository a site's new repository is cloned from, so it starts with a commit and a branch a proposal can target. */
-export const SITE_STARTER = 'did:plc:z5d5oihihim55ejgwloosjvh'
+export const SITE_STARTER = process.env.NEXT_PUBLIC_SITE_STARTER || 'did:plc:z5d5oihihim55ejgwloosjvh'
 export const DEFAULT_BRANCH = 'main'
 
 const DESCRIPTION_LIMIT = 140
@@ -24,8 +25,6 @@ export class RepositoryError extends Error {
     this.code = code
   }
 }
-
-export const serviceDidForHost = (url: string) => `did:web:${new URL(url).host.replace(/:/g, '%3A')}`
 
 export function repositoryNameProblem(name: string): string | null {
   if (!name) return 'A name is needed.'
@@ -87,7 +86,7 @@ export async function createRepository(signer: Signer, input: { name: string; de
   return { name, repoDid: made.did }
 }
 
-export const TANGLED_API = 'https://api.tangled.org'
+export const TANGLED_API = process.env.NEXT_PUBLIC_TANGLED_API || 'https://api.tangled.org'
 const MERGE = 'org.tangled.temp.git.mergeCommit'
 
 export type Merge = { targetRepo: string; targetBranch: string; targetCommit: string; sourceRepo: string; sourceCommit: string; message: string }

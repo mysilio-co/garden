@@ -22,6 +22,10 @@ const gardenConfig: NextConfig = {
     NEXT_PUBLIC_HANDLE_RESOLVER: process.env.HANDLE_RESOLVER ?? 'https://bsky.social',
     NEXT_PUBLIC_PLC_DIRECTORY: process.env.PLC_DIRECTORY ?? '',
     NEXT_PUBLIC_ALLOW_HTTP: process.env.ALLOW_HTTP ?? '',
+    NEXT_PUBLIC_HOSTED_KNOT: process.env.HOSTED_KNOT ?? '',
+    NEXT_PUBLIC_HOSTED_SPINDLE: process.env.HOSTED_SPINDLE ?? '',
+    NEXT_PUBLIC_TANGLED_API: process.env.TANGLED_API ?? '',
+    NEXT_PUBLIC_SITE_STARTER: process.env.SITE_STARTER ?? '',
   },
 }
 

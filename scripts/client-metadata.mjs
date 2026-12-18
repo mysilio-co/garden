@@ -1,6 +1,8 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { siteOrigin } from './site-origin.mjs'
-import { FULL_SCOPE } from '../lib/scopes.ts'
+
+process.env.NEXT_PUBLIC_HOSTED_KNOT = process.env.HOSTED_KNOT ?? ''
+const { FULL_SCOPE } = await import('../lib/scopes.ts')
 
 const origin = siteOrigin()
 const file = new URL('../public/oauth/client-metadata.json', import.meta.url)

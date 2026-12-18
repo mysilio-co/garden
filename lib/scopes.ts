@@ -7,7 +7,9 @@ export const PUBLISH_COLLECTIONS = ['site.standard.publication', 'site.standard.
 export const PUBLISH_SCOPE = [SIGN_IN_SCOPE, ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
 
 export const PUBLISH_SCOPE_NO_GARDEN = ['atproto', ...PUBLISH_COLLECTIONS.map((c) => `repo:${c}`)].join(' ')
-export const HOSTED_KNOT_AUDIENCE = 'did:web:knot1.tangled.sh#tangled_knot'
+export const serviceDidForHost = (url: string) => `did:web:${new URL(url).host.replace(/:/g, '%3A')}`
+export const HOSTED_KNOT = process.env.NEXT_PUBLIC_HOSTED_KNOT || 'https://knot1.tangled.sh'
+export const HOSTED_KNOT_AUDIENCE = `${serviceDidForHost(HOSTED_KNOT)}#tangled_knot`
 export const REPOSITORY_SCOPES = [
   'repo:org.tangled.repo.declaration?action=create',
   `rpc:org.tangled.repo.createRepo?aud=${HOSTED_KNOT_AUDIENCE}`,

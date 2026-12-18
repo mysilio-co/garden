@@ -21,6 +21,8 @@ only signing in.
 
 Build settings: `HANDLE_RESOLVER` (default `https://bsky.social`, which sees the handle and the visitor's address; a
 PDS you run can take its place). `PLC_DIRECTORY` and `ALLOW_HTTP=1` are for a local test PDS only.
+`HOSTED_KNOT`, `HOSTED_SPINDLE`, `TANGLED_API` (addresses) and `SITE_STARTER` (a repository's DID) are for local Tangled
+servers only; unset, Garden uses Tangled's own.
 
 ```sh
 npm ci --ignore-scripts
