@@ -516,13 +516,13 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
     starts.current.set(startable, start)
     await start.catch((e) => { starts.current.delete(startable); throw e })
   }, [session, startable])
-  useEffect(() => { started().catch(() => {}) }, [started])
   const proposalSource = useMemo<ProposalSource | null>(() => {
     if (!siteRepo?.knot) return null
     const knot = siteRepo.knot
     const knotFor = async (p: Proposal) => (p.sourceRepo === siteRepo.repoDid ? knot : (await knotOf(p.sourceRepo, PLC_DIRECTORY, publicFetch)) ?? knot)
     return {
-      list: async () => { await started(); return listProposals(knot, siteRepo.repoDid, await agentDids(site.agents), PLC_DIRECTORY, publicFetch) },
+      start: started,
+      list: async () => listProposals(knot, siteRepo.repoDid, await agentDids(site.agents), PLC_DIRECTORY, publicFetch),
       pages: async (p) => listPages(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       files: async (p) => knotFiles(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       targetHead: (p) => branchHead(knot, siteRepo.repoDid, p.targetBranch, publicFetch),

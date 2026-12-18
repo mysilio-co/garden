@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { serve, launch, ready, toGardens } from './helpers.mjs'
-import { serveTangled, serveHostedTangled, NEW_REPO_DID, OWNER } from './tangled-fixtures.mjs'
+import { serveTangled, serveHostedTangled, AGENT, NEW_REPO_DID, OWNER } from './tangled-fixtures.mjs'
 
 const NAME = 'example.test'
 let server, browser
@@ -64,7 +64,10 @@ test('when the first commit is refused, Website says so', async () => {
 
 test('choosing an empty repository in Settings writes nothing to it until Website is opened', async () => {
   const { page, context, hosted, band } = await settings({ emptyRepository: NAME })
-  await page.waitForTimeout(2000)
+  await page.getByLabel('Agent id').fill(AGENT)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await until(page, () => proposalsRead(hosted), "the agents' latest acts were never read")
+  await page.waitForTimeout(1000)
   assert.equal(pushes(hosted).length, 0, 'a repository only chosen in Settings was pushed to')
   await band.getByRole('button', { name: 'Website', exact: true }).click()
   await until(page, () => pushes(hosted).length === 1, 'opening Website never gave it a first commit')
