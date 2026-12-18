@@ -37,7 +37,7 @@ export function fromEnvironment(given = process.env) {
 class Refused extends Error {}
 const refuse = (why) => { throw new Refused(why) }
 
-async function callOnce(base, method, nsid, { params, body, headers = {} } = {}) {
+async function call(base, method, nsid, { params, body, headers = {} } = {}) {
   const url = new URL(`/xrpc/${nsid}`, base)
   for (const [name, value] of Object.entries(params ?? {})) if (value !== undefined) url.searchParams.set(name, value)
   const res = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body && JSON.stringify(body) })
@@ -46,13 +46,13 @@ async function callOnce(base, method, nsid, { params, body, headers = {} } = {})
 
 const BUSY_WAITS_MS = [1000, 2000, 4000, 8000]
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
-async function call(...request) {
+async function callKnot(...request) {
   for (const ms of BUSY_WAITS_MS) {
-    const r = await callOnce(...request)
+    const r = await call(...request)
     if (r.status !== 429) return r
     await wait(ms)
   }
-  return callOnce(...request)
+  return call(...request)
 }
 
 const failure = (r) => `${r.status} ${r.data.error ?? ''} ${r.data.message ?? ''}`.trim()
@@ -85,7 +85,7 @@ function gitIn(cwd, env) {
 }
 
 async function knotRead(env, nsid, params) {
-  const r = await call(env.knot, 'GET', nsid, { params })
+  const r = await callKnot(env.knot, 'GET', nsid, { params })
   return r.status === 200 ? r.data : refuse(`${nsid} answered ${failure(r)}`)
 }
 
@@ -151,7 +151,7 @@ async function signIn(env, passwordFile, say) {
     async knot(audience, nsid, body) {
       const issued = await call(pds, 'GET', 'com.atproto.server.getServiceAuth', { headers: bearer, params: { aud: audience, lxm: nsid, exp: String(Math.floor(Date.now() / 1000) + 60) } })
       if (!issued.data.token) refuse(`service token for ${nsid}: ${failure(issued)}`)
-      return call(env.knot, 'POST', nsid, { headers: { authorization: `Bearer ${issued.data.token}` }, body })
+      return callKnot(env.knot, 'POST', nsid, { headers: { authorization: `Bearer ${issued.data.token}` }, body })
     },
     async end() {
       const out = await call(pds, 'POST', 'com.atproto.server.deleteSession', { headers: { authorization: `Bearer ${r.data.refreshJwt}` } })
