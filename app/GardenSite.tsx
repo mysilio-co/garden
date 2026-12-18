@@ -391,10 +391,12 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
   const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' } | { state: 'failed'; error: string }>({ state: 'idle' })
   const saveKey = `${site.domain}|${site.publication ?? ''}|${site.repository ? `${site.repository.owner}/${site.repository.name}` : ''}`
   useEffect(() => { setSaving((s) => (s.state === 'busy' ? s : { state: 'idle' })) }, [saveKey])
+  const onScreen = useRef(saveKey)
+  onScreen.current = saveKey
   async function save() {
     if (!saver || saving.state === 'busy') return
     setSaving({ state: 'busy' })
-    try { await saver.save({ ...site, domain: domainOf(site.domain) }); setSaving({ state: 'saved' }) } catch (err) {
+    try { await saver.save({ ...site, domain: domainOf(site.domain) }); setSaving({ state: onScreen.current === saveKey ? 'saved' : 'idle' }) } catch (err) {
       setSaving({ state: 'failed', error: err instanceof Error ? err.message : String(err) })
     }
   }

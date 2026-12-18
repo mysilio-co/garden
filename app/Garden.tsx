@@ -137,7 +137,11 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
   }, [chatTransport])
   useEffect(() => {
     if (!gardenOffered) return
-    readGardenRecord(session).then((r) => { if (r) setSite((s) => ({ ...s, ...settingsOf(r) })) }, () => {})
+    readGardenRecord(session).then((r) => {
+      if (!r) return
+      const saved = settingsOf(r)
+      setSite((s) => ({ ...s, domain: s.domain || saved.domain, publication: s.publication ?? saved.publication, repository: s.repository ?? saved.repository }))
+    }, () => {})
   }, [session, gardenOffered])
 
   useEffect(() => {
