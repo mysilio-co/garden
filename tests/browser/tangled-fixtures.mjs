@@ -85,13 +85,14 @@ const cors = { 'access-control-allow-origin': '*' }
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) })
 const xrpcError = (route, error, status = 400) => json(route, { error, message: error }, status)
 
-/** Answers the identity directory and the knot; `options.knotDown` makes the knot unreachable. Returns the requests seen. */
+/** Answers the identity directory and the knot; `options.knotDown` makes the knot unreachable, `options.agentHandle` gives the agent a DID document with that handle. Returns the requests seen. */
 export async function serveTangled(context, options = {}) {
   const seen = []
   await context.route(`${PLC}/**`, (route) => {
     seen.push({ method: route.request().method(), url: route.request().url() })
     const did = decodeURIComponent(new URL(route.request().url()).pathname.slice(1))
-    return DIDS[did] ? route.fulfill({ status: 200, contentType: 'application/did+ld+json', headers: cors, body: JSON.stringify(DIDS[did]) }) : json(route, { message: `DID not registered: ${did}` }, 404)
+    const doc = DIDS[did] ?? (did === AGENT && options.agentHandle ? { ...didDoc(AGENT, []), alsoKnownAs: [`at://${options.agentHandle}`] } : null)
+    return doc ? route.fulfill({ status: 200, contentType: 'application/did+ld+json', headers: cors, body: JSON.stringify(doc) }) : json(route, { message: `DID not registered: ${did}` }, 404)
   })
   await context.route(`${KNOT}/**`, (route) => {
     seen.push({ method: route.request().method(), url: route.request().url() })
