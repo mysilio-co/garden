@@ -65,17 +65,17 @@ function visitsToServer(page) {
   return visits
 }
 
-async function newRepository(page) {
+async function newRepository(page, name = DOMAIN) {
   const form = page.getByRole('form', { name: 'New repository' })
   const domain = page.getByLabel('Domain', { exact: true })
-  await domain.fill(DOMAIN)
+  await domain.fill(name)
   await domain.blur()
   await page.getByRole('button', { name: 'New repository', exact: true }).click()
   await form.getByRole('button', { name: 'Create', exact: true }).click()
   await form.waitFor({ state: 'detached', timeout: 60000 })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('status').filter({ hasText: /^Saved$/ }).waitFor({ timeout: 30000 })
-  return (await recordOf(PDS, PERSON_HANDLE, 'org.tangled.repo.declaration', DOMAIN)).repo
+  return (await recordOf(PDS, PERSON_HANDLE, 'org.tangled.repo.declaration', name)).repo
 }
 
 async function approve(page, t) {
@@ -146,6 +146,49 @@ test('a person makes a site, writes in the chat, and approves two changes an age
   await ready(page)
   await page.waitForTimeout(3000)
   assert.equal(visits.length, 1, `the person was sent to their server ${visits.length} times: ${visits.join(', ')}`)
+  await context.close()
+})
+
+test('a repository made with no commits is given its first one when its garden is opened', async (t) => {
+  const context = await browser.newContext({ viewport: { width: 1360, height: 768 }, ignoreHTTPSErrors: true })
+  const page = await context.newPage()
+  const name = `empty-${Date.now().toString(36)}.test`
+  await page.route('**/xrpc/org.tangled.repo.createRepo', async (route) => {
+    const { source: _starter, ...rest } = route.request().postDataJSON() ?? {}
+    return route.request().method() === 'POST' ? route.continue({ postData: JSON.stringify(rest) }) : route.continue()
+  })
+  const pushes = []
+  let held = true
+  await page.route('**/git-receive-pack', async (route) => {
+    if (route.request().method() === 'POST') pushes.push(route.request().url())
+    return held ? route.abort('connectionrefused') : route.continue()
+  })
+  await signIn(page)
+  await toGardens(page)
+  const band = page.locator('.garden-band')
+  await band.getByRole('link', { name: 'Settings', exact: true }).click()
+  const site = await newRepository(page, name)
+  const branches = async () => (await read(env.knot, 'org.tangled.git.listBranches', { repo: site })).branches.map((b) => b.name)
+  assert.deepEqual(await branches(), [], 'the repository was not made empty')
+  held = false
+  await band.getByRole('button', { name: 'Website', exact: true }).click()
+  const deadline = Date.now() + 30000
+  while (!(await branches()).length && Date.now() < deadline) await page.waitForTimeout(1000)
+  assert.deepEqual(await branches(), ['main'])
+  const first = await mainOf(site)
+  assert.equal(first, '6b2184c19d95603a9937cf2de0ad51f47a5feb9b')
+  assert.deepEqual(await historyOf(site), [first])
+  const sent = pushes.length
+  await page.reload()
+  await ready(page)
+  await page.waitForTimeout(3000)
+  assert.equal(pushes.length, sent, 'it was pushed to again')
+  t.diagnostic(`${site}: main at ${first}`)
+
+  fs.rmSync(files, { recursive: true, force: true })
+  fs.mkdirSync(files)
+  fs.writeFileSync(path.join(files, 'index.html'), PAGE)
+  await propose({ env, passwordFile: AGENT_PASSWORD_FILE, site, copy: name, files, title: 'Ferry page', send: true, say: (line) => t.diagnostic(line) })
   await context.close()
 })
 
