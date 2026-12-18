@@ -164,9 +164,15 @@ export const NEW_REPO_DID = 'did:plc:harnessnewrepositoryxxx'
 export async function serveHostedTangled(context, options = {}) {
   const seen = []
   const made = new Map()
+  const empty = new Set()
+  if (options.emptyRepository) {
+    made.set(NEW_REPO_DID, options.emptyRepository)
+    empty.add(NEW_REPO_DID)
+    DIDS[NEW_REPO_DID] = didDoc(NEW_REPO_DID, [{ id: '#tangled_knot', type: 'TangledKnot', serviceEndpoint: HOSTED_KNOT }])
+  }
   const record = (route) => {
     const req = route.request()
-    const entry = { method: req.method(), url: req.url(), authorization: req.headers().authorization ?? null, body: req.postData() ? JSON.parse(req.postData()) : null }
+    const entry = { method: req.method(), url: req.url(), authorization: req.headers().authorization ?? null, body: !req.postData() ? null : /json/.test(req.headers()['content-type'] ?? '') ? JSON.parse(req.postData()) : req.postDataBuffer().toString('latin1') }
     seen.push(entry)
     return entry
   }
@@ -179,6 +185,16 @@ export async function serveHostedTangled(context, options = {}) {
       made.set(NEW_REPO_DID, entry.body.name)
       DIDS[NEW_REPO_DID] = didDoc(NEW_REPO_DID, [{ id: '#tangled_knot', type: 'TangledKnot', serviceEndpoint: HOSTED_KNOT }])
       return json(route, { did: NEW_REPO_DID, key: 'zHarnessKey' })
+    }
+    const pushed = /^\/(did:[^/]+)\/git-receive-pack$/.exec(decodeURIComponent(method))?.[1]
+    if (pushed) {
+      if (options.pushRefused) return route.fulfill({ status: 403, headers: cors, body: 'push denied' })
+      empty.delete(pushed)
+      return route.fulfill({ status: 200, contentType: 'application/x-git-receive-pack-result', headers: cors, body: '000eunpack ok\n0018ok refs/heads/main\n0000' })
+    }
+    if (method === 'org.tangled.git.listBranches') {
+      const names = empty.has(new URL(entry.url).searchParams.get('repo')) ? [] : ['main']
+      return json(route, { branches: names.map((name) => ({ name })), total: names.length, defaultBranch: 'main' })
     }
     if (method === 'org.tangled.repo.deleteRepo') { made.delete(entry.body.repo); return json(route, {}) }
     const repo = new URL(entry.url).searchParams.get('repo')

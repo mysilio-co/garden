@@ -25,7 +25,7 @@ import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover,
 import { settingsOf } from '@/lib/garden-record'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { readAvatar } from '@/lib/profile'
-import { NOT_ALLOWED, grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
+import { HOSTED_KNOT, NOT_ALLOWED, grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
 import { PENDING_VIEW } from '@/lib/sign-in'
 import { parseNoteUri } from '@/lib/tid'
 import { canPublish, checkPublication, createPublication, listPublications, postPath, publicationUri, publish, rkeyOf, unpublish, updatePublication, type NewPublication, type Publication } from '@/lib/publish'
@@ -33,6 +33,7 @@ import type { LinkItem } from '@/lib/extensions'
 import { GardenBand, GardenSettings, WebsiteBuilder, noSite, useAgentActs, type GardenMode, type GardenSite, type MemberWriter, type ProposalSource, type PublicationWriter, type RepositoryWriter, type SettingsSaver } from './GardenSite'
 import { credentialReader, sessionTransport, type MemberReader } from '@/lib/chat'
 import { createRepository, mergeChange, SITE_STARTER } from '@/lib/tangled-write'
+import { startIfEmpty } from '@/lib/first-commit'
 import { branchHead, knotOf, listProposals, type Proposal } from '@/lib/proposals'
 import { knotFiles, listPages } from '@/lib/preview'
 import { HANDLE_RESOLVER, type OAuthSession } from '@/lib/oauth'
@@ -507,12 +508,21 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
   }))).filter((d): d is string => d !== null)
   const siteRepo = repos?.state === 'ready' && site.repository
     ? repos.value.find((r) => r.confirmed && r.owner === site.repository?.owner && r.name === site.repository?.name) ?? null : null
+  const starts = useRef(new Map<string, Promise<unknown>>())
+  const startable = canManageRepos && siteRepo?.owner === did && siteRepo.knot === HOSTED_KNOT ? siteRepo.repoDid : null
+  const started = useCallback(async () => {
+    if (!startable) return
+    const start = starts.current.get(startable) ?? startIfEmpty(session, startable, publicFetch)
+    starts.current.set(startable, start)
+    await start.catch((e) => { starts.current.delete(startable); throw e })
+  }, [session, startable])
+  useEffect(() => { started().catch(() => {}) }, [started])
   const proposalSource = useMemo<ProposalSource | null>(() => {
     if (!siteRepo?.knot) return null
     const knot = siteRepo.knot
     const knotFor = async (p: Proposal) => (p.sourceRepo === siteRepo.repoDid ? knot : (await knotOf(p.sourceRepo, PLC_DIRECTORY, publicFetch)) ?? knot)
     return {
-      list: async () => listProposals(knot, siteRepo.repoDid, await agentDids(site.agents), PLC_DIRECTORY, publicFetch),
+      list: async () => { await started(); return listProposals(knot, siteRepo.repoDid, await agentDids(site.agents), PLC_DIRECTORY, publicFetch) },
       pages: async (p) => listPages(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       files: async (p) => knotFiles(await knotFor(p), p.sourceRepo, p.head, publicFetch),
       targetHead: (p) => branchHead(knot, siteRepo.repoDid, p.targetBranch, publicFetch),
@@ -523,7 +533,7 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
       elsewhere: (p) => `https://tangled.org/${siteRepo.owner}/${siteRepo.name}/pulls/${p.ticket.split('/').pop()}`,
       name: (did) => verifiedHandle(did, PLC_DIRECTORY, HANDLE_RESOLVER, publicFetch),
     }
-  }, [siteRepo?.knot, siteRepo?.repoDid, siteRepo?.owner, siteRepo?.name, approveProposal, canManageRepos, session, site.agents])
+  }, [siteRepo?.knot, siteRepo?.repoDid, siteRepo?.owner, siteRepo?.name, approveProposal, canManageRepos, session, site.agents, started])
   const repositoryWriter: RepositoryWriter = {
     allowed: canManageRepos,
     create: async (name, description) => {
