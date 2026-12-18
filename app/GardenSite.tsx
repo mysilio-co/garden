@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CogIcon, ExternalLinkIcon } from '@heroicons/react/outline'
+import { NOT_ALLOWED } from '@/lib/scopes'
 import { btn } from './legacy/buttons'
 import { checkPublication, type NewPublication, type Publication } from '@/lib/publish'
 import type { Repository } from '@/lib/tangled'
@@ -20,7 +21,7 @@ export type GardenSite = {
 
 export const noSite: GardenSite = { domain: '', publication: null, repository: null, agents: [] }
 
-export type ChatPane = { transport: ChatTransport; askGrant?: () => void }
+export type ChatPane = { transport: ChatTransport }
 
 export type GardenMode = 'content' | 'website'
 
@@ -304,7 +305,7 @@ const CHAT_REFRESH_MS = 15000
 function Chat({ site, chat }: { site: GardenSite; chat?: ChatPane | null }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
-  const [state, setState] = useState<{ busy: boolean; error?: string; needsGrant?: boolean }>({ busy: false })
+  const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const end = useRef<HTMLDivElement>(null)
   const agents = site.agents.filter((a) => a.startsWith('did:'))
   const agentKey = agents.join(' ')
@@ -332,7 +333,7 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatPane | null }) {
       setState({ busy: false })
     } catch (err) {
       const scope = err instanceof ChatError && err.code === 'ScopeMissingError'
-      setState({ busy: false, error: scope ? undefined : err instanceof Error ? err.message : String(err), needsGrant: scope })
+      setState({ busy: false, error: scope ? NOT_ALLOWED : err instanceof Error ? err.message : String(err) })
     }
   }
   return (
@@ -357,7 +358,6 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatPane | null }) {
         })}
         {state.busy ? <p className="muted chat-status" role="status">…</p> : null}
         {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
-        {state.needsGrant && chat?.askGrant ? <p className="chat-status"><button type="button" className="builder-reload" onClick={chat.askGrant}>Continue to your server</button></p> : null}
         {!connected ? <p className="muted chat-status" role="status">{agents.length ? 'Not connected' : 'No agents'}</p> : null}
         <div ref={end} />
       </div>
@@ -374,32 +374,28 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatPane | null }) {
 
 export type RepositoryWriter = {
   allowed: boolean | null
-  ask: () => void
   create: (name: string, description: string) => Promise<void>
 }
 
-export type PublicationWriter = { allowed: boolean | null; ask: () => void; create: (p: NewPublication) => Promise<string> }
+export type PublicationWriter = { allowed: boolean | null; create: (p: NewPublication) => Promise<string> }
 
 export type MemberWriter = { add: (id: string) => Promise<string>; remove: (did: string) => Promise<void> }
 
-export type SettingsSaver = { save: (site: GardenSite) => Promise<void>; askGrant?: () => void }
-
-class GrantNeeded extends Error {}
-export const grantNeeded = () => new GrantNeeded('grant')
+export type SettingsSaver = { save: (site: GardenSite) => Promise<void> }
 
 export function GardenSettings({ title, site, pubs, repos, onChange, writer, members, publisher, saver }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
   onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter; saver?: SettingsSaver
 }) {
   const [agent, setAgent] = useState('')
-  const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' | 'grant' } | { state: 'failed'; error: string }>({ state: 'idle' })
+  const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' } | { state: 'failed'; error: string }>({ state: 'idle' })
   const saveKey = `${site.domain}|${site.publication ?? ''}|${site.repository ? `${site.repository.owner}/${site.repository.name}` : ''}`
   useEffect(() => { setSaving((s) => (s.state === 'busy' ? s : { state: 'idle' })) }, [saveKey])
   async function save() {
     if (!saver || saving.state === 'busy') return
     setSaving({ state: 'busy' })
     try { await saver.save({ ...site, domain: domainOf(site.domain) }); setSaving({ state: 'saved' }) } catch (err) {
-      setSaving(err instanceof GrantNeeded ? { state: 'grant' } : { state: 'failed', error: err instanceof Error ? err.message : String(err) })
+      setSaving({ state: 'failed', error: err instanceof Error ? err.message : String(err) })
     }
   }
   const [memberState, setMemberState] = useState<{ busy: boolean; error?: string }>({ busy: false })
@@ -460,7 +456,6 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
           <span role="status" className={saving.state === 'failed' ? 'ipt-error-message' : 'muted'}>
             {saving.state === 'saved' ? 'Saved' : saving.state === 'failed' ? `Not saved: ${saving.error}` : null}
           </span>
-          {saving.state === 'grant' && saver.askGrant ? <button type="button" className="builder-reload" onClick={saver.askGrant}>Continue to your server</button> : null}
         </div>
       ) : null}
       <fieldset className="settings-field">
@@ -514,12 +509,10 @@ function NewPublicationForm({ writer, domain, onMade }: { writer: PublicationWri
       <label htmlFor="new-pub-description">Description</label>
       <input id="new-pub-description" className="ipt" value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
       {(draft.name || draft.url) && problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
-      {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
+      {state.error || writer.allowed === false ? <p className="ipt-error-message" role="status">{state.error ?? NOT_ALLOWED}</p> : null}
       <div className="settings-actions">
         <button type="button" className={btn()} onClick={() => { setOpen(false); setState({ busy: false }) }}>Cancel</button>
-        {writer.allowed === false
-          ? <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
-          : <button type="submit" className={btn('primary', { disabled: !!problem || state.busy })} disabled={!!problem || state.busy}>{state.busy ? 'Creating…' : 'Create'}</button>}
+        <button type="submit" className={btn('primary', { disabled: !!problem || state.busy || !writer.allowed })} disabled={!!problem || state.busy || !writer.allowed}>{state.busy ? 'Creating…' : 'Create'}</button>
       </div>
     </form>
   )
@@ -544,12 +537,10 @@ function NewRepository({ writer, suggested }: { writer: RepositoryWriter; sugges
       <label htmlFor="new-repo-description">Description</label>
       <input id="new-repo-description" className="ipt" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={140} />
       {name && problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
-      {state.error ? <p className="ipt-error-message" role="status">{state.error}</p> : null}
+      {state.error || writer.allowed === false ? <p className="ipt-error-message" role="status">{state.error ?? NOT_ALLOWED}</p> : null}
       <div className="settings-actions">
         <button type="button" className={btn()} onClick={() => { setOpen(false); setState({ busy: false }) }}>Cancel</button>
-        {writer.allowed === false
-          ? <button type="button" className={btn('primary')} onClick={writer.ask}>Continue to your server</button>
-          : <button type="submit" className={btn('primary', { disabled: !!problem || state.busy })} disabled={!!problem || state.busy}>{state.busy ? 'Creating…' : 'Create'}</button>}
+        <button type="submit" className={btn('primary', { disabled: !!problem || state.busy || !writer.allowed })} disabled={!!problem || state.busy || !writer.allowed}>{state.busy ? 'Creating…' : 'Create'}</button>
       </div>
     </form>
   )

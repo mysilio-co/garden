@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Garden from '../Garden'
 import type { OAuthSession } from '@/lib/oauth'
-import { FULL_SCOPE, SIGN_IN_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
+import { GARDEN_SCOPE, IDENTITY_SCOPE, SIGN_IN_SCOPE, serverWithoutSpaces } from '@/lib/scopes'
 
 const DID = 'did:plc:harnessharnessharnessxx'
 
@@ -41,7 +41,7 @@ function fakeSession(): OAuthSession {
   const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   return {
     did: DID,
-    async getTokenInfo() { return { scope: new URLSearchParams(window.location.search).get('scope') === 'signin' ? SIGN_IN_SCOPE : FULL_SCOPE } },
+    async getTokenInfo() { return { scope: new URLSearchParams(window.location.search).get('scope') === 'narrow' ? `${IDENTITY_SCOPE} ${GARDEN_SCOPE}` : SIGN_IN_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       if (offline) throw new TypeError('Failed to fetch')
       if (path.includes('com.atproto.repo.uploadBlob') && init?.body instanceof Blob) {
@@ -140,8 +140,7 @@ export default function Harness() {
   const [session, setSession] = useState<OAuthSession | null>(null)
   useEffect(() => setSession(fakeSession()), [])
   if (!session) return null
-  return <Garden session={session} handle="alice.test" onSignOut={() => {}} requestPublishScope={() => {}} requestGardenScope={() => {}} gardenOffered={!serverWithoutSpaces()}
-    requestRepositoryScope={() => {}}
+  return <Garden session={session} handle="alice.test" onSignOut={() => {}} gardenOffered={!serverWithoutSpaces()}
     siteStarter={new URLSearchParams(window.location.search).get('starter')}
     chatMemberReader={async (space, repo) => (window.harnessChatReplies ?? []).filter((r) => r.repo === repo)
       .map((r) => ({ uri: `${space}/${repo}/place.stream.chat.message/${r.rkey}`, cid: `bafyreply${r.rkey}`, repo, value: r.value }))}
