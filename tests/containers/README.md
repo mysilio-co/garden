@@ -8,7 +8,7 @@ Garden and everything it talks to, running in Podman on your own computer: Tangl
 |---|---|
 | Podman 5 or later ([install](https://podman.io/docs/installation)) | `podman --version` |
 | Chrome, Chromium or Edge, to look at Garden yourself | |
-| @DISK@ of free disk, 8 GB of memory | |
+| 10 GB of free disk, 8 GB of memory | |
 
 On a Mac, also run `podman machine init --memory 8192 --disk-size 60` and `podman machine start` once.
 
@@ -27,7 +27,7 @@ Type these from this folder, `tests/containers`.
 | `./run stop` | stops everything and deletes the accounts and websites made here |
 | `./run remove` | also deletes the images it built and the ones it downloaded |
 
-The first start took @FIRST@ on @MACHINE@. Later starts take about @LATER@.
+The first start took 34 minutes with two processor cores on an AMD Ryzen 5 7640HS, slowed at times to keep it cool. Later starts take about 10 seconds. It all uses about 7 GB of disk.
 
 ## Walk the path by hand
 

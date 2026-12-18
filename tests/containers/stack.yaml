@@ -105,7 +105,7 @@ spec:
         - { name: KNOT_PLC_DIRECTORY, value: "https://plc.garden-test.alt" }
         - { name: KNOT_APPVIEW_ENDPOINT, value: "https://garden-test.alt" }
         - { name: KNOT_GIT_OBJECT_FORMAT, value: sha1 }
-        - { name: KNOT_SOCIAL_FOSTER_URL, value: "https://none.garden-test.alt" }
+        - { name: KNOT_SOCIAL_FOSTER_URL, value: "" }
         - { name: KNOT_CRAWLERS, value: "https://relay.garden-test.alt" }
         - { name: KNOT_SYNC_INDEXERS, value: "[]" }
         - { name: KNOT_EXTRA_CA_FILE, value: /shared/root.crt }

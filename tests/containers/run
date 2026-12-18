@@ -67,7 +67,10 @@ open_window() {
   pin=$(inside "$NAME-garden" cat /shared/browser-pin)
   mkdir -p "$PROFILE"
   "$b" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check --ignore-certificate-errors-spki-list="$pin" \
-    --host-resolver-rules="MAP garden-test.alt 127.0.0.1:$port, MAP *.garden-test.alt 127.0.0.1:$port" https://garden-test.alt >/dev/null 2>&1 &
+    --host-resolver-rules="MAP garden-test.alt 127.0.0.1:$port, MAP *.garden-test.alt 127.0.0.1:$port" https://garden-test.alt >browser.log 2>&1 &
+  local window=$!
+  sleep 1
+  kill -0 "$window" 2>/dev/null || wait "$window" || { tail -5 browser.log >&2; fail "The browser closed at once. Set BROWSER_PATH to another one."; }
   echo "Opened https://garden-test.alt in its own browser window. Other browsers can't reach it."
 }
 
@@ -92,7 +95,7 @@ case "${1:-}" in
     down
     podman network rm -f "$NAME" >/dev/null 2>&1 || true
     podman image rm $IMAGES $(sort -u pulled 2>/dev/null) >/dev/null 2>&1 || true
-    rm -f build.log play.log pulled
+    rm -f build.log play.log browser.log pulled
     echo "Removed the servers, their data, their images and the images they downloaded." ;;
   *) fail "usage: ./run start | check | open | propose <folder> <title> | test | logs <server> | stop | remove" ;;
 esac
