@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  asText, getFile, getIssue, getTree, knotEndpoint, listAllIssues, listBranches, listDeclarations, listIssues, openRepository, publicPds, readDeclaration, serviceEndpoint, sortIssues,
+  asText, getFile, getIssue, getTree, knotEndpoint, listAllIssues, listBranches, listDeclarations, listIssues, openRepository, publicPds, readDeclaration, serviceEndpoint, sortIssues, verifiedHandle,
   type Fetcher,
 } from '@/lib/tangled'
 import { parseRepositoryHash, repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
@@ -182,4 +182,23 @@ test('all issue pages are read and sorted by date, since knots order keys as tex
   const capped = await listAllIssues(KNOT, REPO, fetcher, 1)
   assert.equal(capped.complete, false)
   assert.deepEqual(capped.issues.map((i) => i.number), ['1', '100'])
+})
+
+test('an agent is named by the handle in its DID document only when the handle resolver answers with the same DID', async () => {
+  const DID = 'did:plc:agentagentagentagentagen'
+  const PLC = 'https://plc.example.test'
+  const RESOLVER = 'https://resolver.example.test'
+  const answers = (aka: unknown, resolved: Record<string, string>, resolverUp = true) => async (url: string) => {
+    const u = new URL(url)
+    if (u.host === 'plc.example.test') return new Response(JSON.stringify({ id: DID, alsoKnownAs: aka }))
+    if (!resolverUp) throw new TypeError('offline')
+    const did = resolved[u.searchParams.get('handle') ?? '']
+    return did ? new Response(JSON.stringify({ did })) : new Response(JSON.stringify({ error: 'InvalidRequest' }), { status: 400 })
+  }
+  assert.equal(await verifiedHandle(DID, PLC, RESOLVER, answers(['at://agent.example.test'], { 'agent.example.test': DID })), 'agent.example.test')
+  assert.equal(await verifiedHandle(DID, PLC, RESOLVER, answers(['at://owner.example.test'], { 'owner.example.test': 'did:plc:someoneelsesomeoneelseso' })), null)
+  assert.equal(await verifiedHandle(DID, PLC, RESOLVER, answers(['at://agent.example.test'], {})), null)
+  assert.equal(await verifiedHandle(DID, PLC, RESOLVER, answers(['at://agent.example.test'], { 'agent.example.test': DID }, false)), null)
+  assert.equal(await verifiedHandle(DID, PLC, RESOLVER, answers([], {})), null)
+  assert.equal(await verifiedHandle(DID, PLC, RESOLVER, answers('at://agent.example.test', { 'agent.example.test': DID })), null)
 })

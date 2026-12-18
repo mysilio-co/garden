@@ -10,6 +10,7 @@ export type Proposal = {
   head: string
   sourceRepo: string
   patchKeys: string[]
+  author: string
 }
 
 type Listed = { uri: string; cid?: string; value: Record<string, unknown> }
@@ -35,7 +36,7 @@ const text = (v: unknown): string => typeof v === 'string' ? v : v && typeof v =
 const uriOf = (v: unknown): string => typeof v === 'string' ? v : v && typeof v === 'object' && typeof (v as { uri?: unknown }).uri === 'string' ? (v as { uri: string }).uri : ''
 const keyOf = (uri: string) => uri.split('/').pop() ?? ''
 
-export function proposalsFrom(tickets: Listed[], patches: Listed[]): Proposal[] {
+export function proposalsFrom(tickets: Listed[], patches: Listed[]): Omit<Proposal, 'author'>[] {
   const open = new Map(tickets
     .filter((t) => typeof t.value.targetBranch === 'string' && (t.value.state ?? 'open') === 'open')
     .map((t) => [t.uri, t]))
@@ -45,7 +46,7 @@ export function proposalsFrom(tickets: Listed[], patches: Listed[]): Proposal[] 
     if (!open.has(ticket)) continue
     byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), p])
   }
-  const out: Proposal[] = []
+  const out: Omit<Proposal, 'author'>[] = []
   for (const [ticket, list] of byTicket) {
     const dated = list.map((p, i) => ({ p, i, at: typeof p.value.createdAt === 'string' ? p.value.createdAt : '' }))
     dated.sort((a, b) => (a.at && b.at ? a.at.localeCompare(b.at) : 0) || a.i - b.i)
@@ -90,7 +91,7 @@ export async function listProposals(knot: string, targetRepo: string, agents: st
   const allowed = new Set(agents)
   const checked = await Promise.all(proposalsFrom(tickets, patches).map(async (p) => {
     const [editor, owner] = await Promise.all([latestEditor(knot, p.ticket, fetcher), repositoryOwner(p.sourceRepo, plcDirectory, fetcher)])
-    return editor && editor === owner && allowed.has(editor) ? p : null
+    return editor && editor === owner && allowed.has(editor) ? { ...p, author: editor } : null
   }))
   return checked.filter((p): p is Proposal => p !== null)
 }

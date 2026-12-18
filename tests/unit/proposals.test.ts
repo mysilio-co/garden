@@ -61,7 +61,7 @@ test('a proposal is an open ticket with a target, its newest patch by date, from
 })
 
 test('Approve holds only while the proposal is exactly what was shown', () => {
-  const shown: Proposal = { ticket: 't', title: '', targetBranch: 'main', base: 'b', head: 'h1', sourceRepo: FORK, patchKeys: ['k1'] }
+  const shown: Proposal = { ticket: 't', title: '', targetBranch: 'main', base: 'b', head: 'h1', sourceRepo: FORK, patchKeys: ['k1'], author: 'did:plc:agentagentagentagentagen' }
   assert.equal(unchangedSinceShown({ ...shown }, shown), true)
   assert.equal(unchangedSinceShown(undefined, shown), false)
   assert.equal(unchangedSinceShown({ ...shown, head: 'h2' }, shown), false)
@@ -88,6 +88,6 @@ test("only a proposal whose ticket an agent of the garden last edited, from that
     return new Response('', { status: 404 })
   }
   const shown = await listProposals(KNOT, REPO, [AGENT], 'https://plc.example.test', fetcher)
-  assert.deepEqual(shown.map((p) => p.head), ['h1'])
+  assert.deepEqual(shown.map((p) => [p.head, p.author]), [['h1', AGENT]])
   assert.deepEqual(await listProposals(KNOT, REPO, [], 'https://plc.example.test', fetcher), [])
 })

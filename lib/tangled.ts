@@ -39,7 +39,7 @@ const IMAGE_TYPES: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', ico: 'image/x-icon',
 }
 
-type DidDocument = { service?: { id?: string; type?: string; serviceEndpoint?: unknown }[] }
+type DidDocument = { alsoKnownAs?: unknown; service?: { id?: string; type?: string; serviceEndpoint?: unknown }[] }
 
 export function serviceEndpoint(doc: DidDocument, fragment: string): string | null {
   const found = (doc.service ?? []).find((s) => typeof s.id === 'string' && (s.id === `#${fragment}` || s.id.endsWith(`#${fragment}`)))
@@ -86,6 +86,17 @@ const hostOf = (url: string) => { try { return new URL(url).host } catch { retur
 export async function resolveDid(did: string, plcDirectory: string, fetcher: Fetcher): Promise<DidDocument> {
   const url = didDocumentUrl(did, plcDirectory)
   return readJson<DidDocument>(await reach(fetcher, url, hostOf(url)), `The identity directory for ${did}`)
+}
+
+/** The handle a DID document names, kept only when the handle resolver answers that it belongs to the same DID; otherwise null. */
+export async function verifiedHandle(did: string, plcDirectory: string, resolver: string, fetcher: Fetcher): Promise<string | null> {
+  const doc = await resolveDid(did, plcDirectory, fetcher).catch(() => null)
+  const names = Array.isArray(doc?.alsoKnownAs) ? doc.alsoKnownAs : []
+  const claimed = names.find((n): n is string => typeof n === 'string' && n.startsWith('at://'))?.slice('at://'.length)
+  if (!claimed) return null
+  const answer = await fetcher(`${resolver.replace(/\/+$/, '')}/xrpc/com.atproto.identity.resolveHandle?${new URLSearchParams({ handle: claimed })}`).catch(() => null)
+  const body = answer?.ok ? ((await answer.json().catch(() => null)) as { did?: unknown } | null) : null
+  return body?.did === did ? claimed : null
 }
 
 export async function listDeclarations(pds: PdsFetcher, owner: string): Promise<Declaration[]> {

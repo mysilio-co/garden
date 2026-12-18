@@ -17,7 +17,7 @@ import { TickCircle } from './legacy/icons'
 import { AutomationsView, PublicationFields, PublicationView, PublicationsView } from './Publications'
 import { listRepositories, PLC_DIRECTORY, publicFetch, RepositoriesView, RepositoryView } from './Repositories'
 import { parseRepositoryHash, repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
-import type { Repository } from '@/lib/tangled'
+import { verifiedHandle, type Repository } from '@/lib/tangled'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
@@ -537,6 +537,7 @@ export default function Garden({ session, handle, onSignOut, requestPublishScope
         sourceRepo: p.sourceRepo, sourceCommit: p.head, message: p.title || 'Approved in Garden',
       }) : undefined),
       elsewhere: (p) => `https://tangled.org/${siteRepo.owner}/${siteRepo.name}/pulls/${p.ticket.split('/').pop()}`,
+      name: (did) => verifiedHandle(did, PLC_DIRECTORY, HANDLE_RESOLVER, publicFetch),
     }
   }, [siteRepo?.knot, siteRepo?.repoDid, siteRepo?.owner, siteRepo?.name, approveProposal, canManageRepos, session, site.agents])
   const repositoryWriter: RepositoryWriter = {

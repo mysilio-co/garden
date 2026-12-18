@@ -92,6 +92,7 @@ export type ProposalSource = {
   targetHead: (p: Proposal) => Promise<string>
   approve?: (p: Proposal, targetHead: string) => Promise<void>
   elsewhere?: (p: Proposal) => string
+  name?: (did: string) => Promise<string | null>
 }
 
 type Shown = { proposal: Proposal; page: string; pages: string[]; preview: Preview; targetHead: string }
@@ -126,6 +127,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
   const [view, setView] = useState<'proposed' | 'live'>('proposed')
   const [step, setStep] = useState<Step>({ kind: proposals ? 'reading' : 'none' })
   const [list, setList] = useState<Proposal[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
 
   async function show(source: ProposalSource, proposal: Proposal, page?: string) {
     setStep({ kind: 'proposed', shown: null, building: true })
@@ -175,6 +177,14 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
   }
 
   const shown = step.kind === 'proposed' || step.kind === 'approving' || step.kind === 'approved' ? step.shown : null
+  const author = shown?.proposal.author
+  useEffect(() => {
+    if (!author || names[author] !== undefined) return
+    let current = true
+    const named = proposals?.name ? proposals.name(author).catch(() => null) : Promise.resolve(null)
+    named.then((handle) => { if (current) setNames((n) => ({ ...n, [author]: handle ?? author })) })
+    return () => { current = false }
+  }, [author, names, proposals])
   const hasProposal = step.kind === 'proposed' || step.kind === 'approving'
   const showingProposed = (hasProposal && view === 'proposed') || step.kind === 'approved'
 
@@ -209,6 +219,7 @@ export function WebsiteBuilder({ site, pubs, chat, proposals }: {
           {showingProposed && step.kind === 'proposed' && step.approveFailed && shown && proposals?.elsewhere ? (
             <a className="builder-reload builder-elsewhere" href={proposals.elsewhere(shown.proposal)} target="_blank" rel="noopener noreferrer">Open on Tangled</a>
           ) : null}
+          {showingProposed && author && names[author] ? <span className="builder-author">{names[author]}</span> : null}
           {step.kind === 'approved' ? null : showingProposed ? (
             <button type="button" className={btn('primary', { size: 'sm', disabled: !proposals?.approve || !shown || step.kind === 'approving' })}
               disabled={!proposals?.approve || !shown || step.kind === 'approving'} onClick={() => shown && approve(shown)}>
