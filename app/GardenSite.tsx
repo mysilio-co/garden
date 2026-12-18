@@ -385,7 +385,7 @@ export type SettingsSaver = { save: (site: GardenSite) => Promise<void> }
 
 export function GardenSettings({ title, site, pubs, repos, onChange, writer, members, publisher, saver }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
-  onChange: (site: GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter; saver?: SettingsSaver
+  onChange: (edit: (newest: GardenSite) => GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter; saver?: SettingsSaver
 }) {
   const [agent, setAgent] = useState('')
   const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' } | { state: 'failed'; error: string }>({ state: 'idle' })
@@ -398,6 +398,9 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
       setSaving({ state: 'failed', error: err instanceof Error ? err.message : String(err) })
     }
   }
+  const set = (field: Partial<GardenSite>) => onChange((s) => ({ ...s, ...field }))
+  const withAgent = (id: string) => onChange((s) => (s.agents.includes(id) ? s : { ...s, agents: [...s.agents, id] }))
+  const withoutAgent = (id: string) => onChange((s) => ({ ...s, agents: s.agents.filter((x) => x !== id) }))
   const [memberState, setMemberState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const confirmed = (repos ?? []).filter((r) => r.confirmed)
   const repoValue = site.repository ? `${site.repository.owner}/${site.repository.name}` : ''
@@ -405,19 +408,18 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
     e.preventDefault()
     const id = agent.trim().replace(/^@/, '')
     if (!id || site.agents.includes(id) || memberState.busy) return
-    if (!members) { onChange({ ...site, agents: [...site.agents, id] }); setAgent(''); return }
+    if (!members) { withAgent(id); setAgent(''); return }
     setMemberState({ busy: true })
     try {
-      const did = await members.add(id)
-      if (!site.agents.includes(did)) onChange({ ...site, agents: [...site.agents, did] })
+      withAgent(await members.add(id))
       setAgent('')
       setMemberState({ busy: false })
     } catch (err) { setMemberState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
   }
   async function removeAgent(a: string) {
-    if (!members) { onChange({ ...site, agents: site.agents.filter((x) => x !== a) }); return }
+    if (!members) { withoutAgent(a); return }
     setMemberState({ busy: true })
-    try { await members.remove(a); onChange({ ...site, agents: site.agents.filter((x) => x !== a) }); setMemberState({ busy: false }) } catch (err) {
+    try { await members.remove(a); withoutAgent(a); setMemberState({ busy: false }) } catch (err) {
       setMemberState({ busy: false, error: err instanceof Error ? err.message : String(err) })
     }
   }
@@ -427,23 +429,23 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
       <div className="settings-field">
         <label htmlFor="garden-domain">Domain</label>
         <input id="garden-domain" className="ipt" placeholder="example.com" value={site.domain} inputMode="url" autoComplete="off" spellCheck={false}
-          onChange={(e) => onChange({ ...site, domain: e.target.value })} onBlur={(e) => onChange({ ...site, domain: domainOf(e.target.value) })} />
+          onChange={(e) => set({ domain: e.target.value })} onBlur={(e) => set({ domain: domainOf(e.target.value) })} />
       </div>
       <div className="settings-field">
         <label htmlFor="garden-publication">Publication</label>
         <select id="garden-publication" className="ipt" value={site.publication ?? ''} disabled={pubs === null}
-          onChange={(e) => onChange({ ...site, publication: e.target.value || null })}>
+          onChange={(e) => set({ publication: e.target.value || null })}>
           <option value="">None</option>
           {(pubs ?? []).map((p) => <option key={p.uri} value={p.uri}>{hostOf(p.url)} · {p.name}</option>)}
         </select>
-        {publisher ? <NewPublicationForm writer={publisher} domain={domainOf(site.domain)} onMade={(uri) => onChange({ ...site, publication: uri })} /> : null}
+        {publisher ? <NewPublicationForm writer={publisher} domain={domainOf(site.domain)} onMade={(uri) => set({ publication: uri })} /> : null}
       </div>
       <div className="settings-field">
         <label htmlFor="garden-repository">Repository</label>
         <select id="garden-repository" className="ipt" value={repoValue} disabled={repos === null}
           onChange={(e) => {
             const r = confirmed.find((x) => `${x.owner}/${x.name}` === e.target.value)
-            onChange({ ...site, repository: r ? { owner: r.owner, name: r.name } : null })
+            set({ repository: r ? { owner: r.owner, name: r.name } : null })
           }}>
           <option value="">None</option>
           {confirmed.map((r) => <option key={`${r.owner}/${r.name}`} value={`${r.owner}/${r.name}`}>{r.name}</option>)}

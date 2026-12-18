@@ -8,7 +8,7 @@ import { GARDEN_SCOPE, IDENTITY_SCOPE, SIGN_IN_SCOPE, serverWithoutSpaces } from
 const DID = 'did:plc:harnessharnessharnessxx'
 
 type Call = { path: string; body: unknown }
-declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>>; harnessMembers: Map<string, Map<string, { did: string; read: boolean; write: boolean }>>; harnessChatReplies?: { repo: string; rkey: string; value: Record<string, unknown> }[] } }
+declare global { interface Window { harnessCalls: Call[]; harnessRepo: Map<string, { uri: string; value: unknown }>; harnessKeep: () => void; harnessHold?: (path: string) => Promise<void>; harnessBlobs: Map<string, { mimeType: string; base64: string }>; harnessOffline: (on: boolean) => void; harnessSpaces: Map<string, Map<string, { rkey: string; collection: string; value: unknown }>>; harnessMembers: Map<string, Map<string, { did: string; read: boolean; write: boolean }>>; harnessChatReplies?: { repo: string; rkey: string; value: Record<string, unknown> }[] } }
 
 function cidOf(value: unknown): string {
   let h = 5381
@@ -44,6 +44,7 @@ function fakeSession(): OAuthSession {
     async getTokenInfo() { return { scope: new URLSearchParams(window.location.search).get('scope') === 'narrow' ? `${IDENTITY_SCOPE} ${GARDEN_SCOPE}` : SIGN_IN_SCOPE } },
     async fetchHandler(path: string, init?: RequestInit) {
       if (offline) throw new TypeError('Failed to fetch')
+      await window.harnessHold?.(path)
       if (path.includes('com.atproto.repo.uploadBlob') && init?.body instanceof Blob) {
         const bytes = new Uint8Array(await init.body.arrayBuffer())
         let binary = ''
