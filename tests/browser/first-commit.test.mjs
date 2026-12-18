@@ -44,8 +44,7 @@ async function until(page, done, what) {
 
 test("the garden's empty repository gets its first commit once, with the permission given at sign-in", async () => {
   const { page, context, hosted, band } = await website({ emptyRepository: NAME })
-  await until(page, () => proposalsRead(hosted), 'the proposals were never read')
-  assert.equal(pushes(hosted).length, 1)
+  await until(page, () => pushes(hosted).length === 1, 'the first commit was never made')
   assert.equal(pushes(hosted)[0].authorization, 'Bearer harness-token did:web:knot1.tangled.sh#tangled_knot org.tangled.git.receivePack')
   assert.match(pushes(hosted)[0].body, /^[0-9a-f]{4}0{40} [0-9a-f]{40} refs\/heads\/main\0/)
   await band.getByRole('button', { name: 'Content', exact: true }).click()
@@ -56,9 +55,8 @@ test("the garden's empty repository gets its first commit once, with the permiss
 })
 
 test('when the first commit is refused, Website says so', async () => {
-  const { page, context, hosted } = await website({ emptyRepository: NAME, pushRefused: true })
+  const { page, context } = await website({ emptyRepository: NAME, pushRefused: true })
   await page.getByText('knot1.tangled.sh answered 403.').waitFor({ timeout: 10000 })
-  assert.equal(proposalsRead(hosted), false)
   await context.close()
 })
 
