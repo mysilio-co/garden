@@ -134,6 +134,7 @@ test('a domain typed before the saved settings arrive stays', async () => {
     const answer = new Promise((resolve) => { window.harnessLetGo = resolve })
     window.harnessHold = (path) => (path.includes('space.getRecord') && path.includes('garden.mysilio.garden') ? answer : Promise.resolve())
   })
+  await page.evaluate(() => window.harnessKeep())
   await page.reload()
   await ready(page)
   await toGardens(page)
