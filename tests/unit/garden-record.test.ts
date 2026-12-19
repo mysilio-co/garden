@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gardenRecord, settingsOf } from '@/lib/garden-record'
+import { NO_SETTINGS, gardenRecord, mergeSettings, sameSettings, settingsOf } from '@/lib/garden-record'
 
 const NOW = new Date('2026-12-18T01:00:00Z')
 const PUB = 'at://did:plc:owner/site.standard.publication/3pub'
@@ -28,4 +28,20 @@ test('the settings read back from a record are those written, and a malformed fi
 
 test('a domain longer than a domain can be is refused, not written', () => {
   assert.throws(() => gardenRecord({ domain: 'a'.repeat(254), publication: null, repository: null }, 'Personal', null, NOW), /253/)
+})
+
+test('settings are the same only when every field is', () => {
+  const a = { domain: 'a.test', publication: PUB, repository: { owner: 'did:plc:o', name: 'a' } }
+  assert.ok(sameSettings(a, { ...a, repository: { ...a.repository } }))
+  assert.ok(sameSettings(NO_SETTINGS, settingsOf(null)))
+  for (const other of [{ domain: 'b.test' }, { publication: null }, { repository: null }, { repository: { owner: 'did:plc:o', name: 'b' } }, { repository: { owner: 'did:plc:p', name: 'a' } }]) assert.ok(!sameSettings(a, { ...a, ...other }), JSON.stringify(other))
+})
+
+test('a field the person changed stays, and every other field takes the stored value', () => {
+  const loaded = { domain: 'a.test', publication: PUB, repository: { owner: 'did:plc:o', name: 'a' } }
+  const stored = { domain: 'stored.test', publication: null, repository: { owner: 'did:plc:o', name: 'stored' } }
+  assert.deepEqual(mergeSettings(loaded, loaded, stored), stored)
+  assert.deepEqual(mergeSettings({ ...loaded, domain: 'mine.test' }, loaded, stored), { ...stored, domain: 'mine.test' })
+  assert.deepEqual(mergeSettings({ ...loaded, repository: null }, loaded, stored), { ...stored, repository: null })
+  assert.deepEqual(mergeSettings({ ...NO_SETTINGS, domain: 'mine.test' }, NO_SETTINGS, loaded), { ...loaded, domain: 'mine.test' })
 })

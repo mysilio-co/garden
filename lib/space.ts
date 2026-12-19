@@ -1,7 +1,7 @@
 import { contentText, type Content } from './leaflet'
 import type { OAuthSession } from './oauth'
 import { SPACE_TYPE } from './scopes'
-import { GARDEN_RECORD, gardenRecord, type SiteSettings } from './garden-record'
+import { GARDEN_RECORD, gardenRecord, type SiteSettings, sameSettings, settingsOf } from './garden-record'
 import type { BlobRef, Note } from './store'
 
 export type GardenKey = 'main' | 'compost'
@@ -195,9 +195,19 @@ export async function readGardenRecord(session: OAuthSession): Promise<Record<st
   }
 }
 
-/** Writes the settings into the garden record, making the garden's space first if need be. */
-export async function saveGardenSettings(session: OAuthSession, settings: SiteSettings, name: string): Promise<void> {
+export class SettingsChangedElsewhere extends Error {
+  constructor(public stored: SiteSettings) { super('changed elsewhere') }
+}
+
+/**
+ * Writes the settings into the garden record, making the garden's space first if need be. If the stored settings
+ * are no longer the ones this page `loaded`, nothing is written and SettingsChangedElsewhere carries them. As in
+ * saveToGarden, the check is a read just before the write.
+ */
+export async function saveGardenSettings(session: OAuthSession, settings: SiteSettings, name: string, loaded: SiteSettings): Promise<void> {
   const space = await ensureGarden(session, 'main')
   const existing = await readGardenRecord(session)
+  const stored = settingsOf(existing)
+  if (!sameSettings(stored, loaded) && !sameSettings(stored, settings)) throw new SettingsChangedElsewhere(stored)
   await call(session, 'com.atproto.space.putRecord', undefined, { space, repo: session.did, collection: GARDEN_RECORD, rkey: 'self', record: gardenRecord(settings, name, existing) })
 }

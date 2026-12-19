@@ -385,22 +385,26 @@ export type PublicationWriter = { allowed: boolean | null; create: (p: NewPublic
 
 export type MemberWriter = { add: (id: string) => Promise<string>; remove: (did: string) => Promise<void> }
 
-export type SettingsSaver = { save: (site: GardenSite) => Promise<void> }
+/** `save` answers false, having written nothing, when the settings were changed elsewhere; the changes are then on screen. */
+export type SettingsSaver = { save: (site: GardenSite) => Promise<boolean> }
 
 export function GardenSettings({ title, site, pubs, repos, onChange, writer, members, publisher, saver }: {
   title: string; site: GardenSite; pubs: Publication[] | null; repos: Repository[] | null
   onChange: (edit: (newest: GardenSite) => GardenSite) => void; writer?: RepositoryWriter; members?: MemberWriter; publisher?: PublicationWriter; saver?: SettingsSaver
 }) {
   const [agent, setAgent] = useState('')
-  const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' } | { state: 'failed'; error: string }>({ state: 'idle' })
+  const [saving, setSaving] = useState<{ state: 'idle' | 'busy' | 'saved' | 'elsewhere' } | { state: 'failed'; error: string }>({ state: 'idle' })
   const saveKey = `${site.domain}|${site.publication ?? ''}|${site.repository ? `${site.repository.owner}/${site.repository.name}` : ''}`
-  useEffect(() => { setSaving((s) => (s.state === 'busy' ? s : { state: 'idle' })) }, [saveKey])
+  useEffect(() => { setSaving((s) => (s.state === 'busy' || s.state === 'elsewhere' ? s : { state: 'idle' })) }, [saveKey])
   const onScreen = useRef(saveKey)
   onScreen.current = saveKey
   async function save() {
     if (!saver || saving.state === 'busy') return
     setSaving({ state: 'busy' })
-    try { await saver.save({ ...site, domain: domainOf(site.domain) }); setSaving({ state: onScreen.current === saveKey ? 'saved' : 'idle' }) } catch (err) {
+    try {
+      const saved = await saver.save({ ...site, domain: domainOf(site.domain) })
+      setSaving({ state: !saved ? 'elsewhere' : onScreen.current === saveKey ? 'saved' : 'idle' })
+    } catch (err) {
       setSaving({ state: 'failed', error: err instanceof Error ? err.message : String(err) })
     }
   }
@@ -462,8 +466,8 @@ export function GardenSettings({ title, site, pubs, repos, onChange, writer, mem
       {saver ? (
         <div className="settings-save">
           <button type="button" className={btn('primary', { disabled: saving.state === 'busy' })} disabled={saving.state === 'busy'} onClick={save}>{saving.state === 'busy' ? 'Saving…' : 'Save'}</button>
-          <span role="status" className={saving.state === 'failed' ? 'ipt-error-message' : 'muted'}>
-            {saving.state === 'saved' ? 'Saved' : saving.state === 'failed' ? `Not saved: ${saving.error}` : null}
+          <span role="status" className={saving.state === 'failed' || saving.state === 'elsewhere' ? 'ipt-error-message' : 'muted'}>
+            {saving.state === 'saved' ? 'Saved' : saving.state === 'elsewhere' ? 'Not saved: changed elsewhere' : saving.state === 'failed' ? `Not saved: ${saving.error}` : null}
           </span>
         </div>
       ) : null}

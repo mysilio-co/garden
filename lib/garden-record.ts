@@ -4,6 +4,21 @@ const DECLARATION = 'org.tangled.repo.declaration'
 /** What a garden's settings name: the domain its website is served at, the publication it shows and the repository it is built from. */
 export type SiteSettings = { domain: string; publication: string | null; repository: { owner: string; name: string } | null }
 
+export const NO_SETTINGS: SiteSettings = { domain: '', publication: null, repository: null }
+
+const sameRepository = (a: SiteSettings['repository'], b: SiteSettings['repository']) => a?.owner === b?.owner && a?.name === b?.name
+
+export const sameSettings = (a: SiteSettings, b: SiteSettings) => a.domain === b.domain && a.publication === b.publication && sameRepository(a.repository, b.repository)
+
+/** The settings on screen with the stored value of every field the person hasn't changed since `loaded`. */
+export function mergeSettings(shown: SiteSettings, loaded: SiteSettings, stored: SiteSettings): SiteSettings {
+  return {
+    domain: shown.domain === loaded.domain ? stored.domain : shown.domain,
+    publication: shown.publication === loaded.publication ? stored.publication : shown.publication,
+    repository: sameRepository(shown.repository, loaded.repository) ? stored.repository : shown.repository,
+  }
+}
+
 /** The garden record keyed self in a garden's own space, with the settings in it. Fields of the record this does not set are kept. */
 export function gardenRecord(settings: SiteSettings, name: string, existing: Record<string, unknown> | null, now = new Date()): Record<string, unknown> {
   const record: Record<string, unknown> = { ...(existing ?? {}), $type: GARDEN_RECORD, name: typeof existing?.name === 'string' ? existing.name : name, createdAt: typeof existing?.createdAt === 'string' ? existing.createdAt : now.toISOString() }

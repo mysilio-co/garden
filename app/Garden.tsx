@@ -21,8 +21,8 @@ import { verifiedHandle, type Repository } from '@/lib/tangled'
 import { contentText, type Content } from '@/lib/leaflet'
 import { backlinkIndex, conceptNames, outgoing, renameLinkText, uriOf } from '@/lib/links'
 import { deleteNote, listNotes, newNote, putNote, putNotes, type Note } from '@/lib/store'
-import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, readGardenRecord, removeFromGarden, saveGardenSettings, saveToGarden, SpaceError } from '@/lib/space'
-import { settingsOf } from '@/lib/garden-record'
+import { ChangedElsewhere, ensureGarden, listGarden, mayUploadImages, readCover, readGardenRecord, removeFromGarden, saveGardenSettings, saveToGarden, SettingsChangedElsewhere, SpaceError } from '@/lib/space'
+import { NO_SETTINGS, mergeSettings, settingsOf, type SiteSettings } from '@/lib/garden-record'
 import { mergeNotes, type PublishedState } from '@/lib/sync'
 import { readAvatar } from '@/lib/profile'
 import { HOSTED_KNOT, NOT_ALLOWED, grantsRepositories, markServerWithoutSpaces } from '@/lib/scopes'
@@ -130,6 +130,7 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
   const [storeError, setStoreError] = useState<string | null>(null)
   const [pubs, setPubs] = useState<Publication[] | null>(null)
   const [site, setSite] = useState<GardenSite>(noSite)
+  const loadedSettings = useRef<SiteSettings | null>(null)
   const [canManageRepos, setCanManageRepos] = useState<boolean | null>(null)
   const chatTransport = useMemo(() => (gardenOffered ? sessionTransport(session, chatMemberReader ?? credentialReader(session, PLC_DIRECTORY)) : null), [session, gardenOffered, chatMemberReader])
   useEffect(() => {
@@ -141,6 +142,7 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
     readGardenRecord(session).then((r) => {
       if (!r) return
       const saved = settingsOf(r)
+      loadedSettings.current ??= saved
       setSite((s) => ({ ...s, domain: s.domain || saved.domain, publication: s.publication ?? saved.publication, repository: s.repository ?? saved.repository }))
     }, () => {})
   }, [session, gardenOffered])
@@ -548,7 +550,17 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
   }
   const settingsSaver: SettingsSaver = {
     save: async (s) => {
-      try { await saveGardenSettings(session, s, theGarden.title) } catch (e) {
+      const loaded = loadedSettings.current ?? NO_SETTINGS
+      try {
+        await saveGardenSettings(session, s, theGarden.title, loaded)
+        loadedSettings.current = { domain: s.domain, publication: s.publication, repository: s.repository }
+        return true
+      } catch (e) {
+        if (e instanceof SettingsChangedElsewhere) {
+          loadedSettings.current = e.stored
+          setSite((now) => ({ ...now, ...mergeSettings(now, loaded, e.stored) }))
+          return false
+        }
         if (e instanceof SpaceError && (e.code === 'ScopeMissingError' || e.status === 401 || e.status === 403)) throw new Error(NOT_ALLOWED)
         throw e
       }
