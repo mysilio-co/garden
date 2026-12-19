@@ -5,6 +5,21 @@ export const TICKET = 'org.tangled.track.ticket'
 export type Fetcher = (url: string) => Promise<Response>
 export type PdsFetcher = (path: string) => Promise<Response>
 
+const BUSY = [429, 503]
+const WAITS_MS = [1000, 2000, 4000, 8000]
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+/** Asks again, up to four times over 15 seconds, while a server answers that it is busy. A Tangled knot answers so before it does anything, so a write can be asked again too. */
+export async function untilNotBusy(ask: () => Promise<Response>, wait: (ms: number) => Promise<void> = pause): Promise<Response> {
+  let answer = await ask()
+  for (const ms of WAITS_MS) {
+    if (!BUSY.includes(answer.status)) break
+    await wait(ms)
+    answer = await ask()
+  }
+  return answer
+}
+
 export type Declaration = { name: string; repoDid: string }
 export type Signature = { name: string; email: string; when: string }
 export type Commit = { hash: string; message: string; author: Signature; committer?: Signature }

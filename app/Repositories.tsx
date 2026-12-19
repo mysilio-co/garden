@@ -5,13 +5,14 @@ import { FolderIcon, DocumentTextIcon } from '@heroicons/react/outline'
 import {
   firstLine, getFile, getIssue, getTree, listBranches, listCommits, listAllIssues, listDeclarations, openRepository, publicPds,
   readDeclaration, type Branches, type Commit, type Fetcher, type FileContent, type PdsFetcher, type Repository, type TreeEntry,
+  untilNotBusy,
 } from '@/lib/tangled'
 import { repositoryHash, type RepositoryRoute } from '@/lib/tangled-routes'
 import { useObjectUrl } from './legacy/CoverImage'
 import { btn, textLink } from './legacy/buttons'
 
 export const PLC_DIRECTORY = process.env.NEXT_PUBLIC_PLC_DIRECTORY || 'https://plc.directory'
-export const publicFetch: Fetcher = (url) => fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+export const publicFetch: Fetcher = (url) => untilNotBusy(() => fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }))
 
 type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; message: string }
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
