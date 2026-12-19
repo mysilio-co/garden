@@ -1,0 +1,31 @@
+:root {
+  --snow: #ffffff;
+  --my-yellow: #f2b822;
+  --my-dark-green: #0c7a8a;
+  --white: #ffffff;
+  --my-green: #0e90a3;
+  --ocean: #2d6da6;
+  --my-purple: #944c7d;
+  --ember: #d44d51;
+  --gray-50: #f9fafb;
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-500: #6b7280;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --space-2: 8px;
+  --space-2\.5: 10px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-12: 48px;
+  --space-18: 72px;
+  --rounded-lg: 8px;
+  --shadow-ipt-focus: 0 0 0 3px rgba(12, 122, 138, 0.5);
+  --gradient-header: linear-gradient(to right, #0e90a3, #2d6da6, #944c7d);
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-wordmark: Catamaran, sans-serif;
+  --font-mono: fira-mono, monospace;
+}
