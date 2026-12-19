@@ -1,4 +1,4 @@
-import { listBranches, type Fetcher } from './tangled'
+import { listBranches, untilNotBusy, type Fetcher } from './tangled'
 import { DEFAULT_BRANCH, RepositoryError, serviceToken, type Poster, type Signer } from './tangled-write'
 import { HOSTED_KNOT, HOSTED_KNOT_AUDIENCE } from './scopes'
 
@@ -15,7 +15,7 @@ export function firstPush(): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(line + atob(FIRST_PACK), (c) => c.charCodeAt(0))
 }
 
-const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' })
+const postPublicly: Poster = (url, init) => untilNotBusy(() => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' }))
 
 /** Gives a repository with no branches its first commit, by the signed-in person's own token. Answers whether it did. */
 export async function startIfEmpty(signer: Signer, repoDid: string, fetcher: Fetcher, post: Poster = postPublicly, knot = HOSTED_KNOT, audience = HOSTED_KNOT_AUDIENCE): Promise<boolean> {
