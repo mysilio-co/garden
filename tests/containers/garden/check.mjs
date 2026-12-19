@@ -3,14 +3,16 @@ import fs from 'node:fs'
 
 const accounts = fs.existsSync('/shared/accounts.json') ? JSON.parse(fs.readFileSync('/shared/accounts.json', 'utf8')) : {}
 const ids = { alice: 'none', starter: 'none', ...accounts }
+const log = fs.existsSync('/shared/relay.log') ? fs.readFileSync('/shared/relay.log', 'utf8') : ''
+const live = (name) => log.split('\n').some((l) => l.includes(`//${name}.garden-test.alt/`) && l.includes('firehose connected'))
 const CHECKS = [
-  ['accounts', 'https://pds.garden-test.internal/xrpc/com.atproto.identity.resolveHandle?handle=alice.test', (b) => b.did === accounts.alice],
-  ['directory', `https://plc.garden-test.internal/${accounts.alice}`, (b) => b.id === accounts.alice],
-  ['knot', `https://knot.garden-test.internal/xrpc/org.tangled.git.getBranch?repo=${accounts.starter}&name=main`, (b) => !!b.hash],
-  ['relay', 'https://relay.garden-test.internal/stats', (b) => !!b],
-  ['merge server', `https://mirror.garden-test.internal/xrpc/org.tangled.temp.git.listBranches?repo=${accounts.starter}`, (b) => JSON.stringify(b).includes('main')],
-  ['API', `https://api.garden-test.internal/xrpc/org.tangled.temp.git.listBranches?repo=${accounts.starter}`, (b) => JSON.stringify(b).includes('main')],
-  ['Garden', 'https://garden-test.internal/ready', (b, t) => t === 'ready\n'],
+  ['accounts', 'https://pds.garden-test.alt/xrpc/com.atproto.identity.resolveHandle?handle=alice.test', (b) => b.did === accounts.alice],
+  ['directory', `https://plc.garden-test.alt/${accounts.alice}`, (b) => b.id === accounts.alice],
+  ['knot', `https://knot.garden-test.alt/xrpc/org.tangled.git.getBranch?repo=${accounts.starter}&name=main`, (b) => !!b.hash],
+  ['relay', 'https://relay.garden-test.alt/stats', (b) => !!b.counts && live('pds') && live('knot')],
+  ['merge server', `https://mirror.garden-test.alt/xrpc/org.tangled.temp.git.listBranches?repo=${accounts.starter}`, (b) => JSON.stringify(b).includes('main')],
+  ['API', `https://api.garden-test.alt/xrpc/org.tangled.temp.git.listBranches?repo=${accounts.starter}`, (b) => JSON.stringify(b).includes('main')],
+  ['Garden', 'https://garden-test.alt/ready', (b, t) => t === 'ready\n'],
 ]
 const results = await Promise.all(CHECKS.map(async ([name, url, good]) => {
   try {

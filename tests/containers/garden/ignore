@@ -5,3 +5,13 @@ node_modules
 out
 out-harness
 tsconfig.tsbuildinfo
+tests/containers/build.log
+tests/containers/play.log
+tests/containers/pulled
+tests/containers/README.md
+tests/containers/run
+tests/containers/stack.yaml
+tests/containers/servers
+tests/containers/accounts
+tests/containers/example
+tests/containers/browser.log

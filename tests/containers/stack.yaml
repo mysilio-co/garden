@@ -1,4 +1,3 @@
-# Garden's test servers as one Podman pod. Use ./run beside this file; it builds the images and plays this on a network with no way out.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -15,34 +14,34 @@ data:
     (site) {
       tls /shared/site.crt /shared/site.key
     }
-    https://garden-test.internal {
+    https://garden-test.alt {
       import site
       root * /site
       file_server
       try_files {path} {path}.html {path}/index.html
       header Cache-Control no-store
     }
-    https://pds.garden-test.internal {
+    https://pds.garden-test.alt {
       import site
       reverse_proxy 127.0.0.1:2583
     }
-    https://plc.garden-test.internal {
+    https://plc.garden-test.alt {
       import site
       reverse_proxy 127.0.0.1:2582
     }
-    https://knot.garden-test.internal {
+    https://knot.garden-test.alt {
       import site
       reverse_proxy 127.0.0.1:5555
     }
-    https://relay.garden-test.internal {
+    https://relay.garden-test.alt {
       import site
       reverse_proxy 127.0.0.1:3000
     }
-    https://mirror.garden-test.internal {
+    https://mirror.garden-test.alt {
       import site
       reverse_proxy 127.0.0.1:9001
     }
-    https://api.garden-test.internal {
+    https://api.garden-test.alt {
       import site
       reverse_proxy 127.0.0.1:8090
     }
@@ -56,7 +55,7 @@ spec:
   terminationGracePeriodSeconds: 2
   hostAliases:
     - ip: 127.0.0.1
-      hostnames: [garden-test.internal, pds.garden-test.internal, plc.garden-test.internal, knot.garden-test.internal, relay.garden-test.internal, mirror.garden-test.internal, api.garden-test.internal]
+      hostnames: [garden-test.alt, pds.garden-test.alt, plc.garden-test.alt, knot.garden-test.alt, relay.garden-test.alt, mirror.garden-test.alt, api.garden-test.alt]
   volumes:
     - { name: shared, emptyDir: {} }
     - { name: site, emptyDir: {} }
@@ -92,8 +91,8 @@ spec:
       imagePullPolicy: Never
       command: [sh, -c, "mkdir -p /data/repos /data/lfs /data/keys && . /shared/env && exec knot-server"]
       env:
-        - { name: KNOT_HOSTNAME, value: knot.garden-test.internal }
-        - { name: KNOT_ADMINS, value: "did:web:knot.garden-test.internal" }
+        - { name: KNOT_HOSTNAME, value: knot.garden-test.alt }
+        - { name: KNOT_ADMINS, value: "did:web:knot.garden-test.alt" }
         - { name: KNOT_CONTACT_EMAIL, value: test@example.invalid }
         - { name: KNOT_LISTEN_ADDR, value: "127.0.0.1:5555" }
         - { name: KNOT_INTERNAL_LISTEN_ADDR, value: "127.0.0.1:5444" }
@@ -103,11 +102,11 @@ spec:
         - { name: KNOT_SSH_HOST_KEY_FILE, value: /data/keys/host_key }
         - { name: KNOT_SEALED_KEY_FILE, value: /data/keys/sealed.bin }
         - { name: KNOT_MASTER_KEY_ENV, value: KNOT_MASTER_KEY }
-        - { name: KNOT_PLC_DIRECTORY, value: "https://plc.garden-test.internal" }
-        - { name: KNOT_APPVIEW_ENDPOINT, value: "https://garden-test.internal" }
+        - { name: KNOT_PLC_DIRECTORY, value: "https://plc.garden-test.alt" }
+        - { name: KNOT_APPVIEW_ENDPOINT, value: "https://garden-test.alt" }
         - { name: KNOT_GIT_OBJECT_FORMAT, value: sha1 }
-        - { name: KNOT_SOCIAL_FOSTER_URL, value: "https://none.garden-test.internal" }
-        - { name: KNOT_CRAWLERS, value: "https://relay.garden-test.internal" }
+        - { name: KNOT_SOCIAL_FOSTER_URL, value: "" }
+        - { name: KNOT_CRAWLERS, value: "https://relay.garden-test.alt" }
         - { name: KNOT_SYNC_INDEXERS, value: "[]" }
         - { name: KNOT_EXTRA_CA_FILE, value: /shared/root.crt }
         - { name: SSL_CERT_FILE, value: /shared/root.crt }
@@ -123,14 +122,14 @@ spec:
     - name: relay
       image: localhost/garden-test-servers
       imagePullPolicy: Never
-      command: [sh, -c, "mkdir -p /data && until [ -f /shared/starter ]; do sleep 0.2; done && exec hydrant"]
+      command: [sh, -c, "mkdir -p /data && until [ -f /shared/starter ]; do sleep 0.2; done && hydrant 2>&1 | tee /shared/relay.log"]
       env:
         - { name: NO_COLOR, value: "1" }
         - { name: HYDRANT_API_BIND, value: "127.0.0.1:3000" }
         - { name: HYDRANT_DATABASE_PATH, value: /data/hydrant.db }
-        - { name: HYDRANT_RELAY_HOSTS, value: "pds::wss://pds.garden-test.internal,pds::wss://knot.garden-test.internal" }
-        - { name: HYDRANT_CRAWLER_URLS, value: "list_repos::https://pds.garden-test.internal,list_repos::https://knot.garden-test.internal" }
-        - { name: HYDRANT_PLC_URL, value: "https://plc.garden-test.internal" }
+        - { name: HYDRANT_RELAY_HOSTS, value: "wss://pds.garden-test.alt,wss://knot.garden-test.alt" }
+        - { name: HYDRANT_CRAWLER_URLS, value: "list_repos::https://pds.garden-test.alt,list_repos::https://knot.garden-test.alt" }
+        - { name: HYDRANT_PLC_URL, value: "https://plc.garden-test.alt" }
         - { name: HYDRANT_FILTER_COLLECTIONS, value: "org.tangled.*" }
         - { name: HYDRANT_FILTER_SIGNALS, value: "org.tangled.actor.profile,org.tangled.repo.manifest,org.tangled.repo.declaration,org.tangled.git.refs,org.tangled.org.member,org.tangled.org.memberAcceptance" }
         - { name: HYDRANT_BACKFILL_STRATEGY, value: sparse-filter }
@@ -148,10 +147,10 @@ spec:
         - { name: KNOTMIRROR_METRICS_BIND, value: "" }
         - { name: KNOTMIRROR_SCAN_PATH, value: /data/repos }
         - { name: KNOTMIRROR_PRIVATE_PATH, value: /data/private }
-        - { name: KNOTMIRROR_SERVICE_DID, value: "did:web:mirror.garden-test.internal" }
-        - { name: KNOTMIRROR_PROXY_ENDPOINT, value: "https://mirror.garden-test.internal" }
-        - { name: KNOTMIRROR_PROXY_SERVICES, value: '[{"did":"did:web:api.garden-test.internal","lxm":["org.tangled.temp.repo.listPrivateRepos","org.tangled.temp.repo.getPrivateLeases","org.tangled.temp.git.deleteBranch","org.tangled.temp.git.mergeCommit"]}]' }
-        - { name: KNOTMIRROR_PLC_URL, value: "https://plc.garden-test.internal" }
+        - { name: KNOTMIRROR_SERVICE_DID, value: "did:web:mirror.garden-test.alt" }
+        - { name: KNOTMIRROR_PROXY_ENDPOINT, value: "https://mirror.garden-test.alt" }
+        - { name: KNOTMIRROR_PROXY_SERVICES, value: '[{"did":"did:web:api.garden-test.alt","lxm":["org.tangled.temp.repo.listPrivateRepos","org.tangled.temp.repo.getPrivateLeases","org.tangled.temp.git.deleteBranch","org.tangled.temp.git.mergeCommit"]}]' }
+        - { name: KNOTMIRROR_PLC_URL, value: "https://plc.garden-test.alt" }
         - { name: KNOTMIRROR_DATABASE_URL, value: "postgres://postgres@127.0.0.1:5432/gitmirror" }
         - { name: KNOTMIRROR_HYDRANT_URL, value: "ws://127.0.0.1:3000" }
         - { name: KNOTMIRROR_KNOT_ALLOW_PRIVATE, value: "true" }
@@ -164,14 +163,14 @@ spec:
       env:
         - { name: NO_COLOR, value: "1" }
         - { name: BOBBIN_BIND, value: "127.0.0.1:8090" }
-        - { name: BOBBIN_HYDRANT_URL, value: "https://relay.garden-test.internal" }
-        - { name: BOBBIN_SLINGSHOT_URL, value: "https://relay.garden-test.internal" }
-        - { name: BOBBIN_SERVICE_DID, value: "did:web:api.garden-test.internal" }
-        - { name: BOBBIN_MIRROR_URL, value: "https://mirror.garden-test.internal" }
-        - { name: BOBBIN_MIRROR_DID, value: "did:web:mirror.garden-test.internal" }
-        - { name: BOBBIN_PRIVATE_SYNC_SERVICE_ENDPOINT, value: "https://api.garden-test.internal" }
+        - { name: BOBBIN_HYDRANT_URL, value: "https://relay.garden-test.alt" }
+        - { name: BOBBIN_SLINGSHOT_URL, value: "https://relay.garden-test.alt" }
+        - { name: BOBBIN_SERVICE_DID, value: "did:web:api.garden-test.alt" }
+        - { name: BOBBIN_MIRROR_URL, value: "https://mirror.garden-test.alt" }
+        - { name: BOBBIN_MIRROR_DID, value: "did:web:mirror.garden-test.alt" }
+        - { name: BOBBIN_PRIVATE_SYNC_SERVICE_ENDPOINT, value: "https://api.garden-test.alt" }
         - { name: BOBBIN_PRIVATE_SYNC_ALLOW_PRIVATE_HOSTS, value: "true" }
-        - { name: BOBBIN_PRIVATE_SYNC_PLC_URL, value: "https://plc.garden-test.internal" }
+        - { name: BOBBIN_PRIVATE_SYNC_PLC_URL, value: "https://plc.garden-test.alt" }
         - { name: BOBBIN_CORS_ORIGINS, value: "*" }
         - { name: BOBBIN_INGEST_IDLE_PROMOTE_MIN_EVENTS, value: "1" }
         - { name: SSL_CERT_FILE, value: /shared/root.crt }
