@@ -1,10 +1,10 @@
-import { DECLARATION } from './tangled'
+import { DECLARATION, untilNotBusy } from './tangled'
 import { HOSTED_KNOT, HOSTED_KNOT_AUDIENCE, serviceDidForHost } from './scopes'
 
 export { HOSTED_KNOT, serviceDidForHost }
 
 export type Poster = (url: string, init: RequestInit) => Promise<Response>
-const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' })
+export const postPublicly: Poster = (url, init) => untilNotBusy(() => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' }))
 
 export const HOSTED_SPINDLE = process.env.NEXT_PUBLIC_HOSTED_SPINDLE || 'https://spindle.tangled.network'
 /** The repository a site's new repository is cloned from, so it starts with a commit and a branch a proposal can target. */

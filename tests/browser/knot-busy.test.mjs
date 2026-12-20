@@ -23,7 +23,7 @@ async function busyForASecond(context, matches) {
   const refused = []
   const until = Date.now() + 1000
   await context.route((url) => matches(url.href), (route) => {
-    if (Date.now() > until) return route.fallback()
+    if (Date.now() > until || route.request().method() === 'OPTIONS') return route.fallback()
     refused.push(route.request().url())
     return route.fulfill(BUSY)
   })
@@ -69,5 +69,42 @@ test('a proposal still shows when the knot is busy for a second', async () => {
   const shown = await page.locator('iframe[title="Proposed site preview"]').waitFor({ timeout: 25000 }).then(() => true, () => false)
   assert.ok(refused.length > 0, 'the knot was never busy, so this shows nothing')
   assert.ok(shown, `no proposal 25 seconds after the knot was busy; the page says: ${(await page.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`)
+  await context.close()
+})
+
+test('Approve still merges, once, when Tangled is busy for a second', async () => {
+  let merges
+  const { context, page, band } = await opened(async (c) => { await serveTangled(c, {}); merges = await serveTangledApi(c) }, '?merge')
+  await declareRepositories(page)
+  await settingsFor(page, band, 'site')
+  await page.getByLabel('Agent id').fill(AGENT)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: `Remove ${AGENT}` }).waitFor()
+  await band.getByRole('button', { name: 'Website', exact: true }).click()
+  await page.locator('iframe[title="Proposed site preview"]').waitFor({ timeout: 25000 })
+  const refused = await busyForASecond(context, (url) => url.includes('org.tangled.temp.git.mergeCommit'))
+  await page.getByRole('button', { name: 'Approve', exact: true }).click()
+  const approved = await page.getByRole('status').filter({ hasText: /^Approved$/ }).waitFor({ timeout: 25000 }).then(() => true, () => false)
+  assert.ok(refused.length > 0, 'Tangled was never busy, so this shows nothing')
+  assert.ok(approved, `not approved; the page says: ${await page.locator('.builder-preview-status').textContent()}`)
+  assert.equal(merges.length, 1)
+  await context.close()
+})
+
+test('New repository still makes it, once, when the knot is busy for a second', async () => {
+  let hosted
+  const { context, page, band } = await opened(async (c) => { await serveTangled(c); hosted = await serveHostedTangled(c) })
+  await toGardens(page)
+  await band.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByLabel('Domain', { exact: true }).fill(NAME)
+  await page.getByLabel('Domain', { exact: true }).blur()
+  await page.getByRole('button', { name: 'New repository', exact: true }).click()
+  const form = page.getByRole('form', { name: 'New repository' })
+  const refused = await busyForASecond(context, (url) => url.startsWith(HOSTED_KNOT) && url.includes('org.tangled.repo.createRepo'))
+  await form.getByRole('button', { name: 'Create', exact: true }).click()
+  const made = await form.waitFor({ state: 'detached', timeout: 25000 }).then(() => true, () => false)
+  assert.ok(refused.length > 0, 'the knot was never busy, so this shows nothing')
+  assert.ok(made, 'the form is still open, so no repository was made')
+  assert.equal(hosted.filter((e) => e.url.includes('org.tangled.repo.createRepo')).length, 1)
   await context.close()
 })
