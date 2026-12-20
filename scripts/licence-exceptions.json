@@ -1,0 +1,17 @@
+{
+  "node_modules/@img/sharp-libvips-darwin-arm64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-darwin-x64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linux-arm": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linux-arm64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linux-ppc64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linux-riscv64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linux-s390x": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linux-x64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linuxmusl-arm64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-libvips-linuxmusl-x64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-wasm32": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-win32-arm64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-win32-ia32": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/@img/sharp-win32-x64": "An optional platform build of sharp, the image optimizer Next can use. This app is a static export with unoptimized images, so sharp never runs and nothing of it ships in out/.",
+  "node_modules/caniuse-lite": "Browser-support data (CC-BY-4.0) that Next and Browserslist read while building. It isn't shipped in out/."
+}
