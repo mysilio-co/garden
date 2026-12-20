@@ -9,12 +9,17 @@ const BUSY = [429, 503]
 const WAITS_MS = [1000, 2000, 4000, 8000]
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
-/** Asks again, up to four times over 15 seconds, while a server answers that it is busy. A Tangled knot answers so before it does anything, so a write can be asked again too. */
-export async function untilNotBusy(ask: () => Promise<Response>, wait: (ms: number) => Promise<void> = pause): Promise<Response> {
+/**
+ * Asks again, up to four times over 15 seconds, while a server answers that it is busy, and not after `signal` is aborted.
+ * A Tangled knot answers so before it does the work, so a write can be asked again too; but it may have used up the
+ * token, so a write whose token works only once needs a new one for each ask.
+ */
+export async function untilNotBusy(ask: () => Promise<Response>, wait: (ms: number) => Promise<void> = pause, signal?: AbortSignal): Promise<Response> {
   let answer = await ask()
   for (const ms of WAITS_MS) {
-    if (!BUSY.includes(answer.status)) break
+    if (!BUSY.includes(answer.status) || signal?.aborted) break
     await wait(ms)
+    if (signal?.aborted) break
     answer = await ask()
   }
   return answer

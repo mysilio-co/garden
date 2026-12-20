@@ -86,3 +86,20 @@ test('Approve merges exactly the shown version into the branch head that was rea
     style: { $type: 'org.tangled.temp.git.mergeCommit#mergeStyleMerge', commit: { message: 'Deeper rust' } },
   })
 })
+
+test('a busy knot is asked again with a new token each time, and not once the person has cancelled', async () => {
+  let given = 0
+  const s: Signer = { did: OWNER, fetchHandler: async (path) => json(path.includes('getServiceAuth') ? { token: `t${++given}` } : {}) }
+  const asked: (string | null)[] = []
+  const busyOnce: Poster = async (_, init) => {
+    asked.push(new Headers(init.headers).get('authorization'))
+    return asked.length === 1 ? json({ error: 'RateLimitExceeded' }, 429) : json({ did: NEW })
+  }
+  assert.equal((await createRepository(s, { name: 'site' }, busyOnce, KNOT, SPINDLE)).repoDid, NEW)
+  assert.deepEqual(asked, ['Bearer t1', 'Bearer t2'])
+  const cancel = new AbortController()
+  let asks = 0
+  const busy: Poster = async () => { asks++; setTimeout(() => cancel.abort(), 10); return json({ error: 'RateLimitExceeded', message: 'busy' }, 429) }
+  await assert.rejects(createRepository(s, { name: 'site', signal: cancel.signal }, busy, KNOT, SPINDLE), /busy/)
+  assert.equal(asks, 1)
+})

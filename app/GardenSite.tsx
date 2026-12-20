@@ -378,7 +378,8 @@ function Chat({ site, chat }: { site: GardenSite; chat?: ChatPane | null }) {
 
 export type RepositoryWriter = {
   allowed: boolean | null
-  create: (name: string, description: string) => Promise<void>
+  /** Aborting `signal` stops further asks of a busy server; an ask already sent still finishes. */
+  create: (name: string, description: string, signal: AbortSignal) => Promise<void>
 }
 
 export type PublicationWriter = { allowed: boolean | null; create: (p: NewPublication) => Promise<string> }
@@ -539,14 +540,20 @@ function NewRepository({ writer, suggested }: { writer: RepositoryWriter; sugges
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  const creating = useRef<AbortController | null>(null)
   if (!open) return <p><button type="button" className="builder-reload" onClick={() => { setName(suggested); setOpen(true) }}>New repository</button></p>
   const problem = repositoryNameProblem(name.trim())
   return (
     <form className="settings-subform" aria-label="New repository" onSubmit={async (e) => {
       e.preventDefault()
       if (problem || state.busy || !writer.allowed) return
+      const { signal } = creating.current = new AbortController()
       setState({ busy: true })
-      try { await writer.create(name.trim(), description); setOpen(false); setState({ busy: false }) } catch (err) { setState({ busy: false, error: err instanceof Error ? err.message : String(err) }) }
+      let error: string | undefined
+      try { await writer.create(name.trim(), description, signal) } catch (err) { error = err instanceof Error ? err.message : String(err) }
+      if (signal.aborted) return
+      if (!error) setOpen(false)
+      setState({ busy: false, error })
     }}>
       <label htmlFor="new-repo-name">Name</label>
       <input id="new-repo-name" className="ipt" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} />
@@ -556,7 +563,7 @@ function NewRepository({ writer, suggested }: { writer: RepositoryWriter; sugges
       {name && problem ? <p className="ipt-error-message" role="status">{problem}</p> : null}
       {state.error || writer.allowed === false ? <p className="ipt-error-message" role="status">{state.error ?? NOT_ALLOWED}</p> : null}
       <div className="settings-actions">
-        <button type="button" className={btn()} onClick={() => { setOpen(false); setState({ busy: false }) }}>Cancel</button>
+        <button type="button" className={btn()} onClick={() => { creating.current?.abort(); setOpen(false); setState({ busy: false }) }}>Cancel</button>
         <button type="submit" className={btn('primary', { disabled: !!problem || state.busy || !writer.allowed })} disabled={!!problem || state.busy || !writer.allowed}>{state.busy ? 'Creating…' : 'Create'}</button>
       </div>
     </form>

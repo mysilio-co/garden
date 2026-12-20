@@ -4,7 +4,7 @@ import { HOSTED_KNOT, HOSTED_KNOT_AUDIENCE, serviceDidForHost } from './scopes'
 export { HOSTED_KNOT, serviceDidForHost }
 
 export type Poster = (url: string, init: RequestInit) => Promise<Response>
-export const postPublicly: Poster = (url, init) => untilNotBusy(() => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' }))
+const postPublicly: Poster = (url, init) => fetch(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' })
 
 export const HOSTED_SPINDLE = process.env.NEXT_PUBLIC_HOSTED_SPINDLE || 'https://spindle.tangled.network'
 /** The repository a site's new repository is cloned from, so it starts with a commit and a branch a proposal can target. */
@@ -50,19 +50,22 @@ export async function serviceToken(signer: Signer, aud: string, lxm: string): Pr
   return token
 }
 
-async function call<T>(post: Poster, base: string, method: string, token: string, input: unknown): Promise<T> {
-  let response: Response
-  try {
-    response = await post(`${base}/xrpc/${method}`, {
-      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input),
-    })
-  } catch {
-    throw new RepositoryError(`No answer from ${new URL(base).host}.`)
-  }
-  return answer<T>(response, new URL(base).host)
+async function call<T>(post: Poster, base: string, method: string, newToken: () => Promise<string>, input: unknown, signal?: AbortSignal): Promise<T> {
+  const { host } = new URL(base)
+  const response = await untilNotBusy(async () => {
+    const token = await newToken()
+    try {
+      return await post(`${base}/xrpc/${method}`, {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input),
+      })
+    } catch {
+      throw new RepositoryError(`No answer from ${host}.`)
+    }
+  }, undefined, signal)
+  return answer<T>(response, host)
 }
 
-export async function createRepository(signer: Signer, input: { name: string; description?: string; source?: string | null }, post: Poster = postPublicly,
+export async function createRepository(signer: Signer, input: { name: string; description?: string; source?: string | null; signal?: AbortSignal }, post: Poster = postPublicly,
   knot = HOSTED_KNOT, spindle = HOSTED_SPINDLE, knotAudience = HOSTED_KNOT_AUDIENCE): Promise<{ name: string; repoDid: string }> {
   const name = input.name.trim()
   const problem = repositoryNameProblem(name)
@@ -70,10 +73,10 @@ export async function createRepository(signer: Signer, input: { name: string; de
   const description = input.description?.trim() || undefined
   if (description && [...description].length > DESCRIPTION_LIMIT) throw new RepositoryError(`At most ${DESCRIPTION_LIMIT} characters of description.`)
   const createdAt = new Date().toISOString()
-  const made = await call<{ did?: string }>(post, knot, 'org.tangled.repo.createRepo', await serviceToken(signer, knotAudience, 'org.tangled.repo.createRepo'), {
+  const made = await call<{ did?: string }>(post, knot, 'org.tangled.repo.createRepo', () => serviceToken(signer, knotAudience, 'org.tangled.repo.createRepo'), {
     name, createdAt, spindle: serviceDidForHost(spindle), defaultBranch: DEFAULT_BRANCH, ...(description ? { description } : {}),
     ...(input.source ? { source: { $type: 'org.tangled.repo.defs#sourceTangled', did: input.source } } : {}),
-  })
+  }, input.signal)
   if (!made.did) throw new RepositoryError(`${new URL(knot).host} made no repository.`)
   try {
     await answer(await signer.fetchHandler('/xrpc/com.atproto.repo.createRecord', {
@@ -92,8 +95,7 @@ const MERGE = 'org.tangled.temp.git.mergeCommit'
 export type Merge = { targetRepo: string; targetBranch: string; targetCommit: string; sourceRepo: string; sourceCommit: string; message: string }
 
 export async function mergeChange(signer: Signer, merge: Merge, post: Poster = postPublicly, api = TANGLED_API, knotAudience = HOSTED_KNOT_AUDIENCE): Promise<void> {
-  const token = await serviceToken(signer, knotAudience, 'org.tangled.git.receivePack')
-  await call(post, api, MERGE, token, {
+  await call(post, api, MERGE, () => serviceToken(signer, knotAudience, 'org.tangled.git.receivePack'), {
     target: { $type: `${MERGE}#target`, repo: merge.targetRepo, branch: merge.targetBranch, commit: merge.targetCommit },
     source: { $type: `${MERGE}#source`, repo: merge.sourceRepo, commit: merge.sourceCommit },
     style: { $type: `${MERGE}#mergeStyleMerge`, commit: { message: merge.message } },

@@ -538,8 +538,8 @@ export default function Garden({ session, handle, onSignOut, gardenOffered = tru
   }, [siteRepo?.knot, siteRepo?.repoDid, siteRepo?.owner, siteRepo?.name, approveProposal, canManageRepos, session, site.agents, started])
   const repositoryWriter: RepositoryWriter = {
     allowed: canManageRepos,
-    create: async (name, description) => {
-      const made = await createRepository(session, { name, description, source: siteStarter })
+    create: async (name, description, signal) => {
+      const made = await createRepository(session, { name, description, source: siteStarter, signal })
       setSite((s) => ({ ...s, repository: { owner: did, name: made.name } }))
       setRepos(null)
     },
